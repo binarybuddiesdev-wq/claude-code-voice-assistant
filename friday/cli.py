@@ -38,28 +38,53 @@ def record_take():
     return np.concatenate(heard) if spoke else None
 
 
-def name(phrase):
-    """Changes the wake word. The old names no longer work."""
+def name(phrase, again=False):
+    """Changes the wake word. The names before it stop working but stay in the list, so going back needs no recording."""
     from friday import wake
-    phrase, templates = learn_name(phrase)
-    wake.save_templates(templates)
+    phrase = saved_or_learned(phrase, again)
+    wake.use_saved(phrase)
     wake.forget_extra_names()
     state.save_config(wake_phrase=phrase, also_called=[])
-    print(f'Done. The wake phrase is now "{phrase}".')
+    print(f'Done. The wake phrase is now "{phrase}".\nSaved names: {", ".join(wake.saved_names().values())}')
     speak_aloud('name_learned', name=phrase)
 
 
-def also(phrase):
+def also(phrase, again=False):
     """Adds one more name; the others keep working."""
     from friday import wake
     if not wake.TEMPLATES.exists():
         sys.exit('Teach me my first name: friday name "Hey Friday"')
-    phrase, templates = learn_name(phrase)
-    wake.save_extra_name(phrase, templates)
+    phrase = saved_or_learned(phrase, again)
+    if phrase == state.load_config()['wake_phrase']:
+        sys.exit(f'I already answer to "{phrase}".')
+    wake.use_saved(phrase, extra=True)
     others = [other for other in state.load_config()['also_called'] if other.lower() != phrase.lower()]
     config = state.save_config(also_called=[*others, phrase])
     print(f'Done. I answer to "{state.names(config)}".')
     speak_aloud('name_learned', name=phrase)
+
+
+def saved_or_learned(phrase, again):
+    from friday import wake
+    wake.keep_current_names(state.load_config())
+    saved = wake.find_saved(phrase)
+    if saved and not again:
+        print(f'"{saved}" is in the list, so no recording is needed. To record it afresh, add --again.')
+        return saved
+    phrase, templates = learn_name(phrase)
+    if saved:  # what was learned from the old recordings goes with them
+        (wake.NAMES / 'learned' / wake.file_name(phrase)).unlink(missing_ok=True)
+    wake.keep_name(phrase, templates)
+    return phrase
+
+
+def names():
+    from friday import wake
+    config = state.load_config()
+    wake.keep_current_names(config)
+    for saved in wake.saved_names().values():
+        print(('* ' if saved in (config['wake_phrase'], *config['also_called']) else '  ') + saved)
+    print('* = I answer to it now. Go back to another one with: friday name "..."')
 
 
 def not_called(phrase):
@@ -68,7 +93,9 @@ def not_called(phrase):
     kept = [other for other in names if other.lower() != phrase.strip().lower()]
     if len(kept) == len(names):
         sys.exit(f'Extra names: {", ".join(names) or "none"}. The first name is changed with: friday name')
-    wake.extra_name_file(phrase.strip()).unlink(missing_ok=True)
+    wake.keep_current_names(state.load_config())
+    for file in (wake.extra_name_file(phrase), wake.learned_file(wake.extra_name_file(phrase))):
+        file.unlink(missing_ok=True)
     print(f'I answer to "{state.names(state.save_config(also_called=kept))}".')
 
 
@@ -475,12 +502,14 @@ def main():
         'me': 'learn your voice and ignore other people', 'answers': 'learn your yes and no for small permission questions',
         'repeat': 'say the last reply again',
         'settings': 'open the settings window', 'sarvam-key': 'save your key for the more natural Telugu voices',
-        'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
+        'names': 'every wake phrase you taught me', 'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
         'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
     }.items():
         commands.add_parser(command, help=text)
-    commands.add_parser('name', help='change the wake phrase').add_argument('phrase')
-    commands.add_parser('also', help='add one more wake phrase').add_argument('phrase')
+    for command, text in {'name': 'change the wake phrase; the old one stays in the list', 'also': 'add one more wake phrase'}.items():
+        naming = commands.add_parser(command, help=text)
+        naming.add_argument('phrase')
+        naming.add_argument('--again', action='store_true', help='record it afresh, even when it is in the list')
     commands.add_parser('not', help='remove an added wake phrase').add_argument('phrase')
     commands.add_parser('language', help=f'spoken replies in: {", ".join(LANGUAGES)}').add_argument('choice')
     commands.add_parser('friend', help='learn the voice of a friend who may talk to me').add_argument('name')
@@ -497,13 +526,15 @@ def main():
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
     options = parser.parse_args()
     simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'uninstall': uninstall,
-              'me': me, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings,
+              'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings,
               'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
-    if options.command in simple:
+    if options.command in ('name', 'also'):
+        {'name': name, 'also': also}[options.command](options.phrase, options.again)
+    elif options.command in simple:
         simple[options.command]()
     else:
-        {'name': name, 'also': also, 'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export,
+        {'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export,
          'silence': silence, 'sensitivity': sensitivity, 'friend': friend, 'forget': forget, 'listen': listen, 'speed': speed,
          'startup': start_with_windows, 'private': private,
          **{setting.replace('_', '-'): partial(switch, setting) for setting in SWITCHES if setting not in ('startup', 'private')}

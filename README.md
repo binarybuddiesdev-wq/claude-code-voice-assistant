@@ -35,7 +35,8 @@ Click it to stop the speech, or to pause and resume. Right-click it for the sett
 |---|---|
 | `friday on` / `off` / `pause` / `resume` / `status` | Start, stop, take a break, look |
 | `friday startup on` / `off` | Start when you sign in to Windows |
-| `friday name "Jarvis"` | Another wake word, in any language; you say it three times |
+| `friday name "Jarvis"` | Another wake word, in any language. You say it three times, once; every name stays saved, so going back is instant |
+| `friday names` | Every name you taught, and which ones work now (`friday name "Jarvis" --again` records one afresh) |
 | `friday also "Friday"` / `friday not "Friday"` | Add one more wake word, or remove it |
 | `friday settings` | The settings window |
 | `friday answers` | Learn your yes and no for small permission questions |

@@ -3,13 +3,15 @@
 The wake word is recognised by its sound, not its spelling: a small speech model turns audio into one vector every
 80 ms, and those are compared with a few recordings of you. So any word in any language works without training.
 """
+import json
+import re
 from collections import deque
 
 import numpy as np
 import onnxruntime
 import sherpa_onnx
 
-from friday.state import HOME, ROOT
+from friday.state import HOME, ROOT, write_atomic
 
 RATE = 16000
 MODELS = ROOT / 'models'
@@ -26,6 +28,7 @@ GAP_INSIDE = 0.3     # seconds of silence that can still be inside one name
 WELL_KNOWN = 0.2     # an example this close to a known one teaches nothing new
 LEARNED = HOME / 'wake-learned.npz'
 ALSO = HOME / 'wake-also'     # one file for each extra name, and what was learned about it in a folder below
+NAMES, NAME_LIST = HOME / 'names', HOME / 'names' / 'list.json'
 MOST_LEARNED = 6
 SPEECH_LIKELY = 0.3  # the model's own default, 0.5, loses soft speech
 
@@ -164,8 +167,57 @@ def save_extra_name(phrase, templates):
     np.savez(extra_name_file(phrase), *templates)
 
 
+def file_name(phrase):
+    return re.sub(r'[\\/:*?"<>|.]', '', ' '.join(phrase.lower().split())) + '.npz'
+
+
 def extra_name_file(phrase):
-    return ALSO / (''.join(c for c in phrase.lower() if c.isalnum() or c == ' ') + '.npz')
+    return ALSO / file_name(phrase)
+
+
+# Every name you ever taught stays in the list, with all its recordings, so that you can go back to it at once.
+
+def saved_names():
+    try:
+        return json.loads(NAME_LIST.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {}
+
+
+def find_saved(phrase):
+    """The saved name as you first wrote it, or None."""
+    return saved_names().get(file_name(phrase))
+
+
+def keep_name(phrase, templates, learned=()):
+    (NAMES / 'learned').mkdir(parents=True, exist_ok=True)
+    np.savez(NAMES / file_name(phrase), *templates)
+    if len(learned):
+        np.savez(NAMES / 'learned' / file_name(phrase), *learned)
+    write_atomic(NAME_LIST, json.dumps({**saved_names(), file_name(phrase): phrase}, indent=2, ensure_ascii=False) + '\n')
+
+
+def keep_current_names(config):
+    """Called before anything changes, so that what was learned from real calls is kept as well."""
+    if TEMPLATES.exists():
+        keep_name(config['wake_phrase'], load_templates(), load_learned())
+    for phrase in config['also_called']:
+        file = extra_name_file(phrase)
+        if file.exists():
+            keep_name(phrase, _saved(file), _saved(learned_file(file)))
+
+
+def use_saved(phrase, extra=False):
+    """Answers to a saved name again, as the first name or as one more."""
+    file = extra_name_file(phrase) if extra else TEMPLATES
+    if extra:
+        save_extra_name(phrase, _saved(NAMES / file_name(phrase)))
+    else:
+        save_templates(_saved(NAMES / file_name(phrase)))
+    learned = _saved(NAMES / 'learned' / file_name(phrase))
+    if learned:
+        learned_file(file).parent.mkdir(parents=True, exist_ok=True)
+        np.savez(learned_file(file), *learned)
 
 
 def forget_extra_names():

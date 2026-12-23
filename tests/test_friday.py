@@ -451,10 +451,22 @@ class Names(unittest.TestCase):
             cli.not_called('friday')
             self.assertEqual((wakes(first), wakes(second)), (True, False))
             with recorded(second):
-                cli.also('Friday')
+                cli.also('Friday')   # saved, so the recording is not used
                 cli.name('Jarvis')
             self.assertEqual((wakes(first), wakes(second)), (False, True))
             self.assertEqual(state.load_config()['also_called'], [])
+            with mock.patch.object(cli, 'learn_name', side_effect=AssertionError('asked to record a saved name')):
+                cli.name('hey friday')
+            self.assertEqual((wakes(first), wakes(second)), (True, False))
+            self.assertEqual(state.load_config()['wake_phrase'], 'Hey Friday')
+            self.assertEqual(set(wake.saved_names().values()), {'Hey Friday', 'Friday', 'Jarvis'})
+            with recorded(second):
+                cli.name('Hey Friday', again=True)
+            self.assertEqual((wakes(first), wakes(second)), (False, True))
+
+    def test_names_that_differ_only_in_a_vowel_sign_stay_apart(self):
+        self.assertNotEqual(wake.file_name('రామ'), wake.file_name('రాము'))
+        self.assertEqual(wake.file_name('../Hey  Friday?'), 'hey friday.npz')
 
 
 class Learning(unittest.TestCase):

@@ -20,7 +20,7 @@ INSTRUCTION = (
     '"🔊 ": one or two short, warm sentences that say the result the way a friend would, {style}. It is sent to an online speech service, so leave out '
     'code, file paths, links, names, passwords and other private details. Write the rest of the reply as usual. {updates}'
     'You can change this assistant yourself when the user asks. These guide the user by voice, so give them a timeout of '
-    '90 seconds: friday name "<new wake word>" (replaces the old one); friday also "<name>" (one more wake word, the old ones stay); friday me (learn the user\'s voice again); friday friend "<name>" (learn a '
+    '90 seconds: friday name "<new wake word>" (replaces the old one, which stays saved; names listed by friday names are never deleted and work again at once, so use the spelling from that list); friday also "<name>" (one more wake word, the old ones stay); friday me (learn the user\'s voice again); friday friend "<name>" (learn a '
     'friend\'s voice). These work at once: friday listen me, friends or everyone (whose voice counts); friday language <name> '
     '({languages}; stays until they ask again, and this reply\'s spoken line must already be in the new language); '
     'friday voice <name>; friday speed slower, faster or normal. friday private on (speech becomes text on this computer) downloads '

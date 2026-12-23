@@ -45,12 +45,14 @@ class Window:
     # What is on the page
 
     def fill(self):
-        from friday import speaker, startup
+        from friday import speaker, startup, wake
         for part in self.page.winfo_children():
             part.destroy()
         self.config, self.row, self.controls = state.load_config(), 0, []
-        self.line('Name', ' or '.join([self.config['wake_phrase'], *self.config['also_called']]),
-                  ('Change', self.new_name), ('Add one', self.extra_name))
+        saved = [*wake.saved_names().values()]
+        self.choice('Name', {name: name for name in dict.fromkeys([self.config['wake_phrase'], *saved])}, self.config['wake_phrase'], 'name')
+        extra = self.config['also_called']
+        self.line('', *([f'and {", ".join(extra)}'] if extra else []), ('New name', self.new_name), ('Add one', self.extra_name))
         self.choice('Language', {name.title(): name for name in LANGUAGES}, self.config['language'].title(), 'language')
         self.choice('Voice', voices_of(self.config['language']), voice_name(self.config), 'voice')
         self.line('Speed', ('Slower', lambda: self.run('speed', 'slower')), ('Normal', lambda: self.run('speed', 'normal')),
