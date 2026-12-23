@@ -634,10 +634,17 @@ class News(unittest.TestCase):
 
 class Permissions(unittest.TestCase):
     def test_only_small_things_are_asked_aloud(self):
-        from friday.permission import EDIT, LOOK, RUN, question_for
+        from friday.permission import EDIT, LOOK, OUTSIDE, RUN, question_for
         here = str(state.ROOT)
         for expected, tool, details in (
-                (LOOK, 'Read', {'file_path': 'C:/work/readme.md'}), (LOOK, 'Bash', {'command': 'git log --oneline -5'}), (LOOK, 'Bash', {'command': 'git status'}),
+                (OUTSIDE, 'Read', {'file_path': 'C:/work/readme.md'}), (LOOK, 'Read', {'file_path': here + '/README.md'}), (OUTSIDE, 'Bash', {'command': 'cat ../other/x.md'}),
+                (None, 'Read', {'file_path': '//evil/share/x'}), (None, 'Bash', {'command': r'type \\evil\share\x'}), (None, 'Grep', {'pattern': 'x', 'path': '\\\\evil\\x'}),
+                (None, 'Edit', {'file_path': '//evil/share/x'}), (None, 'Read', {'file_path': str(Path.home() / '.claude/settings.json')}),
+                (None, 'Bash', {'command': 'cat C:/Users/x/.friday-voice/config.json'}), (None, 'Read', {'file_path': 'C:/x/id_ecdsa'}), (None, 'Read', {'file_path': 'C:/x/apikey.txt'}),
+                (None, 'Edit', {'file_path': here + '/package.json.'}), (None, 'Edit', {'file_path': here + '/package.json::$DATA'}), (None, 'Edit', {'file_path': here + '/PACKAG~1.JSO'}),
+                (None, 'Edit', {'file_path': here + '/pyproject.toml'}), (None, 'Edit', {'file_path': here + '/x.csproj'}),
+                (RUN, 'Bash', {'command': 'pytest -q tests/a.py'}), (None, 'Bash', {'command': 'pytest ../other'}), (None, 'Bash', {'command': 'pytest -p bad'}),
+                (None, 'Bash', {'command': 'pytest /c/downloads'}), (None, 'Bash', {'command': 'pytest -c bad.ini'}), (LOOK, 'Bash', {'command': 'git log --oneline -5'}), (LOOK, 'Bash', {'command': 'git status'}),
                 (EDIT, 'Edit', {'file_path': here + '/friday/voice.py'}), (RUN, 'Bash', {'command': 'pnpm test'}), (RUN, 'PowerShell', {'command': 'npm run lint'}),
                 (None, 'Read', {'file_path': 'C:/work/.env'}), (None, 'Read', {'file_path': 'C:/Users/x/.ssh/config'}), (None, 'Grep', {'pattern': 'api_key', 'path': '.'}),
                 (None, 'Edit', {'file_path': 'C:/Windows/x.txt'}), (None, 'Edit', {'file_path': here + '/../other/x.py'}), (None, 'Write', {'file_path': here + '/.git/hooks/pre-commit'}),
@@ -709,11 +716,48 @@ class Sarvam(unittest.TestCase):
         sarvam.save_key(' secret-value ')
         used = []
         with mock.patch.object(voice, '_online', lambda text, attempts: used.append(attempts[0][0]) or iter([np.ones(5)])), \
-                mock.patch('urllib.request.urlopen', side_effect=OSError('secret-value')) as opened:
+                mock.patch.object(sarvam, '_open', side_effect=OSError('secret-value')) as opened:
             self.assertEqual(len(list(voice.synthesize('x', config))), 1)
         self.assertEqual(opened.call_args[0][0].headers['Api-subscription-key'], 'secret-value')
         self.assertEqual(used, ['te-IN-ShrutiNeural'])
         self.assertNotIn('secret-value', state.LOG.read_text(encoding='utf-8'))
+
+
+    def test_the_key_is_encrypted_and_an_old_plain_one_is_converted(self):
+        from friday import sarvam
+        self.addCleanup(sarvam.forget_key)
+        state.write_atomic(sarvam.PLAIN, 'old-plain-key')
+        self.assertTrue(sarvam.has_key())
+        self.assertFalse(sarvam.PLAIN.exists())
+        self.assertNotIn(b'old-plain-key', sarvam.KEY.read_bytes())
+        self.assertEqual(sarvam.secret.unlock(sarvam.KEY.read_bytes()), 'old-plain-key')
+
+    def test_the_key_does_not_follow_a_redirect(self):
+        import http.server
+        import threading
+        import urllib.error
+        from friday import sarvam
+        seen = []
+
+        class Server(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers['Content-Length']))
+                seen.append(self.path)
+                self.send_response(302)
+                self.send_header('Location', '/elsewhere')
+                self.end_headers()
+
+            def do_GET(self):
+                seen.append(self.path)
+
+            def log_message(self, *_):
+                pass
+        with http.server.HTTPServer(('127.0.0.1', 0), Server) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            with mock.patch.object(sarvam, 'ADDRESS', f'http://127.0.0.1:{server.server_port}/start'), self.assertRaises(urllib.error.HTTPError):
+                sarvam._open(sarvam.request_for('x', 'sarvam:x', 0, 'key'), timeout=5)
+            server.shutdown()
+        self.assertEqual(seen, ['/start'])
 
 
 class AnyWindow(unittest.TestCase):
@@ -742,6 +786,116 @@ class Startup(unittest.TestCase):
             self.assertFalse(startup.enabled())
             import winreg
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, startup.KEY)
+
+
+class Safe(unittest.TestCase):
+    """What must stay true so that nobody else can use Friday, or your voice."""
+
+    def test_a_project_cannot_run_its_own_code_inside_friday(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ('json', 'argparse', 'friday', 'sitecustomize'):
+                Path(folder, f'{name}.py').write_text("print('HACKED')", encoding='utf-8')
+            done = subprocess.run(state.python('command', '--help'), cwd=folder, capture_output=True, encoding='utf-8', env={**os.environ, 'PYTHONPATH': folder})
+            hooked = subprocess.run([sys.executable, *claude_settings.with_friday({}, sys.executable)['hooks']['Stop'][0]['hooks'][0]['args']], cwd=folder,
+                                    input='{}', capture_output=True, encoding='utf-8', env={**os.environ, 'PYTHONPATH': folder})
+        self.assertIn('Voice assistant', done.stdout)
+        self.assertNotIn('HACKED', done.stdout + done.stderr + hooked.stdout + hooked.stderr)
+
+    def test_private_mode_never_falls_back_to_sending_your_voice(self):
+        from friday import listener, voice
+        one = listener.Listener.__new__(listener.Listener)
+        one.config, one.private, one.target = {**state.DEFAULTS, 'private': True}, False, None
+        with mock.patch.object(window, 'press') as pressed, mock.patch.object(voice, 'tone'), mock.patch.object(window, 'claude_window', return_value=1):
+            self.assertFalse(one.begin())
+        pressed.assert_not_called()
+
+    def test_private_mode_switches_off_the_other_way_out_too(self):
+        path = Path(tempfile.mkdtemp()) / 'settings.json'
+        path.write_text(json.dumps(claude_settings.with_friday({'model': 'x'}, 'python')), encoding='utf-8')
+        for private in (True, True, False):
+            claude_settings.keep_voice_here(private, path)
+            self.assertIs(json.loads(path.read_text(encoding='utf-8'))['voice']['enabled'], not private)
+        self.assertFalse(claude_settings.with_friday({}, 'python', private=True)['voice']['enabled'])
+
+    def test_a_changed_download_is_thrown_away(self):
+        from friday import stt
+        stt.FOLDER.mkdir(parents=True, exist_ok=True)
+        archive = stt.FOLDER / 'download.tar.bz2'
+        archive.write_bytes(b'not the model')
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('offline')), self.assertRaises(ValueError):
+            stt.download(lambda _: None)
+        self.assertFalse(archive.exists())
+        self.assertFalse(stt.ready())
+
+    def test_what_was_understood_cannot_become_a_command(self):
+        from friday import stt
+        one = stt.Transcriber.__new__(stt.Transcriber)
+        one.model, one.letters = mock.Mock(), mock.Mock()
+        one.model.run.return_value = [[0]]
+        one.letters.text.return_value = "! / rm x"
+        self.assertEqual(one.text(np.ones(16000, dtype=np.float32)), 'rm x')
+
+    def test_local_voice_never_goes_online(self):
+        from friday import offline, voice
+        config = {**state.DEFAULTS, 'local_voice': True}
+        with mock.patch.object(voice, '_online', side_effect=AssertionError) as online, mock.patch.object(offline, 'speak', return_value=None):
+            for speak in (lambda: list(voice.synthesize('x', config)), lambda: voice.phrase('never said before', config)):
+                with self.assertRaises(ValueError):
+                    speak()
+            voice.prepare_phrases(config)
+        online.assert_not_called()
+
+    def test_the_window_can_ask_only_for_what_is_allowed(self):
+        from friday import app
+        asked, answers = app.Asked(mock.Mock()), mock.Mock()
+        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        gate = app.only_allowed(answers)
+        for bad in ('_app.work', '_app._run', 'start.__globals__.clear', '__class__', 'pywebviewEventHandler', 'pywebviewStateUpdate'):
+            gate(None, bad, [], '1')
+        answers.assert_not_called()
+        gate(None, 'start', [], '1')
+        answers.assert_called_once()
+        self.assertIsNone(asked.change('speed', 10))
+        self.assertEqual(state.load_config()['speed'], 10)
+        for setting, value in (('speed', 900), ('speed', '1'), ('wake_phrase', 'x'), ('private', 'yes'), ('widget', 1), ('voice', '../x'), ('language', 'x'),
+                               ('listen_to', 'nobody'), ('corner', 'top'), ('widget_place', [1, 2])):
+            self.assertTrue(asked.change(setting, value), setting)
+        self.assertTrue(asked.teach('uninstall', 'x'))
+        self.assertTrue(asked.forget('off', 'x'))
+        asked._app._run.reset_mock()
+        asked.teach('friend', ' --again\n ')
+        asked._app._run.assert_called_once_with('friend', '--', '--again')
+        self.assertEqual(asked.sample('telugu', '../../x'), '')
+        self.assertTrue(asked.save_key('x'))
+
+    def test_the_page_cannot_reach_the_internet(self):
+        from friday import app
+        self.assertIn('~NOTFOUND', app.BROWSER)
+        for name in ('window', 'widget'):
+            page = (app.UI / f'{name}.html').read_text(encoding='utf-8')
+            for rule in ("default-src 'none'", "connect-src 'none'", "form-action 'none'"):
+                self.assertIn(rule, page)
+            self.assertNotRegex(page, r'https?://')
+
+    def test_the_window_sees_the_mood_and_when_friday_is_off(self):
+        from friday import live
+        with mock.patch.object(live, 'NAME', 'Local\\friday-test-live'):
+            reader, writer = live.Reader(), live.Writer()
+            self.assertEqual(reader.now()[0], 'off')
+            tone = np.sin(np.arange(1200) / 24000 * 2 * np.pi * 1000).astype(np.float32) * .3
+            writer.show('speaking', live.loudness(tone), live.bands(tone, 24000))
+            mood, level, pitches = reader.now()
+            self.assertEqual((mood, int(np.argmax(pitches))), ('speaking', int((1000 - live.LOWEST) / (live.HIGHEST - live.LOWEST) * live.BANDS)))
+            with mock.patch('time.time', return_value=time.time() + 5):
+                self.assertEqual(reader.now()[0], 'off')
+
+    def test_history_has_no_likeness_numbers_and_reads_every_day(self):
+        from friday import app
+        state.LOG.parent.mkdir(parents=True, exist_ok=True)
+        with state.LOG.open('a', encoding='utf-8') as log:
+            log.write('2026-12-23 10:00:00 sent (likeness 0.88, Ravi); ended by silence after 9 s, 7 s of speech\n2026-12-23 10:00:09 answered after 6 s\n')
+        self.assertEqual(app.history()[:2], [['2026-12-23', '10:00', 'answered', 'Answered', '6 seconds after you spoke.'],
+                                             ['2026-12-23', '10:00', 'sent', 'Sent to Claude', 'Ravi’s voice. You spoke for 7 seconds.']])
 
 
 class Rules(unittest.TestCase):

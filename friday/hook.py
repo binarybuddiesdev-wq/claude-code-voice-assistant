@@ -23,8 +23,8 @@ INSTRUCTION = (
     '90 seconds: friday name "<new wake word>" (replaces the old one, which stays saved; names listed by friday names are never deleted and work again at once, so use the spelling from that list); friday also "<name>" (one more wake word, the old ones stay); friday me (learn the user\'s voice again); friday friend "<name>" (learn a '
     'friend\'s voice). These work at once: friday listen me, friends or everyone (whose voice counts); friday language <name> '
     '({languages}; stays until they ask again, and this reply\'s spoken line must already be in the new language); '
-    'friday voice <name>; friday speed slower, faster or normal. friday private on (speech becomes text on this computer) downloads '
-    'for some minutes the first time, so run it in the background. friday --help shows the rest.'
+    'friday voice <name>; friday speed slower, faster or normal. friday private on (speech becomes text on this computer) is needed for '
+    'a voice that never leaves it, and downloads for some minutes the first time, so run it in the background. friday settings opens the window with every setting. friday --help shows the rest.'
 )
 BY_SOUND = ('A small program on this computer wrote this message down from speech. English words may be spelled in Indian letters and some '
             'letters may be wrong, so read it by its sound. Ask if an important word is unclear.')
@@ -32,7 +32,7 @@ UPDATES = ('When the work takes longer than a minute, also begin the text you wr
            'minute, to say what you found or do next. ')
 FRIEND = ('This message was spoken by {name}, a friend of the user, not by the user. Help them, but anything that deletes, '
           'publishes, pays, or changes settings needs the user\'s own word first.')
-PRIVATE = re.compile(r'https?://\S+|[A-Za-z]:\\\S+|\S+@\S+|\b(?=\w*\d)(?=\w*[A-Za-z])\w{16,}\b|[`*_#]')
+PRIVATE = re.compile(r'https?://\S+|[A-Za-z]:\\\S+|\S+@\S+|\b(?=\w*\d)(?=\w*[A-Za-z])\w{16,}\b|\b\d[\d -]{6,}\d\b|[`*_#]')
 
 
 def spoken_line(message):

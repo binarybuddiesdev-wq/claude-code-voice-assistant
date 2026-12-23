@@ -1,13 +1,18 @@
 """Settings and small state files, kept per user in ~/.friday-voice. Standard library only: the hooks import it."""
 import json
 import os
+import sys
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 HOME = Path(os.environ.get('FRIDAY_HOME') or Path.home() / '.friday-voice')
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG, LOG, LOCK = HOME / 'config.json', HOME / 'friday.log', HOME / 'running.lock'
+APP_LOCK, SHOW = HOME / 'app.lock', HOME / 'show-window'   # the widget and the window; asks it to open the window
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
+HUSH = HOME / 'hush'   # the widget's stop button
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
 ON_IT, LAST = HOME / 'on-it', HOME / 'last-reply.txt'
@@ -35,10 +40,21 @@ DEFAULTS = {
     'on_it': True,              # a short "I'm on it" when the answer takes a while
     'voice_answers': True,      # small permission questions by voice, once you taught it with `friday answers`
     'alerts': True,             # say when Claude needs you, failed, or finished a long typed task
-    'icon': True,
+    'widget': True,             # the small window in the corner
+    'corner': 'right', 'on_top': True,
+    'material': 'ultramarine', 'movement': 'full', 'text_size': 'normal',   # the looks, see CHOICES
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours
     'private': False,           # turn speech into text on this computer, see stt.py
+    'local_voice': False,       # speak only with the plainer voice on this computer, never online
 }
+CHOICES = {'material': ('ultramarine', 'paper', 'carbon'), 'movement': ('full', 'calm'),
+           'text_size': ('normal', 'large', 'largest'), 'corner': ('left', 'right')}
+
+
+def python(part, *arguments, window=False):
+    """The command line that starts one part of Friday, see run.py."""
+    program = Path(sys.executable).with_name('pythonw.exe' if window else 'python.exe')
+    return [str(program), '-I', '-X', 'utf8', str(ROOT / 'friday' / 'run.py'), part, *arguments]
 
 
 def load_config():
@@ -48,6 +64,8 @@ def load_config():
         saved = {}
     if saved.pop('only_me', True) is False:  # the setting before friends existed
         saved.setdefault('listen_to', 'everyone')
+    if 'icon' in saved:  # the dot before the widget existed
+        saved.setdefault('widget', saved.pop('icon'))
     return {**DEFAULTS, **saved}
 
 
@@ -57,15 +75,30 @@ def names(config):
 
 def write_atomic(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+    temporary = path.with_name(f'{path.name}.{os.getpid()}-{threading.get_ident()}.tmp')
     temporary.write_text(text, encoding='utf-8')
     os.replace(temporary, path)
 
 
 def save_config(**changes):
-    config = {**load_config(), **changes}
-    write_atomic(CONFIG, json.dumps(config, indent=2, ensure_ascii=False) + '\n')
+    with _one_at_a_time():   # a change by voice and one in the window may come together
+        config = {**load_config(), **changes}
+        write_atomic(CONFIG, json.dumps(config, indent=2, ensure_ascii=False) + '\n')
     return config
+
+
+@contextmanager
+def _one_at_a_time():
+    until, handle = time.monotonic() + 3, None
+    while handle is None and time.monotonic() < until:
+        handle = hold_lock(HOME / 'config.lock')
+        if handle is None:
+            time.sleep(0.02)
+    try:
+        yield
+    finally:
+        if handle:
+            handle.close()
 
 
 def mark_speaking():
@@ -99,11 +132,11 @@ def log(message):
         file.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {message}\n')
 
 
-def hold_lock():
+def hold_lock(path=LOCK):
     """Lock held for the life of the process, so a crash can never leave Friday looking 'on'."""
     import msvcrt
     HOME.mkdir(parents=True, exist_ok=True)
-    handle = open(LOCK, 'a+b')
+    handle = open(path, 'a+b')
     try:
         handle.seek(0)
         msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
@@ -113,8 +146,8 @@ def hold_lock():
     return handle
 
 
-def is_running():
-    handle = hold_lock()
+def is_running(path=LOCK):
+    handle = hold_lock(path)
     if handle is None:
         return True
     handle.close()

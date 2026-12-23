@@ -6,17 +6,33 @@ import urllib.request
 import miniaudio
 import numpy as np
 
-from friday.state import HOME, write_atomic
+from friday import secret
+from friday.state import HOME
 
-KEY = HOME / 'sarvam-key.txt'
+KEY, PLAIN = HOME / 'sarvam-key.bin', HOME / 'sarvam-key.txt'   # plain = from before the key was encrypted
 ADDRESS = 'https://api.sarvam.ai/text-to-speech'
 MODEL = 'bulbul:v4-flash'
 MARK = 'sarvam:'
-SECONDS = 12
+SECONDS, MOST = 12, 20_000_000   # bytes in one answer
 
 
 class NoKey(Exception):
     pass
+
+
+class _StayThere(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry your key to another address."""
+    def redirect_request(self, *_):
+        return None
+
+
+_open = urllib.request.build_opener(_StayThere).open
+
+
+def has_key():
+    if PLAIN.exists():
+        save_key(PLAIN.read_text(encoding='utf-8'))
+    return KEY.exists()
 
 
 def is_one(voice):
@@ -24,7 +40,14 @@ def is_one(voice):
 
 
 def save_key(key):
-    write_atomic(KEY, key.strip())
+    KEY.parent.mkdir(parents=True, exist_ok=True)
+    KEY.write_bytes(secret.lock(key.strip()))
+    PLAIN.unlink(missing_ok=True)
+
+
+def forget_key():
+    KEY.unlink(missing_ok=True)
+    PLAIN.unlink(missing_ok=True)
 
 
 def request_for(text, voice, speed, key):
@@ -36,11 +59,11 @@ def request_for(text, voice, speed, key):
 
 def speak(text, voice, speed, sample_rate):
     """The whole sentence at once. Raises when there is no key, no credit left, or no answer."""
-    if not KEY.exists():
+    if not has_key():
         raise NoKey('no Sarvam key yet: friday sarvam-key')
-    request = request_for(text, voice, speed, KEY.read_text(encoding='utf-8'))
-    with urllib.request.urlopen(request, timeout=SECONDS) as answer:
-        sounds = json.load(answer)['audios']
+    request = request_for(text, voice, speed, secret.unlock(KEY.read_bytes()))
+    with _open(request, timeout=SECONDS) as answer:
+        sounds = json.loads(answer.read(MOST))['audios']
     parts = [miniaudio.decode(base64.b64decode(sound), output_format=miniaudio.SampleFormat.FLOAT32, nchannels=1,
                               sample_rate=sample_rate).samples for sound in sounds]
     return np.concatenate([np.array(part, dtype=np.float32) for part in parts])

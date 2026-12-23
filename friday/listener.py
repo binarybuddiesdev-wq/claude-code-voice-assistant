@@ -3,14 +3,14 @@ import itertools
 import json
 import queue
 import random
+import subprocess
 import threading
 import time
 
 import numpy as np
 import sounddevice
 
-from friday import answers, state, stt, voice, window
-from friday.icon import Icon
+from friday import answers, live, state, stt, voice, window
 from friday.languages import LANGUAGES
 from friday.progress import Progress
 from friday.speaker import STILL_YOU, TalkingOver, learn_from, load_owner
@@ -28,6 +28,8 @@ LEARN_SECONDS, LEARN_AGAIN = 10, 600
 SPEED_STEP, FASTEST = 12, 48
 QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
 ANSWER_SECONDS = 9      # to say yes or no to a permission question
+LOAD_SECONDS = 60       # until speech-to-text is in memory
+OPEN_TRIES = 3          # the widget is not opened again and again when it cannot start
 FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
 
 
@@ -64,6 +66,7 @@ class Listener:
         self.target, self.interrupted, self.speaking = None, threading.Event(), threading.Event()
         self.talking, self.reply_finished, self.learned_at = False, threading.Event(), -LEARN_AGAIN
         self.turn, self.transcriber, self.progress = Turn(), None, Progress()
+        self.live, self.sent_at = live.Writer(), None
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.load()
 
@@ -96,6 +99,10 @@ class Listener:
         return self.private or window.press()
 
     def begin(self):
+        if self.config['private'] and not self.private:   # never fall back to sending the sound somewhere
+            state.log('woke up, but private mode is not ready on this computer: friday private on')
+            voice.tone(300)
+            return False
         previous, self.target = self.target, window.claude_window()
         if not self.target and self.config['any_window'] and not open_questions(('shown',)):
             self.target = window.go_to_claude(previous)
@@ -145,6 +152,7 @@ class Listener:
             else:
                 state.write_atomic(state.VOICE_TURN, chat.owner.who)
             self.learn(chat)
+            self.sent_at = time.monotonic()
         if not self.private:
             window.press()
             if spoke and chat.owner.seconds < SHORT_ANSWER:
@@ -166,7 +174,12 @@ class Listener:
 
     def send_private(self, audio, owner, who):
         """Writes the words of known voices into Claude Code."""
+        until = time.monotonic() + LOAD_SECONDS
         while self.transcriber is None:
+            if time.monotonic() > until:
+                state.log('nothing was written: speech-to-text on this computer did not start')
+                voice.tone(300)
+                return
             time.sleep(0.1)
         text = self.transcriber.text(stt.only_known(audio, owner))
         if not text or window.claude_window() != self.target or open_questions():
@@ -214,12 +227,17 @@ class Listener:
             if 'command' in item:
                 return self.obey(item['command'])
             if 'question' in item:
-                too_late = time.time_ns() - int(item['reply']) > (QUESTION_SECONDS * 10 ** 9)
+                too_late = str(item['reply']).isdigit() and time.time_ns() - int(item['reply']) > (QUESTION_SECONDS * 10 ** 9)
+                if not str(item['reply']).isdigit():
+                    return None
                 if self.answers is None or too_late:
                     self.reply('none', item['reply'])
                     return None
                 return self.ask(item, voice.phrase(entry[item['question']], self.config)), False
             if 'text' in item:
+                if self.sent_at:
+                    state.log(f'answered after {time.monotonic() - self.sent_at:.0f} s')
+                    self.sent_at = None
                 state.write_atomic(state.LAST, item['text'])
                 return voice.synthesize(item['text'], self.config), True
             return iter([voice.phrase(entry[item['phrase']], self.config)]), False
@@ -260,12 +278,15 @@ class Listener:
             if state.LAST.exists():
                 return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
             answer = 'nothing_to_repeat'
+        elif command == 'settings':
+            subprocess.Popen(state.python('app', 'open', window=True), close_fds=True)
+            listen = False
         elif command == 'sleep':
             answer, listen = 'sleeping', False
         elif command in ('slower', 'faster', 'normal_speed'):
             change = {'slower': -SPEED_STEP, 'faster': SPEED_STEP, 'normal_speed': -self.config['speed']}[command]
             self.config = state.save_config(speed=max(-FASTEST, min(FASTEST, self.config['speed'] + change)))
-        else:
+        elif command in ('me', 'friends', 'everyone'):
             state.save_config(listen_to=command)
         return iter([voice.phrase(entry[answer], self.config)]), listen
 
@@ -286,7 +307,8 @@ class Listener:
                 self.interrupted.clear()
                 self.talking_over.reset()
                 self.speaking.set()
-                to_the_end = voice.play(itertools.chain([first], pieces), self.interrupted)
+                to_the_end = voice.play(itertools.chain([first], pieces), self.interrupted,
+                                        lambda level, pitches: self.live.show('speaking', level, pitches))
                 time.sleep(ECHO_SECONDS)
                 if listen or not to_the_end:
                     self.reply_finished.set()
@@ -299,10 +321,14 @@ class Listener:
     def mood(self):
         if state.PAUSED.exists():
             return 'paused'
-        if self.conversation.capturing or self.question:
+        if self.question:
+            return 'asking'
+        if self.conversation.capturing:
             return 'listening'
         if self.speaking.is_set():
             return 'speaking'
+        if open_questions(('shown', 'voice')):
+            return 'asking'
         now = time.time()
         for turn in state.TURNS.glob('*'):
             try:
@@ -310,24 +336,39 @@ class Listener:
                     return 'thinking'
             except OSError:
                 pass
-        return 'sleeping'
+        return 'waiting'
 
-    def clicked(self):
-        if self.speaking.is_set():
-            self.interrupted.set()
-            self.talking = False
-        elif state.PAUSED.exists():
-            state.PAUSED.unlink(missing_ok=True)
-        else:
-            state.write_atomic(state.PAUSED, '')
+    def show(self):
+        """Tells the widget what is going on, and keeps it open."""
+        started, widget, look_at = 0, None, 0.0
+        while True:
+            mood = self.mood()
+            if mood not in ('speaking', 'listening'):   # these two are shown together with their sound
+                self.live.show(mood)
+            if state.HUSH.exists():
+                state.HUSH.unlink(missing_ok=True)
+                self.interrupted.set()
+                self.talking = False
+            if time.monotonic() > look_at:
+                look_at = time.monotonic() + 3
+                if self.config['widget'] and started < OPEN_TRIES and (widget is None or widget.poll() is not None):
+                    if not state.is_running(state.APP_LOCK):
+                        started += 1
+                        widget = subprocess.Popen(state.python('app', window=True), close_fds=True)
+                        if started == OPEN_TRIES:
+                            state.log('the widget closed several times; open it with: friday settings')
+            time.sleep(0.1)
 
     # The loop
 
     def run(self):
         threading.Thread(target=self.speak_forever, daemon=True).start()
         in_background(self.keep_phrases_ready)
-        Icon(self.mood, self.clicked, lambda: self.config['icon'])
+        in_background(self.show)
         while not state.STOP.exists():
+            if state.PAUSED.exists():   # the microphone itself is off, not only ignored
+                time.sleep(0.1)
+                continue
             blocks = queue.Queue()
             try:
                 with microphone(blocks):
@@ -356,13 +397,25 @@ class Listener:
 
     def listen(self, blocks):
         while not state.STOP.exists():
+            if state.PAUSED.exists():
+                self.stop_listening()
+                return
             self.hear(blocks.get(timeout=5))
             if not self.conversation.capturing and self.config_time() != self.loaded:
                 self.load()
 
+    def stop_listening(self):
+        """Paused in the middle of your message: it is thrown away."""
+        if self.conversation.capturing and not self.private and window.claude_window() == self.target:
+            window.press(window.VK_ESCAPE)
+        self.talking = False
+        self.load()
+
     def hear(self, block):
         self.watch_questions()
-        if not self.conversation.capturing:
+        if self.conversation.capturing:
+            self.live.show('listening', live.loudness(block))
+        else:
             # Friday's own voice can say the wake phrase and would wake it up again.
             if self.speaking.is_set():
                 self.conversation.wake.reset()
@@ -402,7 +455,7 @@ def main():
     lock = state.hold_lock()
     if lock is None:
         return
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN):
+    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH):
         old.unlink(missing_ok=True)
     for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):

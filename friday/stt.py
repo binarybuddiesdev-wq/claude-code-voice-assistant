@@ -1,4 +1,5 @@
 """Private mode: speech becomes text on this computer, and only the parts spoken by a known voice are used."""
+import hashlib
 import tarfile
 import urllib.request
 
@@ -12,6 +13,7 @@ from friday.wake import RATE
 FOLDER = HOME / 'speech-to-text'
 NAME = 'sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-v2-int8-2026-02-05'
 SOURCE = f'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/{NAME}.tar.bz2'
+FINGERPRINT = '951b32409aade32bd525310bb39e9666773ba3fc611a39e817f620936d76c631'   # as published by the makers
 MODEL, TOKENS = FOLDER / 'model.int8.onnx', FOLDER / 'tokens.txt'
 # Measured on 17 talks between two people: 97% of the known person's speech is kept, 2% of the other one's.
 PART, HOP, KNOWN = RATE, RATE // 4, 0.46
@@ -39,6 +41,11 @@ def download(report=print):
             if getattr(error, 'code', None) == 416:  # nothing left to download
                 break
             report(f'  connection problem, continuing: {error}')
+    with archive.open('rb') as file:
+        if hashlib.file_digest(file, 'sha256').hexdigest() != FINGERPRINT:
+            file.close()
+            archive.unlink()
+            raise ValueError('The download was damaged or is not the original, so it was thrown away.')
     with tarfile.open(archive, 'r|bz2') as packed:  # one pass: unpacking is slow
         for member in packed:
             target = {'model.int8.onnx': MODEL, 'tokens.txt': TOKENS}.get(member.name.rsplit('/', 1)[-1])
@@ -110,4 +117,5 @@ class Transcriber:
                 continue
             piece = (piece - piece.mean()) / np.sqrt(piece.var() + 1e-5)
             words.append(self.letters.text(self.model.run(None, {'x': piece[None].astype(np.float32)})[0][0]))
-        return ' '.join(filter(None, words))
+        # A message that starts with ! or / would be a command for Claude Code instead of a message.
+        return ' '.join(filter(None, words)).lstrip(" .,?!'-/")

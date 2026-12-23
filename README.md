@@ -7,7 +7,9 @@ Say a wake phrase, speak, and hear a short reply. Works in every project on this
 1. Double-click `install.cmd`. It offers to install Python if that is missing, learns your wake phrase and your voice, and starts Friday.
 2. Restart any open Claude Code window.
 
-Claude Code must be signed in with a claude.ai account, because it turns your speech into text.
+Then press the Windows key and type **Friday** to open its window.
+
+Without private mode, Claude Code must be signed in with a claude.ai account, because it then turns your speech into text.
 
 ## Use
 
@@ -15,7 +17,7 @@ Say "Hey Friday", wait for the two rising tones, then speak. Friday sends your m
 that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. After each spoken reply it listens again for
 12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too.
 
-- **Interrupt:** start talking while Friday speaks (about a second is enough), or click the dot. This needs your voiceprint,
+- **Interrupt:** start talking while Friday speaks (about a second is enough), or press stop on the widget. This needs your voiceprint,
   and your voice must be about as loud as the speakers; with headphones it always works.
 - **Say to Friday itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "listen only to me",
   "listen to my friends", "listen to everyone". Anything else goes to Claude, which can also change these settings for you.
@@ -28,8 +30,13 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
 - **News during long work:** a short line about once a minute, when Claude has something to say (`friday updates off`).
 - A single low tone means nothing was sent; `friday status` says why.
 
-The dot in the corner: grey = asleep, green = listening, blue = Claude is working, purple = speaking. Drag it anywhere.
-Click it to stop the speech, or to pause and resume. Right-click it for the settings window.
+## The app
+
+- **Widget:** the small window in the corner. It shows what Friday is doing. Drag it anywhere. Its microphone button switches the
+  microphone off and on; while Friday speaks there is a stop button. Click its picture to open the large window.
+- **Window:** every setting, the history, and your names, voices and friends. Press the Windows key and type Friday, click the
+  widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop Friday.
+- A change in the window works at once, and a change by voice or command shows up in the window.
 
 | Command | What it does |
 |---|---|
@@ -38,7 +45,7 @@ Click it to stop the speech, or to pause and resume. Right-click it for the sett
 | `friday name "Jarvis"` | Another wake word, in any language. You say it three times, once; every name stays saved, so going back is instant |
 | `friday names` | Every name you taught, and which ones work now (`friday name "Jarvis" --again` records one afresh) |
 | `friday also "Friday"` / `friday not "Friday"` | Add one more wake word, or remove it |
-| `friday settings` | The settings window |
+| `friday settings` | The Friday window |
 | `friday answers` | Learn your yes and no for small permission questions |
 | `friday sarvam-key` | Save a [Sarvam](https://www.sarvam.ai) key for the Telugu voices kavitha, pooja and tarun |
 | `friday me` | Learn your voice (20 seconds, alone, in a quiet place) |
@@ -46,11 +53,14 @@ Click it to stop the speech, or to pause and resume. Right-click it for the sett
 | `friday listen me` / `friends` / `everyone` | Whose voice counts |
 | `friday language telugu` | Also english, hindi, tamil, kannada |
 | `friday voice ava` / `friday speed slower` | Another voice, another speed |
-| `friday private on` / `off` | Turn speech into text on this computer (downloads 290 MB once) |
+| `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
+| `friday local-voice on` / `off` | Speak only with the plainer voice on this computer; nothing Friday says goes online |
+| `friday material carbon` / `movement calm` / `text-size large` / `corner left` | How the window and the widget look |
+| `friday protect` | Let no other account on this computer change Friday's program files (done by the installer) |
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday replies voice` / `always` / `never` | When to speak |
-| `friday alerts`, `updates`, `any-window`, `voice-answers`, `on-it`, `icon`, `conversation`, `learn` + `on` / `off` | Switch single features |
+| `friday alerts`, `updates`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |
 
@@ -68,11 +78,27 @@ others say *while* you speak can end up in your message. Private mode cuts them 
 
 - The wake phrase, voice check and end-of-sentence check run on this computer. Audio is never saved, only number patterns.
 - After the wake phrase, Claude Code's own voice input sends your speech to Anthropic, as it does when you press Space. In
-  private mode only the finished text goes there. Its text is plainer: English words in a Telugu sentence are written in
+  private mode only the finished text goes there, Claude Code's own voice input is switched off, and Friday sends nothing at
+  all when its speech model is missing. Its text is plainer: English words in a Telugu sentence are written in
   Telugu letters, and Claude is told to read them by sound.
 - Only the one line marked 🔊 in a reply is sent to Microsoft's online speech service. `friday replies never` stops that.
   `edge-tts` is an unofficial client for that service, so it can stop working. Then, or without internet, a plainer voice on
   this computer speaks (Telugu, English and Hindi).
+
+- Paused means that the microphone is really off, not only ignored.
+
+## Security
+
+- **The window** is a page from this folder without any way to the internet: name lookup is switched off in its browser part, its
+  content policy forbids connections, it cannot open another page, and it opens no network port. It can ask Friday only for a fixed
+  list of things, and every value is checked.
+- **Your Sarvam key** is encrypted with Windows' data protection, is sent only to Sarvam, and is never shown again.
+- **Libraries and the speech model** are installed only when they match the fingerprints published by their makers.
+- **Projects you work in** cannot run their own code inside Friday, even when Claude starts a `friday` command there.
+- **Permissions by voice** refuse other computers' addresses, disguised file names, links that lead elsewhere, and files with secrets.
+  For a file outside the project, the question says so.
+- **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good
+  imitation or recording of your voice may pass the voice check. So nothing risky can be allowed by voice.
 
 Your settings are in `~/.friday-voice/config.json`; backups of your Claude Code settings are in `~/.friday-voice/backup`.
 If you move this folder, run `install.cmd` again.
@@ -80,8 +106,8 @@ If you move this folder, run `install.cmd` again.
 ## Sarvam voices (optional, not free for ever)
 
 The voices kavitha, pooja and tarun come from Sarvam and need an account there. New accounts get ₹100 of credit, about 50,000
-letters; after that ₹2 per 1,000 letters (December 2026). Run `friday sarvam-key` in your own terminal, so that the key stays out
-of any chat. The key is a plain file in `~/.friday-voice`, readable by your Windows user. With one of these voices the 🔊 line goes to
+letters; after that ₹2 per 1,000 letters (December 2026). Save the key on the window's Voice page or run `friday sarvam-key` in your own terminal, so that the key stays out
+of any chat. You can also save it in the window. It is encrypted for your Windows user. With one of these voices the 🔊 line goes to
 Sarvam. When it does not answer or the credit is used up, the free voice speaks.
 
 ## Tests
@@ -94,6 +120,8 @@ Add one entry to `friday/languages.py`.
 
 ## Credits
 
+Window: [pywebview](https://pywebview.flowrl.com) (BSD-3) and [three.js](https://threejs.org) (MIT, source of the wall in `friday/ui/src`).
+Fonts: Host Grotesk and Anek Telugu (OFL).
 Wake word: Google's speech embedding model as packaged by [openWakeWord](https://github.com/dscripka/openWakeWord).
 Speech detection: Silero VAD. End of sentence: [Smart Turn](https://huggingface.co/pipecat-ai/smart-turn-v3) (BSD-2). Private
 mode: Meta Omnilingual ASR through sherpa-onnx. Backup voices: [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL); the Hindi

@@ -1,0 +1,441 @@
+"""The widget and the Friday window. A separate program from the listener: closing it, or a problem in it, never stops the voice part.
+
+The page is treated as untrusted. It is loaded from this folder only, has no way to the internet (see BROWSER and the page's
+Content-Security-Policy), and can ask for nothing but the methods of `Asked`, which check every value."""
+import base64
+import ctypes
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from ctypes import wintypes
+
+from friday import live, state
+from friday.languages import LANGUAGES
+
+UI = state.ROOT / 'friday' / 'ui'
+PAGES = {name: (UI / f'{name}.html').as_uri() for name in ('widget', 'window')}
+# No address can be looked up, so nothing on the page could reach the internet, and the browser part sends no reports either.
+BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-networking --disable-component-update --disable-sync '
+           '--disable-domain-reliability --no-pings --autoplay-policy=no-user-gesture-required')
+WIDGET = 344, 176
+EDGE = 20
+COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
+SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice'}
+OPTIONS = {**state.CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'),
+           'listen_to': ('me', 'friends', 'everyone')}
+NUMBERS = {'speed': (-30, 30), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30)}
+RECORDINGS = {'name', 'also', 'friend', 'me', 'answers'}
+LONGEST_NAME = 40
+user32 = ctypes.windll.user32
+
+
+# What the page shows
+
+def _saved_names():
+    try:
+        return list(json.loads((state.HOME / 'names' / 'list.json').read_text(encoding='utf-8')).values())
+    except (OSError, ValueError):
+        return []
+
+
+def picture():
+    """Everything the window shows, except what is happening at this moment."""
+    from friday import sarvam, startup
+    config, has_key = state.load_config(), sarvam.has_key()
+    voices = {language: [[name, sarvam.is_one(voice) and not has_key] for name, voice in entry['voices'].items()] for language, entry in LANGUAGES.items()}
+    config['voice'] = next((name for name, voice in LANGUAGES[config['language']]['voices'].items() if voice == config['voice']), '')
+    return {**config, 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
+            'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(),
+            'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
+            'startup': startup.enabled(), 'has_key': has_key,
+            'private_ready': all((state.HOME / 'speech-to-text' / name).exists() for name in ('model.int8.onnx', 'tokens.txt'))}
+
+
+def _voice(who):
+    return 'Clearly your voice.' if who in ('', 'me') else f'{who}’s voice.'
+
+
+EVENTS = (   # (what the log says, kind, title, explanation)
+    (r'sent \(likeness [\d.]+(?:, (.*?))?\); ended by .* after \d+ s, (\d+) s of speech', 'sent', 'Sent to Claude',
+     lambda found: f'{_voice(found[1] or "")} You spoke for {found[2]} seconds.'),
+    (r'answered after (\d+) s', 'answered', 'Answered', lambda found: f'{found[1]} seconds after you spoke.'),
+    (r'that was not a voice I know', 'ignored', 'Not sent', 'The voice did not match anyone I listen to.'),
+    (r'almost woke up', 'missed', 'Almost woke up', 'A sound was a little like the name, but not enough.'),
+    (r'your answer to the permission question: yes', 'sent', 'You said yes', 'Your voice, and a clear match with the yes you taught.'),
+    (r'your answer to the permission question: no;', 'sent', 'You said no', 'I told Claude not to do it.'),
+    (r'your answer to the permission question: not heard', 'ignored', 'No answer heard', 'The question stayed on the screen.'),
+    (r'the active window changed while', 'ignored', 'Not sent', 'Another window came to the front while you spoke.'),
+    (r'nothing was written: no words', 'ignored', 'Not sent', 'I could not understand any words.'),
+    (r'nothing was written', 'ignored', 'Not sent', 'Another window or a question was open.'),
+    (r'woke up, but a permission question', 'ignored', 'A question comes first', 'Answer the one on the screen, then call me again.'),
+    (r'woke up, but private mode', 'ignored', 'Private mode is not ready', 'I kept your voice here instead of sending it. Switch private mode on again.'),
+    (r'(woke up, but the active window|no Claude Code window)', 'ignored', 'No Claude Code window', 'Open Claude Code, then call me again.'),
+    (r'microphone problem', 'ignored', 'Microphone problem', 'I tried again after three seconds.'),
+    (r'could not speak', 'ignored', 'Could not speak', 'No voice answered.'),
+    (r'the (online|Sarvam) voice did not answer', 'ignored', 'Another voice spoke', 'The chosen one did not answer.'),
+    (r'learned (a little more|from the way)', 'learned', 'Learned a little', 'From a message that was certainly yours.'),
+)
+
+
+def history(most=150):
+    """Read from the log, which says what was done with each sound, but never the words."""
+    lines = []
+    for file in (state.LOG.with_suffix('.old.log'), state.LOG):
+        if file.exists():
+            lines += file.read_text(encoding='utf-8', errors='replace').splitlines()
+    found = []
+    for line in reversed(lines):
+        for pattern, kind, title, words in EVENTS:
+            if match := re.match(pattern, line[20:]):
+                found.append([line[:10], line[11:16], kind, title, words(match) if callable(words) else words])
+                break
+        if len(found) == most:
+            break
+    return found
+
+
+# What the page may ask for
+
+class Asked:
+    """Everything here can be called by the page. Names that start with _ cannot."""
+
+    def __init__(self, app):
+        self._app = app
+
+    def start(self):
+        return {'picture': picture(), 'live': self._app._live(), 'busy': self._app._busy}
+
+    def change(self, setting, value):
+        """Changes one setting. Returns the words to show when that was not possible."""
+        if setting in SWITCHES and isinstance(value, bool):
+            state.save_config(**{setting: value})
+        elif setting in OPTIONS and value in OPTIONS[setting]:
+            if setting == 'listen_to' and value != 'everyone' and not (state.HOME / 'voiceprint.npy').exists():
+                return 'I need to learn your voice first.'
+            state.save_config(**{setting: value}, **({'widget_place': None} if setting == 'corner' else {}))
+        elif setting in NUMBERS and isinstance(value, (int, float)) and NUMBERS[setting][0] <= value <= NUMBERS[setting][1]:
+            state.save_config(**{setting: value})
+        elif setting == 'startup' and isinstance(value, bool):
+            from friday import startup
+            startup.enable() if value else startup.disable()
+        elif setting == 'private' and isinstance(value, bool):
+            return self._app._run('private', 'on' if value else 'off')
+        elif setting == 'language' and value in LANGUAGES or setting == 'voice' and value in LANGUAGES[state.load_config()['language']]['voices']:
+            return self._app._run(setting, value)
+        else:
+            state.log(f'the window asked for something unknown: {str(setting)[:40]!r}')
+            return 'That is not possible.'
+        self._app._look_again()
+
+    def teach(self, what, name='', again=False):
+        """Recordings, guided by voice."""
+        name = ' '.join(''.join(letter for letter in str(name) if letter.isprintable()).split())[:LONGEST_NAME]
+        if what not in RECORDINGS or (what in ('name', 'also', 'friend') and not name):
+            return 'That is not possible.'
+        return self._app._run(what, *(['--again'] if again is True and what in ('name', 'also') else []), *(['--', name] if what in ('name', 'also', 'friend') else []))
+
+    def forget(self, what, name):
+        if what not in ('not', 'forget'):
+            return 'That is not possible.'
+        return self._app._run(what, '--', str(name)[:LONGEST_NAME])
+
+    def power(self, on):
+        return self._app._run('on' if on is True else 'off')
+
+    def pause(self):
+        if state.PAUSED.exists():
+            state.PAUSED.unlink(missing_ok=True)
+        else:
+            state.write_atomic(state.PAUSED, '')
+
+    def hush(self):
+        state.write_atomic(state.HUSH, '')
+
+    def repeat(self):
+        state.queue_speech(command='repeat')
+
+    def sample(self, language, voice):
+        """A recorded example of a voice, as text that the page can play."""
+        if language in LANGUAGES and voice in LANGUAGES[language]['voices']:
+            file = UI / 'voices' / f'{language}-{voice}.mp3'
+            if file.exists():
+                return base64.b64encode(file.read_bytes()).decode('ascii')
+        return ''
+
+    def sounding(self):
+        """Called while an example plays, so that Friday does not take it for you."""
+        state.mark_speaking()
+
+    def history(self):
+        return history()
+
+    def save_key(self, key):
+        """The key goes one way: it is encrypted at once and never given back to the page."""
+        from friday import sarvam
+        if not re.fullmatch(r'[\x21-\x7e]{8,200}', str(key).strip()):
+            return 'That does not look like a key.'
+        sarvam.save_key(str(key))
+        self._app._look_again()
+
+    def forget_key(self):
+        from friday import sarvam
+        sarvam.forget_key()
+        config = state.load_config()
+        if sarvam.is_one(config['voice']):
+            state.save_config(voice=LANGUAGES[config['language']]['backup'])
+        self._app._look_again()
+
+    def open(self):
+        self._app._open()
+
+    def dropped(self):
+        self._app._remember_place()
+
+
+ALLOWED = {name for name in vars(Asked) if not name.startswith('_')} | {'pywebviewMoveWindow'}   # the last one is for dragging the widget
+
+
+def only_allowed(answer):
+    """pywebview itself would let a page reach every attribute behind the object it is given, such as `_app.work`."""
+    def check(window, what, *details):
+        if what in ALLOWED:
+            answer(window, what, *details)
+        else:
+            state.log(f'the window asked for something unknown: {str(what)[:40]!r}')
+    return check
+
+
+# The windows
+
+class App:
+    def __init__(self):
+        self.windows, self.asked, self.reader = {}, Asked(self), live.Reader()
+        self._busy, self.running, self.shown, self.looks = None, threading.Lock(), None, None
+        self.opening = threading.Lock()
+
+    def create(self, name):
+        import webview
+        config = state.load_config()
+        colour, details = COLOURS[config['material']], {}
+        if name == 'widget':
+            details = {'width': WIDGET[0], 'height': WIDGET[1], 'frameless': True, 'easy_drag': False, 'on_top': config['on_top'], 'focus': False,
+                       'resizable': False, 'min_size': WIDGET, 'x': -3000, 'y': 0}
+        else:
+            area = _screen()
+            scale = user32.GetDpiForSystem() / 96
+            details = {'width': int(min(1280, (area.right - area.left) / scale * 0.92)), 'height': int(min(840, (area.bottom - area.top) / scale * 0.94)),
+                       'min_size': (760, 560)}
+        window = webview.create_window('Friday', PAGES[name], js_api=self.asked, background_color=colour, **details)
+        self.windows[name] = window
+        window.events.before_show += lambda: self.guard(name, window)
+        window.events.shown += lambda: self.dress(name, window)
+        window.events.closed += lambda: self.closed(name)
+        return window
+
+    def guard(self, name, window):
+        """The window shows this one page and nothing else, whatever is clicked or dropped on it."""
+        view = window.native.browser.webview
+        view.AllowExternalDrop = False
+
+        def only_our_page(_sender, about):
+            if str(about.Uri).split('#')[0].lower() != PAGES[name].lower():
+                about.Cancel = True
+                state.log('the window refused to open another page')
+
+        def no_permissions(_sender, about):
+            from Microsoft.Web.WebView2.Core import CoreWebView2PermissionState
+            about.State = CoreWebView2PermissionState.Deny
+
+        def ready(sender, about):
+            if about.IsSuccess:
+                sender.CoreWebView2.PermissionRequested += no_permissions
+
+        view.NavigationStarting += only_our_page
+        view.CoreWebView2InitializationCompleted += ready
+
+    def dress(self, name, window):
+        handle = _handle(window)
+        icon = user32.LoadImageW(None, str(UI / 'friday.ico'), 1, 0, 0, 0x10 | 0x40)
+        for size in (0, 1):
+            user32.SendMessageW(wintypes.HWND(handle), 0x80, size, wintypes.LPARAM(icon))
+        if name == 'widget':
+            user32.SetWindowLongW(wintypes.HWND(handle), -20, user32.GetWindowLongW(wintypes.HWND(handle), -20) | 0x08000000 | 0x80)  # takes no focus, not in the task bar
+            _dwm(handle, 33, 2)   # round corners
+            self.place()
+        self.paint()
+
+    def paint(self):
+        colour = COLOURS[state.load_config()['material']]
+        if window := self.windows.get('window'):
+            red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+            _dwm(_handle(window), 35, red | green << 8 | blue << 16)
+            _dwm(_handle(window), 36, 0x20100D if colour == COLOURS['paper'] else 0xFFFFFF)
+
+    def place(self):
+        window, config, area = self.windows.get('widget'), state.load_config(), _screen()
+        if not window:
+            return
+        handle, box = wintypes.HWND(_handle(window)), wintypes.RECT()
+        user32.GetWindowRect(handle, ctypes.byref(box))
+        width, height, edge = box.right - box.left, box.bottom - box.top, int(EDGE * user32.GetDpiForWindow(handle) / 96)
+        x, y = area.left + edge if config['corner'] == 'left' else area.right - width - edge, area.bottom - height - edge
+        try:
+            saved = [int(number) for number in config.get('widget_place') or ()]
+        except (TypeError, ValueError):
+            saved = []
+        if len(saved) == 2:
+            left, top = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)   # all screens together
+            x = min(max(saved[0], left), left + user32.GetSystemMetrics(78) - width)
+            y = min(max(saved[1], top), top + user32.GetSystemMetrics(79) - height)
+        user32.SetWindowPos(handle, wintypes.HWND(-1 if config['on_top'] else -2), x, y, 0, 0, 0x1 | 0x10)
+
+    def _remember_place(self):
+        if window := self.windows.get('widget'):
+            box = wintypes.RECT()
+            user32.GetWindowRect(wintypes.HWND(_handle(window)), ctypes.byref(box))
+            state.save_config(widget_place=[box.left, box.top])
+
+    def _open(self):
+        with self.opening:
+            window = self.windows.get('window') or self.create('window')
+        window.events.shown.wait(10)
+        handle = wintypes.HWND(_handle(window))
+        if user32.IsIconic(handle):
+            user32.ShowWindow(handle, 9)
+        user32.SetForegroundWindow(handle)
+
+    def closed(self, name):
+        self.windows.pop(name, None)
+
+    # News for the pages
+
+    def _live(self):
+        mood, level, pitches = self.reader.now()
+        return [mood, level, pitches]
+
+    def tell(self, what, *details):
+        script = f'friday.{what}({", ".join(json.dumps(detail) for detail in details)})'   # plain ASCII, so nothing in it can end the script
+        for window in list(self.windows.values()):
+            if window.events.loaded.is_set():
+                try:
+                    window.run_js(script)
+                except Exception as error:   # the window is closing
+                    state.log(f'the window did not answer: {type(error).__name__}')
+
+    def _look_again(self):
+        self.looks = None
+
+    def watch(self):
+        looked = 0.0
+        while self.windows:
+            now = self._live()
+            if now != self.shown:
+                self.shown = now
+                self.tell('live', *now)
+            if state.SHOW.exists():
+                state.SHOW.unlink(missing_ok=True)
+                self._open()
+            if time.monotonic() - looked > 0.5 or self.looks is None:
+                looked = time.monotonic()
+                self.follow_settings(now[0])
+            time.sleep(0.05 if now[0] in ('speaking', 'listening') else 0.12)
+
+    def follow_settings(self, mood):
+        """Changes made by voice show up here, too."""
+        looks = picture()
+        if looks != self.looks:
+            before, self.looks = self.looks or {}, looks
+            self.tell('picture', looks)
+            self.paint()
+            if any(before.get(part) != looks.get(part) for part in ('corner', 'on_top', 'widget_place')):
+                self.place()
+        wanted, widget = looks['widget'] and mood != 'off', self.windows.get('widget')
+        self.off_since = None if wanted else getattr(self, 'off_since', None) or time.monotonic()
+        if wanted and not widget:
+            self.create('widget')
+        elif not wanted and widget and time.monotonic() - self.off_since > (0 if not looks['widget'] else 6):   # it may just be starting
+            widget.destroy()
+
+    def _run(self, *command):
+        """Runs a `friday` command, the same one you could type, and shows what it says."""
+        if not self.running.acquire(blocking=False):
+            return 'One moment, I am still busy.'
+        self._busy = [command[0], '']
+        threading.Thread(target=self.work, args=(command,), daemon=True).start()
+
+    def work(self, command):
+        last, line = '', state.python('command', *command)
+        try:
+            self.tell('busy', self._busy)
+            with subprocess.Popen([line[0], '-u', *line[1:]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  encoding='utf-8', errors='replace', creationflags=subprocess.CREATE_NO_WINDOW) as process:
+                for text in process.stdout:
+                    if text.strip():
+                        last = text.strip()
+                        self._busy = [command[0], last]
+                        self.tell('busy', self._busy)
+            good = process.returncode == 0
+        except Exception as error:
+            state.log(f'the window could not run {command[0]}: {error!r}')
+            good, last = False, 'That did not work.'
+        finally:
+            self._busy = None
+            self.running.release()
+        self.looks = None
+        self.tell('done', command[0], good, last)
+
+
+def _handle(window):
+    return window.native.Handle.ToInt64()
+
+
+def _screen():
+    area = wintypes.RECT()
+    user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)
+    return area
+
+
+def _dwm(handle, what, value):
+    ctypes.windll.dwmapi.DwmSetWindowAttribute(wintypes.HWND(handle), what, ctypes.byref(wintypes.DWORD(value)), 4)
+
+
+def main():
+    wanted = 'open' in sys.argv[1:]
+    lock = None
+    for _ in range(10):   # the listener looks at this lock for a moment now and then
+        lock = lock or state.hold_lock(state.APP_LOCK)
+        if lock:
+            break
+        time.sleep(0.05)
+    if not lock:
+        if wanted:
+            user32.AllowSetForegroundWindow(-1)
+            state.write_atomic(state.SHOW, '')
+        return
+    os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = BROWSER
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Friday.VoiceAssistant')
+    import webview
+    webview.settings['ALLOW_FILE_URLS'] = webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = False
+    state.SHOW.unlink(missing_ok=True)
+    app = App()
+    if wanted:
+        app.create('window')
+    elif state.load_config()['widget']:
+        app.create('widget')
+    else:
+        return
+    from webview.platforms import edgechromium
+    edgechromium.js_bridge_call = only_allowed(edgechromium.js_bridge_call)
+    try:
+        webview.start(app.watch, gui='edgechromium', private_mode=True, http_server=False)
+    except Exception as error:
+        state.log(f'the window stopped because of an error: {error!r}')
+        raise
+
+
+if __name__ == '__main__':
+    main()

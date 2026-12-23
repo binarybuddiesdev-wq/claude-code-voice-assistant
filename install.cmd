@@ -13,17 +13,17 @@ if defined PY goto :found
 if exist "%LocalAppData%\Programs\Python\Python313\python.exe" set "PY="%LocalAppData%\Programs\Python\Python313\python.exe""
 if defined PY goto :found
 :no_python
-echo Install Python 3.10 or newer from https://www.python.org/downloads/ and then double-click install.cmd again.
+echo Install Python 3.12 or newer from https://www.python.org/downloads/ and then double-click install.cmd again.
 pause
 exit /b 1
 
 :found
 if not exist venv\Scripts\python.exe %PY% -m venv venv || goto :failed
 echo Installing, this takes a minute...
-venv\Scripts\python -m pip install --quiet --disable-pip-version-check -r requirements.txt || goto :failed
+venv\Scripts\python -m pip install --quiet --disable-pip-version-check --require-hashes -r requirements.txt || goto :failed
 set "PYTHONUTF8=1"
 if "%~1"=="--files-only" exit /b 0
-venv\Scripts\python -m friday setup || goto :failed
+venv\Scripts\python -I -X utf8 friday\run.py command setup || goto :failed
 pause
 exit /b 0
 
@@ -34,5 +34,5 @@ exit /b 1
 
 :find_python
 set "PY="
-for %%P in ("py -3" "python") do if not defined PY %%~P -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul && set "PY=%%~P"
+for %%P in ("py -3" "python") do if not defined PY %%~P -c "import sys; sys.exit(sys.version_info < (3, 12))" >nul 2>nul && set "PY=%%~P"
 exit /b 0

@@ -13,6 +13,7 @@ from friday import claude_settings, startup, state
 from friday.languages import LANGUAGES, find_voice, voice_for, voice_names
 
 SHIM = Path.home() / '.local' / 'bin' / 'friday.cmd'
+START_MENU = Path(os.environ['APPDATA']) / 'Microsoft/Windows/Start Menu/Programs/Friday.lnk'
 TAKES = 3
 LEARN_SECONDS = 20
 NOT_EXPORTED = {'venv', '__pycache__', '.git', 'export'}
@@ -288,8 +289,7 @@ def on():
         return
     state.STOP.unlink(missing_ok=True)
     state.PAUSED.unlink(missing_ok=True)
-    pythonw = Path(sys.executable).with_name('pythonw.exe')
-    subprocess.Popen([str(pythonw), '-m', 'friday.listener'], cwd=state.ROOT, close_fds=True,
+    subprocess.Popen(state.python('listener', window=True), cwd=state.ROOT, close_fds=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
     for _ in range(100):
@@ -339,7 +339,7 @@ def set_voice(choice):
     if not found:
         sys.exit(f'Choose one of: {", ".join(voice_names())}')
     from friday import sarvam
-    if sarvam.is_one(found[1]) and not sarvam.KEY.exists():
+    if sarvam.is_one(found[1]) and not sarvam.has_key():
         sys.exit('This voice needs a Sarvam key first. Run in your own terminal: friday sarvam-key')
     state.save_config(language=found[0], voice=found[1])
     print(f'Voice: {found[1]} ({found[0].title()})')
@@ -359,9 +359,8 @@ def sarvam_key():
 
 
 def open_settings():
-    pythonw = Path(sys.executable).with_name('pythonw.exe')
-    subprocess.Popen([str(pythonw), '-m', 'friday.settings'], cwd=state.ROOT, close_fds=True)
-    print('The settings window is open.')
+    subprocess.Popen(state.python('app', 'open', window=True), cwd=state.ROOT, close_fds=True)
+    print('The Friday window is open.')
 
 
 def language(choice):
@@ -393,6 +392,7 @@ def private(mode):
             stt.download()
         if not stt.ready():
             sys.exit('The download did not finish. Run the same command again to continue it.')
+    claude_settings.keep_voice_here(mode == 'on')
     switch('private', mode)
     print('Your speech now stays on this computer; only the words go to Claude.' if mode == 'on' else
           'Claude Code turns your speech into text again.')
@@ -425,8 +425,7 @@ def add_shim():
     if SHIM.exists() and marker not in SHIM.read_text(encoding='utf-8'):
         sys.exit(f'{SHIM} belongs to another program; I left it alone.')
     SHIM.parent.mkdir(parents=True, exist_ok=True)
-    SHIM.write_text(f'@echo off\n{marker}\nset "PYTHONPATH={state.ROOT}"\nset "PYTHONUTF8=1"\n'
-                    f'"{sys.executable}" -m friday %*\n', encoding='utf-8')
+    SHIM.write_text(f'@echo off\n{marker}\n{subprocess.list2cmdline(state.python("command"))} %*\n', encoding='utf-8')
     # Claude's Bash tool does not run .cmd files by bare name.
     SHIM.with_suffix('').write_text(f'#!/bin/sh\n# {marker}\nexec "$(dirname "$0")/friday.cmd" "$@"\n', encoding='utf-8', newline='\n')
     if str(SHIM.parent).lower() in os.environ['PATH'].lower().split(os.pathsep):
@@ -446,8 +445,34 @@ def wanted(question):
     return input(f'{question} [Y/n] ').strip().lower() in ('', 'y', 'yes')
 
 
+def look(setting, choice):
+    state.save_config(**{setting: choice})
+    print(f'{setting.replace("_", " ").capitalize()}: {choice}')
+
+
+def add_to_start_menu():
+    """So that you find it when you press the Windows key and type Friday."""
+    program, *arguments = state.python('app', 'open', window=True)
+    details = {'LINK': str(START_MENU), 'PROGRAM': program, 'ARGUMENTS': subprocess.list2cmdline(arguments),
+               'ICON': str(state.ROOT / 'friday' / 'ui' / 'friday.ico'), 'FOLDER': str(state.ROOT)}
+    script = ('$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); $s.TargetPath = $env:PROGRAM; $s.Arguments = $env:ARGUMENTS; '
+              '$s.IconLocation = $env:ICON; $s.WorkingDirectory = $env:FOLDER; $s.Description = "Friday voice assistant"; $s.Save()')
+    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], env={**os.environ, **details}, check=True,
+                   creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+def protect():
+    """Only you may change Friday's program files. Folders outside your user folder can be changed by every account on the computer."""
+    user = f'{os.environ["USERDOMAIN"]}\\{os.environ["USERNAME"]}'
+    done = subprocess.run(['icacls', str(state.ROOT), '/inheritance:r', '/grant:r', f'{user}:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F',
+                           '*S-1-5-32-544:(OI)(CI)F', '/Q'], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    print('Only you can change Friday\'s files now.' if done.returncode == 0 else 'Windows did not let me protect the Friday folder.')
+
+
 def setup():
+    protect()
     add_shim()
+    add_to_start_menu()
     name(input('Wake phrase [Hey Friday]: ').strip() or 'Hey Friday')
     claude_settings.install()
     print('\nClaude Code is connected for all projects. Voice input is now "tap": press Space once to start and once '
@@ -460,7 +485,7 @@ def setup():
     if wanted('Start Friday by itself when you sign in to Windows? The microphone is then on.'):
         start_with_windows('on')
     on()
-    print('\nLast step: restart any Claude Code window that is already open. Settings: right-click the dot, or run: friday settings')
+    print('\nLast step: restart any Claude Code window that is already open. Settings: press the Windows key and type Friday.')
 
 
 def uninstall():
@@ -469,6 +494,7 @@ def uninstall():
     claude_settings.uninstall()
     SHIM.unlink(missing_ok=True)
     SHIM.with_suffix('').unlink(missing_ok=True)
+    START_MENU.unlink(missing_ok=True)
     print(f'Removed from Claude Code. You can delete {state.ROOT} and {state.HOME} yourself.')
 
 
@@ -486,7 +512,8 @@ SWITCHES = {
     'startup': 'start with Windows', 'conversation': 'keep talking without the wake phrase', 'alerts': 'say when Claude needs you',
     'voice_answers': 'answer small permission questions by voice',
     'any_window': 'open Claude Code when you call from another window', 'updates': 'say short news during long work',
-    'on_it': 'say "I\'m on it" when an answer takes a while', 'icon': 'show the dot on the screen',
+    'on_it': 'say "I\'m on it" when an answer takes a while', 'widget': 'show the small window in the corner',
+    'on_top': 'keep the widget above other windows', 'local_voice': 'speak only with the voice on this computer, never online',
     'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice while you use it',
     'private': 'turn speech into text on this computer',
 }
@@ -501,7 +528,7 @@ def main():
         'setup': 'learn your wake phrase and connect Claude Code', 'on': 'start listening', 'off': 'stop and release the microphone',
         'me': 'learn your voice and ignore other people', 'answers': 'learn your yes and no for small permission questions',
         'repeat': 'say the last reply again',
-        'settings': 'open the settings window', 'sarvam-key': 'save your key for the more natural Telugu voices',
+        'settings': 'open the Friday window', 'protect': 'let nobody else change the program files', 'sarvam-key': 'save your key for the more natural Telugu voices',
         'names': 'every wake phrase you taught me', 'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
         'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
     }.items():
@@ -520,13 +547,15 @@ def main():
     commands.add_parser('replies', help='when to speak').add_argument('mode', choices=['voice', 'always', 'never'])
     for command, text in SWITCHES.items():
         commands.add_parser(command.replace('_', '-'), help=text).add_argument('mode', choices=['on', 'off'])
+    for setting, choices in state.CHOICES.items():
+        commands.add_parser(setting.replace('_', '-'), help='how the window looks').add_argument('choice', choices=choices)
     commands.add_parser('sensitivity', help='how easily it wakes up').add_argument('level', choices=['easy', 'normal', 'strict'])
     commands.add_parser('silence', help='seconds of silence before sending').add_argument('seconds', type=float)
     commands.add_parser('say', help='speak a sentence').add_argument('text')
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
     options = parser.parse_args()
     simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'uninstall': uninstall,
-              'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings,
+              'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings, 'protect': protect,
               'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
     if options.command in ('name', 'also'):
@@ -537,5 +566,6 @@ def main():
         {'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export,
          'silence': silence, 'sensitivity': sensitivity, 'friend': friend, 'forget': forget, 'listen': listen, 'speed': speed,
          'startup': start_with_windows, 'private': private,
+         **{setting.replace('_', '-'): partial(look, setting) for setting in state.CHOICES},
          **{setting.replace('_', '-'): partial(switch, setting) for setting in SWITCHES if setting not in ('startup', 'private')}
          }[options.command](next(value for key, value in vars(options).items() if key != 'command'))

@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from friday.state import HOME, ROOT, write_atomic
+from friday.state import HOME, ROOT, load_config, write_atomic
 
 SETTINGS = Path.home() / '.claude' / 'settings.json'
 PREVIOUS = HOME / 'previous-voice.json'
@@ -18,8 +18,7 @@ EVENTS = {   # event: (what hook.py is told, which kinds of the event)
 
 
 def _is_ours(hook):
-    args = hook.get('args') or ['']
-    return str(args[0]).replace('\\', '/').endswith('friday/hook.py')
+    return any(str(part).replace('\\', '/').endswith('friday/hook.py') for part in hook.get('args') or [])
 
 
 def without_friday(settings):
@@ -36,13 +35,13 @@ def without_friday(settings):
     return {**result, 'hooks': hooks} if hooks else result
 
 
-def with_friday(settings, python):
+def with_friday(settings, python, private=False):
     result = without_friday(settings)
     hooks = dict(result.get('hooks', {}))
     for event, (argument, matcher) in EVENTS.items():
-        ours = {'type': 'command', 'command': str(python), 'args': [str(SCRIPT), argument], 'timeout': 40 if argument == 'ask' else 10}
+        ours = {'type': 'command', 'command': str(python), 'args': ['-I', str(SCRIPT), argument], 'timeout': 40 if argument == 'ask' else 10}
         hooks[event] = [*hooks.get(event, []), {**({'matcher': matcher} if matcher else {}), 'hooks': [ours]}]
-    return {**result, 'voice': {**result.get('voice', {}), 'enabled': True, 'mode': 'tap'}, 'hooks': hooks}
+    return {**result, 'voice': {**result.get('voice', {}), 'enabled': not private, 'mode': 'tap'}, 'hooks': hooks}
 
 
 def _read(path):
@@ -61,7 +60,14 @@ def install(path=SETTINGS, previous=PREVIOUS, python=sys.executable):
     settings = _read(path)
     if not previous.exists():
         write_atomic(previous, json.dumps({'voice': settings.get('voice')}))
-    _write(path, with_friday(settings, python))
+    _write(path, with_friday(settings, python, load_config()['private']))
+
+
+def keep_voice_here(private, path=SETTINGS):
+    """In private mode Claude Code's own voice input, which sends the sound to Anthropic, is switched off as well."""
+    settings = _read(path)
+    if without_friday(settings) != settings and settings.get('voice', {}).get('enabled') == private:
+        _write(path, {**settings, 'voice': {**settings['voice'], 'enabled': not private}})
 
 
 def uninstall(path=SETTINGS, previous=PREVIOUS):

@@ -13,7 +13,7 @@ import miniaudio
 import numpy as np
 import sounddevice
 
-from friday import offline, sarvam, state
+from friday import live, offline, sarvam, state
 from friday.languages import FIXED, LANGUAGES, rate_for
 
 SPEECH_RATE = 24000
@@ -141,6 +141,12 @@ def _first_good(tries, seconds):
 def synthesize(text, config):
     """Yields the speech piece by piece while the rest is still being downloaded."""
     language, voice = config['language'], config['voice']
+    if config['local_voice']:
+        spoken = offline.speak(text, language, SPEECH_RATE)
+        if spoken is None:
+            raise ValueError(f'there is no voice on this computer for {language}')
+        yield spoken
+        return
     if sarvam.is_one(voice):
         try:
             yield sarvam.speak(text, voice, config['speed'], SPEECH_RATE)
@@ -182,6 +188,8 @@ def phrase(text, config):
     if file.exists():
         file.touch()
         return np.load(file)
+    if config['local_voice']:
+        return np.concatenate(list(synthesize(text, config)))
     try:
         if sarvam.is_one(config['voice']):
             audio = sarvam.speak(text, config['voice'], config['speed'], SPEECH_RATE)
@@ -200,6 +208,8 @@ def phrase(text, config):
 def prepare_phrases(config):
     """Downloads the fixed sentences of the current voice in the background and forgets those not used for a month."""
     entry = LANGUAGES[config['language']]
+    if config['local_voice']:
+        return
     for text in [*entry['on_it'], *(entry[name] for name in FIXED)]:
         try:
             phrase(text, config)
@@ -211,15 +221,22 @@ def prepare_phrases(config):
             file.unlink(missing_ok=True)
 
 
-def play(pieces, stopped):
+PART = SPEECH_RATE // 20
+
+
+def play(pieces, stopped, watch=None):
+    """`watch` is told the loudness and the pitches while they sound."""
     with sounddevice.OutputStream(samplerate=SPEECH_RATE, channels=1, dtype='float32', latency='low') as output:
         for audio in pieces:
-            for start in range(0, len(audio), 2400):
+            for start in range(0, len(audio), PART):
                 if stopped.is_set():
                     output.abort()
                     return False
                 state.mark_speaking()
-                output.write(audio[start:start + 2400].reshape(-1, 1))
+                part = audio[start:start + PART]
+                if watch and len(part) == PART:
+                    watch(live.loudness(part), live.bands(part, SPEECH_RATE))
+                output.write(part.reshape(-1, 1))
         state.mark_speaking()
     return True
 
