@@ -21,10 +21,11 @@ WINDOW = 76          # spectrogram frames behind each vector
 LOOSEST, STRICTEST, MARGIN = 0.46, 0.28, 0.06
 SAME_WORD = 0.42     # recordings of one wake word further apart than this are probably different words
 NEAR_MISS = 0.08
+WEAK = 0.03          # a call that misses by this much counts when it is your voice
 GAP_INSIDE = 0.3     # seconds of silence that can still be inside one name
 WELL_KNOWN = 0.2     # an example this close to a known one teaches nothing new
 LEARNED = HOME / 'wake-learned.npz'
-ALSO = HOME / 'wake-also'     # one file for each extra name
+ALSO = HOME / 'wake-also'     # one file for each extra name, and what was learned about it in a folder below
 MOST_LEARNED = 6
 SPEECH_LIKELY = 0.3  # the model's own default, 0.5, loses soft speech
 
@@ -159,7 +160,7 @@ def extra_name_file(phrase):
 
 
 def forget_extra_names():
-    for file in ALSO.glob('*.npz'):
+    for file in ALSO.rglob('*.npz'):
         file.unlink()
 
 
@@ -171,8 +172,12 @@ def load_names():
     for file in sorted(ALSO.glob('*.npz')):
         extra = _saved(file)
         limit = strictness(extra)
-        names += [(template, limit) for template in extra]
+        names += [(template, limit) for template in extra + _saved(learned_file(file))]
     return names
+
+
+def learned_file(file):
+    return LEARNED if file == TEMPLATES else file.parent / 'learned' / file.name
 
 
 def load_learned():
@@ -181,7 +186,11 @@ def load_learned():
 
 def learn_template(heard):
     """Keeps one real call as an extra example. The recordings you made yourself always stay."""
-    original, learned = load_templates(), load_learned()  # calls by an extra name do not match and are left out
+    return any(_learn_for(file, heard) for file in (TEMPLATES, *ALSO.glob('*.npz')))
+
+
+def _learn_for(file, heard):
+    original, learned = _saved(file), _saved(learned_file(file))
     if not min(len(t) for t in original) * 0.6 <= len(heard) <= max(len(t) for t in original) * 1.6 or not agree(heard, original):
         return False
     if min(_closest(heard, other) for other in original + learned) < WELL_KNOWN:
@@ -189,7 +198,8 @@ def learn_template(heard):
     background = _background()  # an example that ordinary speech comes close to would cause false wake-ups
     if _closest(heard, _unit(background['vectors'], background['centre'])) - MARGIN < strictness(original):
         return False
-    np.savez(LEARNED, *[*learned, heard][-MOST_LEARNED:])
+    learned_file(file).parent.mkdir(parents=True, exist_ok=True)
+    np.savez(learned_file(file), *[*learned, heard][-MOST_LEARNED:])
     return True
 
 
@@ -204,6 +214,7 @@ class WakeWord:
         self.extra = [limits[0] - limit for limit in limits] if limits else [0.0] * len(templates)
         self.centre, self.closest, self.near_miss = _background()['centre'], np.inf, None
         self.recent, self.heard, self.missed, self.clock = deque(maxlen=40), None, deque(maxlen=4), 0
+        self.weak = None   # seconds since the start of a call that was not quite clear enough
 
     def reset(self):
         self.ear.reset()
@@ -211,6 +222,7 @@ class WakeWord:
             matcher.reset()
 
     def heard_in(self, block):
+        self.weak = None
         for vector in self.ear.hear(block):
             self.clock += STEP / RATE
             vector = _unit(vector, self.centre)
@@ -225,6 +237,8 @@ class WakeWord:
                 self.heard = heard
                 self.reset()
                 return True
+            if self.closest < self.threshold + WEAK:
+                self.weak = (length + 4) * STEP / RATE
             if self.near_miss is None or self.closest < self.near_miss:
                 self.near_miss = self.closest
                 self.missed.append((self.clock, heard))
@@ -264,6 +278,7 @@ class Conversation:
         self.wake, self.speech, self.owner, self.config, self.turn = wake, speech, owner, config, turn
         self.begin, self.end = begin, end
         self.capturing, self.called = False, False
+        self.lately = deque(maxlen=3 * RATE // 1600)
 
     def start(self, begin, patience):
         if begin():
@@ -274,10 +289,19 @@ class Conversation:
 
     def feed(self, block):
         if not self.capturing:
-            if self.wake.heard_in(block):
+            self.lately.append(block)
+            if self.wake.heard_in(block) or self.wake.weak and self.known_voice(self.wake.weak):
+                self.wake.reset()
+                self.lately.clear()
                 self.called = True
                 self.start(self.begin, self.config['no_speech_seconds'])
             return
+        self.listen(block)
+
+    def known_voice(self, seconds):
+        return self.owner.knows(np.concatenate(self.lately)[-int(seconds * RATE):])
+
+    def listen(self, block):
         self.recording.append(block)
         seconds = len(block) / RATE
         self.total += seconds

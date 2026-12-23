@@ -12,6 +12,7 @@ QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
 ON_IT, LAST = HOME / 'on-it', HOME / 'last-reply.txt'
 FRIENDS = HOME / 'friends'
+ANSWERS = HOME / 'permission'   # one file for each question asked aloud, with your answer in it
 SPEAKING = HOME / 'speaking'   # touched all the time while any part of Friday makes a sound
 
 DEFAULTS = {
@@ -26,9 +27,13 @@ DEFAULTS = {
     'follow_up_seconds': 12.0,  # how long to wait for you before going back to sleep
     'language': 'telugu',       # what the spoken replies are in; see languages.py
     'voice': 'te-IN-ShrutiNeural',
+    'you_speak': 'telugu',      # the script of private mode; follows `friday language`, except for English
     'speed': 0,                 # per cent faster or slower than normal
     'speak_replies': 'voice',   # voice = only to prompts you spoke, always, never
+    'any_window': True,         # bring Claude Code to the front when you call from another window
+    'updates': True,            # short spoken news during long work
     'on_it': True,              # a short "I'm on it" when the answer takes a while
+    'voice_answers': True,      # small permission questions by voice, once you taught it with `friday answers`
     'alerts': True,             # say when Claude needs you, failed, or finished a long typed task
     'icon': True,
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours

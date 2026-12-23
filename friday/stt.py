@@ -3,7 +3,7 @@ import tarfile
 import urllib.request
 
 import numpy as np
-import sherpa_onnx
+import onnxruntime
 
 from friday.speaker import Anyone
 from friday.state import HOME
@@ -64,9 +64,43 @@ def only_known(audio, owner):
     return audio[total / weight >= KNOWN]
 
 
+class Letters:
+    """Keeps the text in one script. The model knows 1,600 languages and by itself mixes, say, Tamil and Kannada letters into a
+    Telugu sentence. The Indian scripts have the same order in Unicode, so a letter of another one counts for its counterpart.
+    Measured on 112 Telugu sentences: 9% wrong letters instead of 43%."""
+    SCRIPTS = {'hindi': 0x900, 'tamil': 0xB80, 'telugu': 0xC00, 'kannada': 0xC80}
+    TAMIL = 0xB80    # has one letter where the others have four, so it says too little about them
+    BLANK, SPECIAL = 0, 4
+
+    def __init__(self, tokens, language):
+        start = self.SCRIPTS[language]
+        self.tokens, places = tokens, {token: place for place, token in enumerate(tokens)}
+        self.allowed, same = np.zeros(len(tokens), dtype=bool), []
+        for place, token in enumerate(tokens):
+            code = ord(token) if len(token) == 1 else 0
+            block = code & ~0x7F
+            self.allowed[place] = place == self.BLANK or block == start or token in " .,?!'-" or token.isascii() and token.isalpha()
+            twin = places.get(chr(start + (code & 0x7F)))
+            if 0x900 <= code < 0xD80 and block != start and twin is not None and (block != self.TAMIL):
+                same.append((place, twin))
+        self.others, self.twins = np.array(same or np.zeros((0, 2), dtype=int)).T
+
+    def text(self, scores):
+        likely = np.exp(scores - scores.max(axis=1, keepdims=True))
+        likely /= likely.sum(axis=1, keepdims=True)
+        np.add.at(likely.T, self.twins, likely.T[self.others].copy())
+        best = np.where(self.allowed, likely, -1).argmax(axis=1)
+        best = best[np.append(True, best[1:] != best[:-1])]
+        return ''.join(self.tokens[place] for place in best if place >= self.SPECIAL).strip()
+
+
 class Transcriber:
-    def __init__(self):
-        self.model = sherpa_onnx.OfflineRecognizer.from_omnilingual_asr_ctc(model=str(MODEL), tokens=str(TOKENS), num_threads=6)
+    def __init__(self, language):
+        options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = 6
+        self.model = onnxruntime.InferenceSession(str(MODEL), options, providers=['CPUExecutionProvider'])
+        lines = TOKENS.read_text(encoding='utf-8').split('\n')
+        self.letters = Letters([line.rsplit(' ', 1)[0] for line in lines if line], language)
 
     def text(self, audio):
         words = []
@@ -74,8 +108,6 @@ class Transcriber:
             piece = audio[start:start + 30 * RATE]
             if len(piece) < RATE // 4:
                 continue
-            stream = self.model.create_stream()
-            stream.accept_waveform(RATE, piece)
-            self.model.decode_stream(stream)
-            words.append(stream.result.text.strip())
+            piece = (piece - piece.mean()) / np.sqrt(piece.var() + 1e-5)
+            words.append(self.letters.text(self.model.run(None, {'x': piece[None].astype(np.float32)})[0][0]))
         return ' '.join(filter(None, words))

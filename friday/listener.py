@@ -9,9 +9,10 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import state, stt, voice, window
+from friday import answers, state, stt, voice, window
 from friday.icon import Icon
 from friday.languages import LANGUAGES
+from friday.progress import Progress
 from friday.speaker import STILL_YOU, TalkingOver, learn_from, load_owner
 from friday.turn import Turn
 from friday.wake import RATE, Conversation, Speech, learn_template, listen_for_names
@@ -25,6 +26,8 @@ SHORT_ANSWER = 4        # seconds of speech; Claude Code does not send fewer tha
 TRANSCRIPT_SECONDS = 2.5
 LEARN_SECONDS, LEARN_AGAIN = 10, 600
 SPEED_STEP, FASTEST = 12, 48
+QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
+ANSWER_SECONDS = 9      # to say yes or no to a permission question
 FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
 
 
@@ -44,7 +47,7 @@ def in_background(work, *details):
     threading.Thread(target=run, daemon=True).start()
 
 
-def open_questions(kinds=('asked', 'shown')):
+def open_questions(kinds=('asked', 'shown', 'voice')):
     """Claude Code windows where a permission question may be on the screen."""
     found = []
     for file in state.ASKING.glob('*'):
@@ -60,7 +63,8 @@ class Listener:
     def __init__(self):
         self.target, self.interrupted, self.speaking = None, threading.Event(), threading.Event()
         self.talking, self.reply_finished, self.learned_at = False, threading.Event(), -LEARN_AGAIN
-        self.turn, self.transcriber = Turn(), None
+        self.turn, self.transcriber, self.progress = Turn(), None, Progress()
+        self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.load()
 
     def load(self):
@@ -70,14 +74,16 @@ class Listener:
         self.conversation = Conversation(wake, Speech(), owner, self.begin,
                                          self.end, self.config, self.turn if self.config['smart_end'] else None)
         self.talking_over = TalkingOver(owner, Speech())
+        self.answers = answers.Answers(owner) if owner.knows_voices and answers.known() else None
         self.private = self.config['private'] and stt.ready()
         if not self.private:
             self.transcriber = None
-        elif self.transcriber is None:
+        elif self.transcriber is None or self.script != self.config['you_speak']:
+            self.transcriber, self.script = None, self.config['you_speak']
             in_background(self.load_transcriber)
 
     def load_transcriber(self):
-        self.transcriber = stt.Transcriber()
+        self.transcriber = stt.Transcriber(self.config['you_speak'])
 
     @staticmethod
     def config_time():
@@ -90,7 +96,10 @@ class Listener:
         return self.private or window.press()
 
     def begin(self):
-        self.target = window.claude_window()
+        previous, self.target = self.target, window.claude_window()
+        if not self.target and self.config['any_window'] and not open_questions(('shown',)):
+            self.target = window.go_to_claude(previous)
+            state.log('brought Claude Code to the front' if self.target else 'no Claude Code window could be opened')
         if not self.target:
             state.log('woke up, but the active window is not running Claude Code')
             voice.tone(300)
@@ -204,6 +213,12 @@ class Listener:
             waiting[0].unlink()
             if 'command' in item:
                 return self.obey(item['command'])
+            if 'question' in item:
+                too_late = time.time_ns() - int(item['reply']) > (QUESTION_SECONDS * 10 ** 9)
+                if self.answers is None or too_late:
+                    self.reply('none', item['reply'])
+                    return None
+                return self.ask(item, voice.phrase(entry[item['question']], self.config)), False
             if 'text' in item:
                 state.write_atomic(state.LAST, item['text'])
                 return voice.synthesize(item['text'], self.config), True
@@ -211,11 +226,32 @@ class Listener:
         try:
             due = time.time() - state.ON_IT.stat().st_mtime >= ON_IT_SECONDS
         except FileNotFoundError:
-            return None
+            due = False
         if due:
             state.ON_IT.unlink(missing_ok=True)
             return iter([voice.phrase(random.choice(entry['on_it']), self.config)]), False
-        return None
+        news = self.progress.news() if self.config['updates'] else None
+        return (voice.synthesize(news, self.config), False) if news else None
+
+    def ask(self, item, audio):
+        yield audio
+        self.answers.reset()
+        self.answer_time, self.question = ANSWER_SECONDS, item['reply']
+
+    @staticmethod
+    def reply(answer, name):
+        state.write_atomic(state.ANSWERS / name, answer)
+
+    def hear_answer(self, block):
+        """Your yes or no. The question on the screen stays open when neither is heard."""
+        answer = self.answers.heard_in(block)
+        self.answer_time -= len(block) / RATE
+        if answer or self.answer_time <= 0:
+            state.log(f'your answer to the permission question: {answer or "not heard"}')
+            self.reply(answer or 'none', self.question)
+            voice.tone(*{'yes': (880, 1175), 'no': (440, 330)}.get(answer, (300,)))
+            self.question = None
+            self.conversation.wake.reset()
 
     def obey(self, command):
         entry, answer, listen = LANGUAGES[self.config['language']], 'okay', True
@@ -234,7 +270,7 @@ class Listener:
 
     def speak_forever(self):
         while True:
-            if self.conversation.capturing:
+            if self.conversation.capturing or self.question:
                 time.sleep(0.05)
                 continue
             try:
@@ -262,7 +298,7 @@ class Listener:
     def mood(self):
         if state.PAUSED.exists():
             return 'paused'
-        if self.conversation.capturing:
+        if self.conversation.capturing or self.question:
             return 'listening'
         if self.speaking.is_set():
             return 'speaking'
@@ -337,6 +373,9 @@ class Listener:
             if state.PAUSED.exists() or state.another_part_speaks(ECHO_AFTER_COMMAND):
                 self.conversation.wake.reset()
                 return
+            if self.question:
+                self.hear_answer(block)
+                return
             if self.reply_finished.is_set():
                 self.reply_finished.clear()
                 if self.talking and self.config['conversation']:
@@ -364,9 +403,11 @@ def main():
         return
     for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN):
         old.unlink(missing_ok=True)
-    for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING):
+    for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):
-            old.unlink()
+            # A restart in the middle of a task must not make its reply silent.
+            if folder not in (state.TURNS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
+                old.unlink()
     try:
         Listener().run()
     except Exception as error:

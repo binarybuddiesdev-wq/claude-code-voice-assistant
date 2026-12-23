@@ -8,6 +8,7 @@ VK_SPACE = 0x20
 VK_ESCAPE = 0x1B    # while recording, Claude Code throws the recording away
 KEY_UP, UNICODE = 0x0002, 0x0004
 VK_RETURN = 0x0D
+SW_RESTORE = 9
 ANSWER_KEYS = (VK_RETURN, VK_ESCAPE, *range(0x31, 0x3A), *range(0x61, 0x6A))   # Enter, Esc, 1 to 9
 TYPING_KEYS = (0x08, VK_RETURN, VK_SPACE, *range(0x30, 0x5B), *range(0x60, 0x70), *range(0xBA, 0xE0))
 
@@ -32,7 +33,13 @@ class _Input(ctypes.Structure):
     _fields_ = [('type', wintypes.DWORD), ('payload', _Payload)]
 
 
+_Each = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.GetForegroundWindow.restype = wintypes.HWND
+user32.EnumWindows.argtypes = [_Each, wintypes.LPARAM]
+for _name in ('IsWindowVisible', 'IsIconic', 'SetForegroundWindow', 'BringWindowToTop', 'GetWindowTextLengthW'):
+    getattr(user32, _name).argtypes = [wintypes.HWND]
+user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
 user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
 user32.GetAsyncKeyState.restype = ctypes.c_ushort
@@ -66,10 +73,53 @@ def hosts_claude(window_pid, found):
     return False
 
 
-def claude_window():
-    window, pid = user32.GetForegroundWindow(), wintypes.DWORD()
+def _process_of(window):
+    pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
-    return window if window and hosts_claude(pid.value, processes()) else None
+    return pid.value
+
+
+def claude_window():
+    window = user32.GetForegroundWindow()
+    return window if window and hosts_claude(_process_of(window), processes()) else None
+
+
+def claude_windows():
+    """Every window with Claude Code in it, the one used last first."""
+    found, windows = processes(), []
+
+    def look(window, _):
+        if user32.IsWindowVisible(window) and user32.GetWindowTextLengthW(window) and hosts_claude(_process_of(window), found):
+            windows.append(window)
+        return True
+
+    user32.EnumWindows(_Each(look), 0)
+    return windows
+
+
+def go_to_claude(preferred=None):
+    """Brings Claude Code to the front: the window you talked to last, or else the one used last."""
+    windows = claude_windows()
+    if not windows:
+        return None
+    window = preferred if preferred in windows else windows[0]
+    ours, theirs = kernel32.GetCurrentThreadId(), user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+    # Windows lets only the active program change the active window, so Friday joins it for a moment.
+    joined = theirs and theirs != ours and user32.AttachThreadInput(ours, theirs, True)
+    try:
+        if user32.IsIconic(window):
+            user32.ShowWindow(window, SW_RESTORE)
+        user32.BringWindowToTop(window)
+        user32.SetForegroundWindow(window)
+    finally:
+        if joined:
+            user32.AttachThreadInput(ours, theirs, False)
+    for _ in range(20):
+        if user32.GetForegroundWindow() == window:
+            time.sleep(0.15)  # until it takes key presses
+            return window
+        time.sleep(0.025)
+    return None
 
 
 def touched(keys):

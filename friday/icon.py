@@ -1,5 +1,8 @@
-"""A small dot in the corner of the screen that shows what Friday is doing. Click: stop talking, or pause / resume."""
+"""A small dot in the corner of the screen that shows what Friday is doing. Click: stop talking, or pause / resume.
+Right click: the settings window."""
 import ctypes
+import subprocess
+import sys
 import threading
 import tkinter
 
@@ -11,6 +14,10 @@ LOOKS = {   # mood: (colour, words)
 }
 BACKGROUND, PLACE = '#111827', state.HOME / 'icon-place.txt'
 NO_ACTIVATE, TOOL_WINDOW = 0x08000000, 0x00000080
+
+
+def open_settings():
+    subprocess.Popen([sys.executable, '-m', 'friday.settings'], cwd=state.ROOT, close_fds=True)
 
 
 class Icon:
@@ -32,6 +39,7 @@ class Icon:
                 part.bind('<Button-1>', self.press)
                 part.bind('<B1-Motion>', self.drag)
                 part.bind('<ButtonRelease-1>', self.release)
+                part.bind('<Button-3>', lambda _: open_settings())
             self.window.update_idletasks()
             self.keep_focus_elsewhere()
             self.place()

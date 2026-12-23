@@ -72,7 +72,7 @@ def not_called(phrase):
     print(f'I answer to "{state.names(state.save_config(also_called=kept))}".')
 
 
-def learn_name(phrase):
+def learn_name(phrase, request='learn_name'):
     """Records a name three times. Guided by voice, so it also works when Claude runs it for you."""
     from friday import voice, wake
     phrase = ' '.join(phrase.split())
@@ -82,7 +82,7 @@ def learn_name(phrase):
     state.write_atomic(state.PAUSED, '')
     try:
         print(f'After each tone, say "{phrase}" once, the way you will normally say it. {TAKES} times.')
-        speak_aloud('learn_name', name=phrase, times=TAKES)
+        speak_aloud(request, name=phrase, times=TAKES)
         templates, attempts = [], 0
         while len(templates) < TAKES and attempts < TAKES * 3:
             attempts += 1
@@ -110,6 +110,21 @@ def learn_name(phrase):
     finally:
         if not was_paused:
             state.PAUSED.unlink(missing_ok=True)
+
+
+def learn_answers():
+    """Your own yes and no, for small permission questions."""
+    from friday import answers, speaker
+    if not speaker.VOICEPRINT.exists():
+        sys.exit('I need to know your own voice first: friday me')
+    said = {kind: learn_name(words, 'learn_answer')[1] for kind, words in zip(answers.KINDS, ('Yes, allow it', 'No, stop there'))}
+    if answers.too_similar(said['yes'], said['no']):
+        speak_aloud('answers_alike')
+        sys.exit('Your yes and no sounded alike, so nothing was saved. Try again: friday answers')
+    answers.save(said)
+    state.save_config(voice_answers=True)
+    print('Done. Small permission questions can now be answered with "Yes, allow it" or "No, stop there".')
+    speak_aloud('answers_learned')
 
 
 def me():
@@ -291,8 +306,30 @@ def set_voice(choice):
     found = find_voice(choice.lower(), state.load_config()['language'])
     if not found:
         sys.exit(f'Choose one of: {", ".join(voice_names())}')
+    from friday import sarvam
+    if sarvam.is_one(found[1]) and not sarvam.KEY.exists():
+        sys.exit('This voice needs a Sarvam key first. Run in your own terminal: friday sarvam-key')
     state.save_config(language=found[0], voice=found[1])
     print(f'Voice: {found[1]} ({found[0].title()})')
+
+
+def sarvam_key():
+    """Typed by you in your own terminal, unseen, so that it is in no chat and no command history."""
+    import getpass
+    from friday import sarvam
+    if not sys.stdin.isatty():
+        sys.exit('Run this yourself in a terminal window, so that the key stays private: friday sarvam-key')
+    key = getpass.getpass('Paste your Sarvam key (it stays invisible) and press Enter: ')
+    if not key.strip():
+        sys.exit('Nothing was changed.')
+    sarvam.save_key(key)
+    print('Saved on this computer only. Listen to it with: friday voice kavitha. Back to the free one: friday voice shruti')
+
+
+def open_settings():
+    pythonw = Path(sys.executable).with_name('pythonw.exe')
+    subprocess.Popen([str(pythonw), '-m', 'friday.settings'], cwd=state.ROOT, close_fds=True)
+    print('The settings window is open.')
 
 
 def language(choice):
@@ -300,7 +337,8 @@ def language(choice):
     if choice.lower() not in LANGUAGES:
         sys.exit(f'Not available yet. Choose one of: {", ".join(LANGUAGES)}')
     if choice.lower() != config['language']:
-        config = state.save_config(language=choice.lower(), voice=voice_for(choice.lower(), config['voice']))
+        config = state.save_config(language=choice.lower(), voice=voice_for(choice.lower(), config['voice']),
+                                   you_speak=config['you_speak'] if choice.lower() == 'english' else choice.lower())
     print(f'Spoken replies: {choice.title()} ({config["voice"]})')
 
 
@@ -372,12 +410,25 @@ def add_shim():
     print('Open a new terminal before using the "friday" command.')
 
 
+def wanted(question):
+    return input(f'{question} [Y/n] ').strip().lower() in ('', 'y', 'yes')
+
+
 def setup():
     add_shim()
     name(input('Wake phrase [Hey Friday]: ').strip() or 'Hey Friday')
     claude_settings.install()
     print('\nClaude Code is connected for all projects. Voice input is now "tap": press Space once to start and once '
-          'to send,\nor use the wake phrase. Restart any Claude Code window that is already open, then run: friday on')
+          'to send,\nor use the wake phrase.\n')
+    if wanted('Learn your voice now, so that other people are ignored? It takes 20 seconds.'):
+        try:
+            me()
+        except SystemExit as problem:   # the rest of the setup still works without it
+            print(problem, 'You can do this later: friday me')
+    if wanted('Start Friday by itself when you sign in to Windows? The microphone is then on.'):
+        start_with_windows('on')
+    on()
+    print('\nLast step: restart any Claude Code window that is already open. Settings: right-click the dot, or run: friday settings')
 
 
 def uninstall():
@@ -401,6 +452,8 @@ def export(folder):
 
 SWITCHES = {
     'startup': 'start with Windows', 'conversation': 'keep talking without the wake phrase', 'alerts': 'say when Claude needs you',
+    'voice_answers': 'answer small permission questions by voice',
+    'any_window': 'open Claude Code when you call from another window', 'updates': 'say short news during long work',
     'on_it': 'say "I\'m on it" when an answer takes a while', 'icon': 'show the dot on the screen',
     'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice while you use it',
     'private': 'turn speech into text on this computer',
@@ -414,7 +467,9 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     for command, text in {
         'setup': 'learn your wake phrase and connect Claude Code', 'on': 'start listening', 'off': 'stop and release the microphone',
-        'me': 'learn your voice and ignore other people', 'repeat': 'say the last reply again',
+        'me': 'learn your voice and ignore other people', 'answers': 'learn your yes and no for small permission questions',
+        'repeat': 'say the last reply again',
+        'settings': 'open the settings window', 'sarvam-key': 'save your key for the more natural Telugu voices',
         'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
         'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
     }.items():
@@ -437,7 +492,7 @@ def main():
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
     options = parser.parse_args()
     simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'uninstall': uninstall,
-              'me': me, 'repeat': repeat,
+              'me': me, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings,
               'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
     if options.command in simple:

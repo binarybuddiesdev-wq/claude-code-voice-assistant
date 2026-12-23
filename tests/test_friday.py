@@ -114,6 +114,17 @@ class Hooks(unittest.TestCase):
         self.call('stop', session_id='a', last_assistant_message='text\n🔊 అయిపోయింది')
         self.assertEqual(self.queued(), [{'text': 'అయిపోయింది'}])
 
+    def test_typing_during_a_spoken_task_keeps_its_reply_spoken(self):
+        self.on()
+        state.write_atomic(state.VOICE_TURN, 'me')
+        self.call('prompt', session_id='j', prompt='spoken words')
+        self.call('prompt', session_id='j', prompt='one more thing, typed')
+        self.call('stop', session_id='j', last_assistant_message='🔊 done')
+        self.assertEqual(self.queued(), [{'text': 'done'}])
+        self.call('prompt', session_id='j', prompt='typed later')
+        self.call('stop', session_id='j', last_assistant_message='🔊 quiet')
+        self.assertEqual(self.queued(), [])
+
     def on(self):
         lock = state.hold_lock()
         self.addCleanup(lock.close)
@@ -173,7 +184,7 @@ class Hooks(unittest.TestCase):
 class Talking(unittest.TestCase):
     def run_script(self, script, begins=True, owner=None, turn=None):
         events, wakes, talk = [], iter(s == 'W' for s in script), iter(s == 'S' for s in script)
-        wake = type('Wake', (), {'heard_in': lambda *_: events and events[-1] == 'begin' or next(wakes, False), 'reset': lambda *_: None})()
+        wake = type('Wake', (), {'heard_in': lambda *_: events and events[-1] == 'begin' or next(wakes, False), 'reset': lambda *_: None, 'weak': None})()
         speech = type('Speech', (), {'active': lambda *_: next(talk, False), 'reset': lambda *_: None})()
         chat = Conversation(wake, speech, owner or Anyone(), lambda: events.append('begin') or begins, lambda spoke, mine: events.append(('end', spoke, mine)),
                             state.DEFAULTS, turn)
@@ -544,6 +555,161 @@ class Safety(unittest.TestCase):
                 self.assertEqual(languages.command_in(f'Hey Friday, {way}!'), command, way)
         for ordinary in ('stop', 'stop the server', 'yes', '', 'okay'):
             self.assertIsNone(languages.command_in(ordinary), ordinary)
+
+
+class WeakCalls(unittest.TestCase):
+    def test_a_call_that_just_fails_counts_only_in_a_known_voice(self):
+        for level, expected in ((0.1, ['begin']), (0.3, [])):
+            begun = []
+            fake = type('Wake', (), {'heard_in': lambda self, _: False, 'reset': lambda self: None, 'weak': 1.0})()
+            from friday.speaker import Owner
+            owner = Owner(FakeVoices(), {'me': FakeVoices.PRINTS['me']})
+            chat = Conversation(fake, mock.Mock(), owner, lambda: begun.append('begin'), None, state.DEFAULTS)
+            for block in said(level, 1):
+                if not begun:
+                    chat.feed(block)
+            self.assertEqual(begun, expected)
+
+    def test_a_message_that_stays_close_counts_without_a_perfect_moment(self):
+        from friday.speaker import Owner
+        for likeness, expected in ((0.62, True), (0.55, False)):
+            owner = Owner(FakeVoices(), {})
+            owner.compare = lambda _: (likeness, 'me')
+            for block in said(0.1, 5):
+                owner.listen(block)
+            owner.decide()
+            self.assertEqual(owner.heard, expected)
+
+    def test_an_extra_name_learns_too(self):
+        self.addCleanup(wake.forget_extra_names)
+        wake.save_extra_name('Friday', [wake.make_template(word(1500, 300, 2500))])
+        self.assertTrue(wake.learn_template(wake.make_template(word(1500, 300, 2500, stretch=1.25, noise=0.02))))
+        self.assertEqual(len(wake.load_names()), len(wake.load_templates()) + 2)
+
+
+class News(unittest.TestCase):
+    def test_only_new_lines_of_running_work_are_said_and_not_too_often(self):
+        from friday.progress import GAP, Progress
+        file = Path(tempfile.mkdtemp()) / 'chat.jsonl'
+
+        def add(text, reason='tool_use'):
+            entry = {'type': 'assistant', 'message': {'stop_reason': reason, 'content': [{'type': 'text', 'text': text}]}}
+            with file.open('a', encoding='utf-8') as out:
+                out.write(json.dumps(entry, ensure_ascii=False) + '\n')
+        add('🔊 before this turn')
+        turn = state.TURNS / 'n'
+        self.addCleanup(turn.unlink, missing_ok=True)
+        state.write_atomic(turn, json.dumps(hook.started({'transcript_path': str(file)})))
+        news, clock = Progress(), iter(range(0, 9000, GAP + 1))
+        with mock.patch('friday.progress.time.monotonic', lambda: next(clock)):
+            self.assertIsNone(news.news())
+            add('🔊 found it')
+            add('no marked line')
+            self.assertEqual(news.news(), 'found it')
+            self.assertIsNone(news.news())
+            add('🔊 the final reply', 'end_turn')
+            self.assertIsNone(news.news())
+        with mock.patch('friday.progress.time.monotonic', lambda: news.said + 1):
+            add('🔊 too soon')
+            self.assertIsNone(news.news())
+
+
+class Permissions(unittest.TestCase):
+    def test_only_small_things_are_asked_aloud(self):
+        from friday.permission import EDIT, LOOK, RUN, question_for
+        here = str(state.ROOT)
+        for expected, tool, details in (
+                (LOOK, 'Read', {'file_path': 'C:/work/readme.md'}), (LOOK, 'Bash', {'command': 'git log --oneline -5'}), (LOOK, 'Bash', {'command': 'git status'}),
+                (EDIT, 'Edit', {'file_path': here + '/friday/voice.py'}), (RUN, 'Bash', {'command': 'pnpm test'}), (RUN, 'PowerShell', {'command': 'npm run lint'}),
+                (None, 'Read', {'file_path': 'C:/work/.env'}), (None, 'Read', {'file_path': 'C:/Users/x/.ssh/config'}), (None, 'Grep', {'pattern': 'api_key', 'path': '.'}),
+                (None, 'Edit', {'file_path': 'C:/Windows/x.txt'}), (None, 'Edit', {'file_path': here + '/../other/x.py'}), (None, 'Write', {'file_path': here + '/.git/hooks/pre-commit'}),
+                (None, 'Write', {'file_path': here + '/package.json'}), (None, 'Edit', {'file_path': here + '/.claude/settings.json'}),
+                (None, 'Bash', {'command': 'rm -rf build'}), (None, 'Bash', {'command': 'git push'}), (None, 'Bash', {'command': 'git branch new'}),
+                (None, 'Bash', {'command': 'git status && rm x'}), (None, 'Bash', {'command': 'git status\nrm x'}), (None, 'Bash', {'command': 'cat a > b'}),
+                (None, 'Bash', {'command': 'ls $(rm x)'}), (None, 'Bash', {'command': 'ls `rm x`'}), (None, 'Bash', {'command': 'git log --output=x'}),
+                (None, 'Bash', {'command': 'cat .env'}), (None, 'Bash', {'command': 'npm run deploy'}), (None, 'Bash', {'command': 'npm test -- --x'}),
+                (None, 'Bash', {'command': 'pnpm test', 'dangerouslyDisableSandbox': True}), (None, 'WebFetch', {'url': 'https://x'}), (None, 'mcp__x__y', {})):
+            self.assertEqual(question_for(tool, details, here), expected, (tool, details))
+
+    def test_the_answer_reaches_claude_and_no_answer_leaves_the_question(self):
+        from friday import answers
+        lock = state.hold_lock()
+        self.addCleanup(lock.close)
+        self.addCleanup(lambda: [file.unlink(missing_ok=True) for file in answers.files().values()])
+        for file in (state.PAUSED, *state.QUEUE.glob('*')):
+            file.unlink(missing_ok=True)
+        answers.save({'yes': wake.load_templates(), 'no': wake.load_templates()})
+        data = {'session_id': 'p', 'tool_name': 'Bash', 'tool_input': {'command': 'git status'}, 'cwd': str(state.ROOT)}
+        for answer, expected in (('yes', 'allow'), ('no', 'deny'), ('none', None)):
+            state.write_atomic(state.TURNS / 'p', '{}')
+            running = subprocess.Popen([sys.executable, str(state.ROOT / 'friday' / 'hook.py'), 'ask'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            running.stdin.write(json.dumps(data).encode())
+            running.stdin.close()
+            for _ in range(100):
+                if waiting := list(state.QUEUE.glob('*.json')):
+                    break
+                time.sleep(0.05)
+            item = json.loads(waiting[0].read_text(encoding='utf-8'))
+            waiting[0].unlink()
+            self.assertEqual(item['question'], 'may_look')
+            state.write_atomic(state.ANSWERS / item['reply'], answer)
+            out = running.stdout.read().decode()
+            running.stdout.close()
+            running.wait()
+            self.assertEqual(json.loads(out)['hookSpecificOutput']['decision']['behavior'] if out else None, expected)
+            self.assertEqual((state.ASKING / 'p').exists(), answer == 'none')
+        for file in (state.TURNS / 'p', state.ASKING / 'p', *state.QUEUE.glob('*')):
+            file.unlink(missing_ok=True)
+
+    def test_only_your_own_clear_yes_allows(self):
+        from friday import answers
+        yes, no = word(200, 900, 400), word(1500, 300, 2500)
+        self.addCleanup(lambda: [file.unlink(missing_ok=True) for file in answers.files().values()])
+        answers.save({'yes': [wake.make_template(yes)], 'no': [wake.make_template(no)]})
+        for who, audio, expected in ((('me', 0.8), yes, 'yes'), (('Ravi', 0.9), yes, None), (('me', 0.3), yes, None), (('Ravi', 0.9), no, 'no')):
+            listening = answers.Answers(mock.Mock(compare=lambda _, who=who: (who[1], who[0])))
+            heard = [listening.heard_in(audio[i:i + 1600]) for i in range(0, len(audio) - 1599, 1600)]
+            self.assertEqual(next((one for one in heard if one), None), expected)
+
+
+class Script(unittest.TestCase):
+    def test_letters_of_other_scripts_become_yours(self):
+        from friday.stt import Letters
+        tokens = ['<s>', '<pad>', '</s>', '<unk>', ' ', 'క', 'ಕ', 'మ', 'ம', 'x', '中']
+        def said_as(*places):
+            scores = np.full((len(places), len(tokens)), -9.0)
+            scores[np.arange(len(places)), places] = 9
+            return Letters(tokens, 'telugu').text(scores)
+        self.assertEqual(said_as(5, 0, 6, 4, 7, 7, 9), 'కక మx')
+
+
+class Sarvam(unittest.TestCase):
+    def test_the_free_voice_takes_over_and_the_key_is_not_written_down(self):
+        from friday import sarvam, voice
+        config = {**state.DEFAULTS, 'voice': 'sarvam:kavitha_te_conversation'}
+        self.addCleanup(sarvam.KEY.unlink, missing_ok=True)
+        sarvam.save_key(' secret-value ')
+        used = []
+        with mock.patch.object(voice, '_online', lambda text, attempts: used.append(attempts[0][0]) or iter([np.ones(5)])), \
+                mock.patch('urllib.request.urlopen', side_effect=OSError('secret-value')) as opened:
+            self.assertEqual(len(list(voice.synthesize('x', config))), 1)
+        self.assertEqual(opened.call_args[0][0].headers['Api-subscription-key'], 'secret-value')
+        self.assertEqual(used, ['te-IN-ShrutiNeural'])
+        self.assertNotIn('secret-value', state.LOG.read_text(encoding='utf-8'))
+
+
+class AnyWindow(unittest.TestCase):
+    def test_claude_is_opened_only_when_wanted(self):
+        from friday.listener import Listener
+        from friday import voice
+        listener = Listener()
+        with mock.patch.object(window, 'claude_window', lambda: None), mock.patch.object(voice, 'tone'), \
+                mock.patch.object(window, 'press', return_value=True), mock.patch.object(window, 'go_to_claude', return_value=7) as go:
+            self.assertTrue(listener.begin())
+            self.assertEqual(listener.target, 7)
+            listener.config = {**listener.config, 'any_window': False}
+            self.assertFalse(listener.begin())
+            self.assertEqual(go.call_count, 1)
 
 
 class Startup(unittest.TestCase):

@@ -4,7 +4,9 @@ import re
 LANGUAGES = {
     'telugu': {
         'voices': {'shruti': 'te-IN-ShrutiNeural', 'mohan': 'te-IN-MohanNeural',  # female, male, female...
-                   'ava': 'en-US-AvaMultilingualNeural'},  # an English speaker's voice: sounds robotic in Telugu
+                   'ava': 'en-US-AvaMultilingualNeural',  # an English speaker's voice: sounds robotic in Telugu
+                   'tarun': 'sarvam:tarun_te_narration', 'kavitha': 'sarvam:kavitha_te_conversation',  # need a key, see sarvam.py
+                   'pooja': 'sarvam:pooja_te_conversation'},
         'backup': 'te-IN-ShrutiNeural',
         'style': 'mixing Telugu (Telugu script) with everyday English words (English letters)',
         'learn_name': 'కొత్త పేరు {name}. ప్రతి tone తర్వాత ఒకసారి చెప్పండి, మొత్తం {times} సార్లు.',
@@ -24,6 +26,12 @@ LANGUAGES = {
         'okay': 'సరే!',
         'sleeping': 'సరే, కావాలంటే పిలవండి.',
         'nothing_to_repeat': 'ఇంకా నేను ఏమీ చెప్పలేదు.',
+        'may_look': 'ఒక file చూడడానికి permission కావాలి. ఇవ్వనా, వద్దా?',
+        'may_edit': 'ఈ project లో ఒక file మార్చాలి. Permission ఇస్తారా, వద్దా?',
+        'may_run': 'ఈ project tests run చేయాలి. Permission ఇస్తారా, వద్దా?',
+        'learn_answer': 'ఇప్పుడు answers నేర్చుకుంటాను. ప్రతి tone తర్వాత {name} అని చెప్పండి, {times} సార్లు.',
+        'answers_learned': 'అయిపోయింది! ఇక చిన్న permissions కి నోటితో answer చెప్పవచ్చు.',
+        'answers_alike': 'ఆ రెండు answers ఒకేలా వినిపించాయి. వేరే మాటలతో మళ్ళీ try చేద్దాం.',
     },
     'english': {
         'voices': {'ava': 'en-US-AvaNeural', 'andrew': 'en-US-AndrewNeural', 'emma': 'en-US-EmmaNeural',
@@ -50,6 +58,12 @@ LANGUAGES = {
         'okay': 'Okay!',
         'sleeping': 'Okay, just call me when you need me.',
         'nothing_to_repeat': "I haven't said anything yet.",
+        'may_look': "I need to look at a file. Can I go ahead?",
+        'may_edit': "I need to change a file in this project. Can I go ahead?",
+        'may_run': "I need to run this project's own checks. Can I go ahead?",
+        'learn_answer': 'Let me learn your answers. After each tone, say {name}. {times} times in all.',
+        'answers_learned': 'All done! You can answer small permission questions by voice now.',
+        'answers_alike': 'Those two answers sounded too much alike. Let us try again with different words.',
     },
     'hindi': {
         'voices': {'swara': 'hi-IN-SwaraNeural', 'madhur': 'hi-IN-MadhurNeural'},
@@ -72,6 +86,12 @@ LANGUAGES = {
         'okay': 'ठीक है!',
         'sleeping': 'ठीक है, ज़रूरत हो तो बुला लीजिए।',
         'nothing_to_repeat': 'मैंने अभी तक कुछ नहीं कहा।',
+        'may_look': 'मुझे एक file देखनी है। Permission दें?',
+        'may_edit': 'इस project की एक file बदलनी है। Permission दें?',
+        'may_run': 'इस project के tests चलाने हैं। Permission दें?',
+        'learn_answer': 'मैं आपके answers सीखूँगी। हर tone के बाद {name} बोलिए, कुल {times} बार।',
+        'answers_learned': 'हो गया! अब छोटी permissions का जवाब बोलकर दे सकते हैं।',
+        'answers_alike': 'दोनों answers एक जैसे लगे। दूसरे शब्दों से फिर try करते हैं।',
     },
     'tamil': {
         'voices': {'pallavi': 'ta-IN-PallaviNeural', 'valluvar': 'ta-IN-ValluvarNeural'},
@@ -94,6 +114,12 @@ LANGUAGES = {
         'okay': 'சரி!',
         'sleeping': 'சரி, தேவைப்பட்டா கூப்பிடுங்க.',
         'nothing_to_repeat': 'நான் இன்னும் எதுவும் சொல்லல.',
+        'may_look': 'ஒரு file பார்க்கணும். Permission தரலாமா?',
+        'may_edit': 'இந்த project-ல ஒரு file மாத்தணும். Permission தரலாமா?',
+        'may_run': 'இந்த project tests run பண்ணணும். Permission தரலாமா?',
+        'learn_answer': 'உங்க answers கத்துக்கிறேன். ஒவ்வொரு tone-க்கும் பிறகு {name} என்று சொல்லுங்க, {times} முறை.',
+        'answers_learned': 'முடிஞ்சது! சின்ன permissions-க்கு இனி பேசியே பதில் சொல்லலாம்.',
+        'answers_alike': 'ரெண்டு answers-உம் ஒரே மாதிரி கேட்டது. வேற வார்த்தைகளோட மறுபடியும் try பண்ணலாம்.',
     },
     'kannada': {
         'voices': {'sapna': 'kn-IN-SapnaNeural', 'gagan': 'kn-IN-GaganNeural'},
@@ -116,9 +142,15 @@ LANGUAGES = {
         'okay': 'ಸರಿ!',
         'sleeping': 'ಸರಿ, ಬೇಕಾದಾಗ ಕರೆಯಿರಿ.',
         'nothing_to_repeat': 'ನಾನು ಇನ್ನೂ ಏನೂ ಹೇಳಿಲ್ಲ.',
+        'may_look': 'ಒಂದು file ನೋಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
+        'may_edit': 'ಈ project ನಲ್ಲಿ ಒಂದು file ಬದಲಾಯಿಸಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
+        'may_run': 'ಈ project tests run ಮಾಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
+        'learn_answer': 'ನಿಮ್ಮ answers ಕಲಿಯುತ್ತೇನೆ. ಪ್ರತಿ tone ಆದ ಮೇಲೆ {name} ಅಂತ ಹೇಳಿ, {times} ಸಲ.',
+        'answers_learned': 'ಆಯ್ತು! ಚಿಕ್ಕ permissions ಗೆ ಈಗ ಮಾತಾಡಿ ಉತ್ತರ ಕೊಡಬಹುದು.',
+        'answers_alike': 'ಎರಡೂ answers ಒಂದೇ ತರ ಕೇಳಿಸಿತು. ಬೇರೆ ಪದಗಳಿಂದ ಮತ್ತೆ try ಮಾಡೋಣ.',
     },
 }
-FIXED = ('needs_you', 'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'nothing_to_repeat')
+FIXED = ('needs_you', 'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'nothing_to_repeat', 'may_look', 'may_edit', 'may_run')
 
 # What you can say to Friday itself. Only a message that is nothing but one of these counts; the rest goes to Claude.
 COMMANDS = {

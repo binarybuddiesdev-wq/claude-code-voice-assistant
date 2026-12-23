@@ -11,6 +11,7 @@ VOICEPRINT, LEARNED = HOME / 'voiceprint.npy', HOME / 'voiceprint-learned.npy'
 WINDOW, SHORTEST, STEP = 2 * RATE, RATE, RATE // 2
 # Similarity: 1 = identical. Measured on 30 Telugu speakers, in quiet and in noise.
 SURE, SURE_WHEN_SHORT, SURE_WHEN_TINY, ONE_PERSON = 0.64, 0.50, 0.42, 0.44
+STEADY, STEADY_PARTS = 0.60, 4   # or: the better half of a longer message is this close on average
 TINY = 0.4               # seconds: a "yes" is long enough to judge once the message is over
 CLEARLY_OTHER = 0.35     # only this counts as silence: a soft or noisy moment of your own voice must not end your message
 GIVE_UP_SECONDS = 15     # speech without a known voice in it; shorter would cut you off before the match is certain
@@ -66,6 +67,7 @@ class Owner:
     def reset(self):
         self.speech, self.fresh, self.seconds = np.zeros(0, dtype=np.float32), 0, 0.0
         self.heard, self.somebody_else, self.full, self.best, self.who = False, False, False, 0.0, ''
+        self.scores = []
 
     def compare(self, audio):
         """(likeness, name) of the closest known person."""
@@ -86,6 +88,8 @@ class Owner:
         if likeness > self.best:
             self.best, self.who = likeness, who
         self.heard |= likeness >= (SURE if full else SURE_WHEN_SHORT)
+        if full:
+            self.scores.append(likeness)
         self.somebody_else = full and likeness < CLEARLY_OTHER
 
     def decide(self):
@@ -93,10 +97,21 @@ class Owner:
         if not self.heard and not self.full and self.seconds >= TINY:
             self.best, self.who = self.compare(self.speech)
             self.heard = self.best >= (SURE_WHEN_TINY if self.seconds < 1.5 else SURE_WHEN_SHORT)
+        self.heard |= self.steady
+
+    def knows(self, audio):
+        """Whether about a second of speech, such as the wake phrase itself, is a known voice."""
+        return len(audio) >= RATE // 2 and self.compare(audio)[0] >= SURE_WHEN_TINY
+
+    @property
+    def steady(self):
+        """One lucky moment can be anybody's; a whole message that stays close is yours, even without a perfect moment."""
+        better_half = sorted(self.scores)[len(self.scores) // 2:]
+        return len(self.scores) >= STEADY_PARTS and sum(better_half) / len(better_half) >= STEADY
 
     @property
     def hopeless(self):
-        return not self.heard and self.seconds >= GIVE_UP_SECONDS
+        return not self.heard and self.seconds >= GIVE_UP_SECONDS and not self.steady
 
 
 class Anyone:
@@ -105,6 +120,9 @@ class Anyone:
 
     def reset(self):
         self.seconds = 0.0
+
+    def knows(self, audio):
+        return False
 
     def listen(self, block):
         self.seconds += len(block) / RATE

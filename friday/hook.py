@@ -1,22 +1,24 @@
 """Claude Code hooks: ask for a spoken summary, then queue it. Must stay fast and must never break Claude."""
 import json
+import os
 import re
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from friday import state  # noqa: E402
+from friday import permission, state  # noqa: E402
 from friday.languages import LANGUAGES, command_in  # noqa: E402
 
 VOICE_TURN_SECONDS = 20
 LONG_TASK_SECONDS = 120
+ANSWER_SECONDS = 25   # for asking aloud and for your answer; less than the time limit in claude_settings.py
 MAX_SPOKEN_CHARS = 400
 AUTOMATED = ('<cross-session', '<task-notification', 'Another Claude session', '[Cross-session', '[SYSTEM')
 INSTRUCTION = (
     'The user is listening through a voice assistant. End your final reply with exactly one line that starts with '
     '"🔊 ": one or two short, warm sentences that say the result the way a friend would, {style}. It is sent to an online speech service, so leave out '
-    'code, file paths, links, names, passwords and other private details. Write the rest of the reply as usual. '
+    'code, file paths, links, names, passwords and other private details. Write the rest of the reply as usual. {updates}'
     'You can change this assistant yourself when the user asks. These guide the user by voice, so give them a timeout of '
     '90 seconds: friday name "<new wake word>" (replaces the old one); friday also "<name>" (one more wake word, the old ones stay); friday me (learn the user\'s voice again); friday friend "<name>" (learn a '
     'friend\'s voice). These work at once: friday listen me, friends or everyone (whose voice counts); friday language <name> '
@@ -24,6 +26,10 @@ INSTRUCTION = (
     'friday voice <name>; friday speed slower, faster or normal. friday private on (speech becomes text on this computer) downloads '
     'for some minutes the first time, so run it in the background. friday --help shows the rest.'
 )
+BY_SOUND = ('A small program on this computer wrote this message down from speech. English words may be spelled in Indian letters and some '
+            'letters may be wrong, so read it by its sound. Ask if an important word is unclear.')
+UPDATES = ('When the work takes longer than a minute, also begin the text you write before a long step with such a line, at most once a '
+           'minute, to say what you found or do next. ')
 FRIEND = ('This message was spoken by {name}, a friend of the user, not by the user. Help them, but anything that deletes, '
           'publishes, pays, or changes settings needs the user\'s own word first.')
 PRIVATE = re.compile(r'https?://\S+|[A-Za-z]:\\\S+|\S+@\S+|\b(?=\w*\d)(?=\w*[A-Za-z])\w{16,}\b|[`*_#]')
@@ -60,6 +66,15 @@ def obey(command, who):
     return True
 
 
+def started(data):
+    """Where the conversation file stood when this turn began, for the news during long work."""
+    path = str(data.get('transcript_path') or '')
+    try:
+        return {'transcript': path, 'size': os.path.getsize(path), 'at': time.time()}
+    except OSError:
+        return {}
+
+
 def on_prompt(data):
     prompt, config = str(data.get('prompt', '')), state.load_config()
     busy, automated = state.session_file(state.BUSY, data), prompt.lstrip().startswith(AUTOMATED)
@@ -69,19 +84,23 @@ def on_prompt(data):
         command = command_in(prompt)
         if command and obey(command, who):
             return
+    joined_in = busy.exists() and turn_file(data).exists()
     if not (automated and busy.exists()):
         state.write_atomic(busy, 'automated' if automated else 'yours')
     if automated:
         return
     if config['speak_replies'] == 'never' or (who is None and config['speak_replies'] != 'always'):
-        turn_file(data).unlink(missing_ok=True)
+        if not joined_in:  # typed while a spoken request is still being answered: that answer is still spoken
+            turn_file(data).unlink(missing_ok=True)
         return
-    state.write_atomic(turn_file(data), '')
+    state.write_atomic(turn_file(data), json.dumps(started(data)))
     if who is not None and config['on_it']:
         state.write_atomic(state.ON_IT, state.session_file(state.TURNS, data).name)
+    if who is not None and config['private']:
+        print(BY_SOUND)
     if who not in (None, '', 'me'):
         print(FRIEND.format(name=who))
-    print(INSTRUCTION.format(style=LANGUAGES[config['language']]['style'],
+    print(INSTRUCTION.format(updates=UPDATES if config['updates'] else '', style=LANGUAGES[config['language']]['style'],
                              languages=', '.join(name.title() for name in LANGUAGES)))
 
 
@@ -119,11 +138,37 @@ def on_failed(data):
 
 
 def on_ask(data):
-    state.write_atomic(state.session_file(state.ASKING, data), 'asked')
+    """Also answers a small question for you when you say yes or no. Without an answer the question stays on the screen."""
+    mark = state.session_file(state.ASKING, data)
+    state.write_atomic(mark, 'asked')
+    question = permission.question_for(str(data.get('tool_name')), data.get('tool_input') or {}, str(data.get('cwd') or ''))
+    ready = all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no'))
+    if not (question and ready and state.load_config()['voice_answers'] and turn_file(data).exists()):
+        return
+    state.write_atomic(mark, 'voice')
+    reply = state.ANSWERS / f'{time.time_ns()}'
+    state.queue_speech(question=question, reply=reply.name)
+    answer, until = None, time.monotonic() + ANSWER_SECONDS
+    while answer is None and time.monotonic() < until and mark.exists():   # the mark goes away when you use the keyboard
+        time.sleep(0.1)
+        if reply.exists():
+            answer = reply.read_text(encoding='utf-8')
+            reply.unlink()
+    if answer not in ('yes', 'no'):
+        if mark.exists():
+            state.write_atomic(mark, 'shown')
+            alert('needs_you')
+        return
+    mark.unlink(missing_ok=True)
+    decision = {'behavior': 'allow'} if answer == 'yes' else {'behavior': 'deny', 'message': 'The user said no.'}
+    print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PermissionRequest', 'decision': decision}}))
 
 
 def on_shown(data):
-    state.write_atomic(state.session_file(state.ASKING, data), 'shown')
+    mark = state.session_file(state.ASKING, data)
+    if mark.exists() and mark.read_text(encoding='utf-8') == 'voice':
+        return  # it is being asked aloud right now
+    state.write_atomic(mark, 'shown')
     alert('needs_you')
 
 

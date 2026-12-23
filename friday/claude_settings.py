@@ -40,7 +40,7 @@ def with_friday(settings, python):
     result = without_friday(settings)
     hooks = dict(result.get('hooks', {}))
     for event, (argument, matcher) in EVENTS.items():
-        ours = {'type': 'command', 'command': str(python), 'args': [str(SCRIPT), argument], 'timeout': 10}
+        ours = {'type': 'command', 'command': str(python), 'args': [str(SCRIPT), argument], 'timeout': 40 if argument == 'ask' else 10}
         hooks[event] = [*hooks.get(event, []), {**({'matcher': matcher} if matcher else {}), 'hooks': [ours]}]
     return {**result, 'voice': {**result.get('voice', {}), 'enabled': True, 'mode': 'tap'}, 'hooks': hooks}
 

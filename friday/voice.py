@@ -13,7 +13,7 @@ import miniaudio
 import numpy as np
 import sounddevice
 
-from friday import offline, state
+from friday import offline, sarvam, state
 from friday.languages import FIXED, LANGUAGES, rate_for
 
 SPEECH_RATE = 24000
@@ -141,6 +141,13 @@ def _first_good(tries, seconds):
 def synthesize(text, config):
     """Yields the speech piece by piece while the rest is still being downloaded."""
     language, voice = config['language'], config['voice']
+    if sarvam.is_one(voice):
+        try:
+            yield sarvam.speak(text, voice, config['speed'], SPEECH_RATE)
+            return
+        except Exception as error:  # the message can hold details of the account, so only its kind is written down
+            state.log(f'the Sarvam voice did not answer ({type(error).__name__} {getattr(error, "code", "")}); used the free one')
+            voice = LANGUAGES[language]['backup']
     voices = dict.fromkeys([voice, LANGUAGES[language]['backup']])  # each once, the chosen one first
     attempts = [(each, rate_for(each, language, config['speed'])) for each in voices]
     if len(attempts) == 1:
@@ -163,6 +170,12 @@ def _phrase_file(text, config):
     return state.HOME / 'phrases' / f'{hashlib.sha1(key.encode()).hexdigest()}.npy'
 
 
+def _chosen_voice(text, config):
+    """The voice you chose and no other, for sentences that are kept."""
+    attempts = [(config['voice'], rate_for(config['voice'], config['language'], config['speed']))]
+    return np.concatenate(list(_in_pieces(text, attempts) if _is_slow(config['voice']) else _online(text, attempts * 2)))
+
+
 def phrase(text, config):
     """A fixed sentence, kept after the first time so that it plays at once and without internet."""
     file = _phrase_file(text, config)
@@ -170,8 +183,10 @@ def phrase(text, config):
         file.touch()
         return np.load(file)
     try:
-        attempts = [(config['voice'], rate_for(config['voice'], config['language'], config['speed']))]
-        audio = np.concatenate(list(_in_pieces(text, attempts) if _is_slow(config['voice']) else _online(text, attempts * 2)))
+        if sarvam.is_one(config['voice']):
+            audio = sarvam.speak(text, config['voice'], config['speed'], SPEECH_RATE)
+        else:
+            audio = _chosen_voice(text, config)
     except Exception:  # not kept, so the real voice gets another chance next time
         return np.concatenate(list(synthesize(text, config)))
     file.parent.mkdir(parents=True, exist_ok=True)

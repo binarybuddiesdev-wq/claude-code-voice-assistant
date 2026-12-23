@@ -1,0 +1,61 @@
+"""Your own way of saying "yes, allow it" and "no", recognised by its sound like the wake phrase."""
+from collections import deque
+
+import numpy as np
+
+from friday import wake
+from friday.state import HOME
+from friday.wake import RATE
+
+FOLDER = HOME / 'answers'
+KINDS = ('yes', 'no')
+YOUR_VOICE = 0.50     # stricter than for the wake phrase
+CLEARER = 0.04        # "yes" must also fit better than "no" by this much
+
+
+def files():
+    return {kind: FOLDER / f'{kind}.npz' for kind in KINDS}
+
+
+def known():
+    return all(file.exists() for file in files().values())
+
+
+def save(templates):
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    for kind, file in files().items():
+        np.savez(file, *templates[kind])
+
+
+def too_similar(yes, no):
+    return min(wake._closest(one, other) for one in yes for other in no) < wake.SAME_WORD
+
+
+class Answers:
+    """Listens for one of the two answers. `owner` has to be you: friends cannot allow anything."""
+
+    def __init__(self, owner):
+        self.owner = owner
+        self.words = {}
+        for kind, file in files().items():
+            templates = wake._saved(file)
+            self.words[kind] = wake.WakeWord(templates, wake.strictness(templates))
+        self.reset()
+
+    def reset(self):
+        self.lately = deque(maxlen=2 * RATE // 1600)
+        for word in self.words.values():
+            word.reset()
+
+    def heard_in(self, block):
+        """'yes', 'no', or None. When in doubt it is not a yes."""
+        self.lately.append(block)
+        found = {kind: word.heard_in(block) for kind, word in self.words.items()}
+        if found['no']:
+            return 'no'
+        if found['yes']:
+            close, other = self.words['yes'].closest, self.words['no'].closest
+            likeness, who = self.owner.compare(np.concatenate(self.lately)[-3 * RATE // 2:])
+            if other - close >= CLEARER and who == 'me' and likeness >= YOUR_VOICE:
+                return 'yes'
+        return None
