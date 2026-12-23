@@ -52,19 +52,24 @@ class Answers:
         self.reset()
 
     def reset(self):
-        self.lately = deque(maxlen=2 * RATE // 1600)
+        self.lately, self.nearest, self.likeness = deque(maxlen=2 * RATE // 1600), dict.fromkeys(KINDS, 9.0), 0.0
         for word in self.words.values():
             word.reset()
+
+    def details(self):
+        return ', '.join(f'{kind} {self.nearest[kind]:.2f} (limit {word.threshold:.2f})' for kind, word in self.words.items()) + f', voice {self.likeness:.2f}'
 
     def heard_in(self, block):
         """'yes', 'no', or None. When in doubt it is not a yes."""
         self.lately.append(block)
         found = {kind: word.heard_in(block) for kind, word in self.words.items()}
+        self.nearest = {kind: min(self.nearest[kind], word.closest) for kind, word in self.words.items()}
         if found['no']:
             return 'no'
         if found['yes']:
             close, other = self.words['yes'].closest, self.words['no'].closest
             likeness, who = self.owner.compare(np.concatenate(self.lately)[-3 * RATE // 2:])
+            self.likeness = max(self.likeness, likeness)
             if other - close >= CLEARER and who == 'me' and likeness >= YOUR_VOICE:
                 return 'yes'
         return None

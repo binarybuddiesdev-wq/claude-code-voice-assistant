@@ -235,6 +235,7 @@ class Listener:
 
     def ask(self, item, audio):
         yield audio
+        voice.tone(880, 1175)   # your turn
         self.answers.reset()
         self.answer_time, self.question = ANSWER_SECONDS, item['reply']
 
@@ -247,7 +248,7 @@ class Listener:
         answer = self.answers.heard_in(block)
         self.answer_time -= len(block) / RATE
         if answer or self.answer_time <= 0:
-            state.log(f'your answer to the permission question: {answer or "not heard"}')
+            state.log(f'your answer to the permission question: {answer or "not heard"}; {self.answers.details()}')
             self.reply(answer or 'none', self.question)
             voice.tone(*{'yes': (880, 1175), 'no': (440, 330)}.get(answer, (300,)))
             self.question = None
