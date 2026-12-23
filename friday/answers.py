@@ -23,8 +23,17 @@ def known():
 
 def save(templates):
     FOLDER.mkdir(parents=True, exist_ok=True)
-    for kind, file in files().items():
-        np.savez(file, *templates[kind])
+    for kind, takes in templates.items():
+        np.savez(files()[kind], *takes)
+
+
+def load():
+    return [wake._saved(file) for file in files().values()]
+
+
+def forget():
+    for file in files().values():
+        file.unlink(missing_ok=True)
 
 
 def too_similar(yes, no):

@@ -47,6 +47,12 @@ class WakeWords(unittest.TestCase):
         mixed = np.concatenate([tone, np.zeros(6000), clean, np.zeros(4000), np.full(800, 0.1), np.zeros(8000)]).astype(np.float32)
         self.assertLess(abs(len(wake.spoken_part(mixed)) - len(wake.spoken_part(clean))), 1600)
 
+    def test_a_bad_first_take_does_not_block_the_good_ones(self):
+        bad, good = wake.make_template(word(1500, 300, 2500)), [wake.make_template(word(200, 900, 400, stretch=s)) for s in (1, 1.1, 0.95)]
+        self.assertIsNone(wake.matching([bad, *good[:2]], 3))
+        self.assertEqual(len(wake.matching([bad, *good], 3)), 3)
+        self.assertFalse(any(one is bad for one in wake.matching([bad, *good], 3)))
+
     def test_refuses_recordings_that_cannot_be_a_name(self):
         self.assertIsNone(wake.make_template(word(300, stretch=0.4)))
         self.assertIsNone(wake.make_template(word(300, stretch=20)))

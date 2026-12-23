@@ -83,8 +83,8 @@ def learn_name(phrase, request='learn_name'):
     try:
         print(f'After each tone, say "{phrase}" once, the way you will normally say it. {TAKES} times.')
         speak_aloud(request, name=phrase, times=TAKES)
-        templates, attempts = [], 0
-        while len(templates) < TAKES and attempts < TAKES * 3:
+        takes, templates, attempts = [], None, 0
+        while not templates and attempts < TAKES * 3:
             attempts += 1
             time.sleep(0.4)
             voice.tone(880)
@@ -95,17 +95,18 @@ def learn_name(phrase, request='learn_name'):
                 print('  I heard nothing.')
             elif template is None:
                 print(f'  That was too short or too long ({len(wake.spoken_part(audio)) / wake.RATE:.1f} s). Say only the name.')
-            elif not wake.agree(template, templates):
-                print('  That sounded different from the one before.')
             else:
-                templates.append(template)
-                print(f'  Good ({len(templates)}/{TAKES}).')
-                continue
+                alike = takes == [] or any(wake.agree(template, [other]) for other in takes)
+                takes.append(template)
+                templates = wake.matching(takes, TAKES)
+                print('  Good.' if alike else '  That sounded different from the ones before.')
+                if alike:
+                    continue
             voice.tone(300)
             time.sleep(0.3)
-        if len(templates) < TAKES:
-            speak_aloud('name_failed')
-            sys.exit('I could not learn that name; the old one still works.')
+        if not templates:
+            speak_aloud('name_failed' if request == 'learn_name' else 'voice_too_short')
+            sys.exit(f'I did not hear {TAKES} takes that sound alike.' + (' The old name still works.' if request == 'learn_name' else ''))
         return phrase, templates
     finally:
         if not was_paused:
@@ -117,11 +118,15 @@ def learn_answers():
     from friday import answers, speaker
     if not speaker.VOICEPRINT.exists():
         sys.exit('I need to know your own voice first: friday me')
-    said = {kind: learn_name(words, 'learn_answer')[1] for kind, words in zip(answers.KINDS, ('Yes, allow it', 'No, stop there'))}
-    if answers.too_similar(said['yes'], said['no']):
+    if answers.known():
+        answers.forget()
+    for kind, words in zip(answers.KINDS, ('Yes, allow it', 'No, stop there')):
+        if not answers.files()[kind].exists():   # after a failed "no" the "yes" is not asked for again
+            answers.save({kind: learn_name(words, 'learn_answer')[1]})
+    if answers.too_similar(*answers.load()):
+        answers.forget()
         speak_aloud('answers_alike')
         sys.exit('Your yes and no sounded alike, so nothing was saved. Try again: friday answers')
-    answers.save(said)
     state.save_config(voice_answers=True)
     print('Done. Small permission questions can now be answered with "Yes, allow it" or "No, stop there".')
     speak_aloud('answers_learned')

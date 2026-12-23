@@ -125,6 +125,15 @@ def agree(template, others):
     return not others or min(_closest(template, other) for other in others) < SAME_WORD
 
 
+def matching(takes, wanted):
+    """`wanted` takes that all sound alike, or None. A bad take, even the first one, does not get in the way of the good ones."""
+    from itertools import combinations
+    for group in combinations(takes[::-1], wanted):
+        if all(agree(one, [other]) for one, other in combinations(group, 2)):
+            return list(group)
+    return None
+
+
 def strictness(templates):
     """How close is close enough: stricter when ordinary speech comes near this wake word."""
     background = _background()
