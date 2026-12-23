@@ -1,0 +1,450 @@
+"""The `friday` command."""
+import argparse
+import os
+import queue
+import subprocess
+import sys
+import time
+import zipfile
+from functools import partial
+from pathlib import Path
+
+from friday import claude_settings, startup, state
+from friday.languages import LANGUAGES, find_voice, voice_for, voice_names
+
+SHIM = Path.home() / '.local' / 'bin' / 'friday.cmd'
+TAKES = 3
+LEARN_SECONDS = 20
+NOT_EXPORTED = {'venv', '__pycache__', '.git', 'export'}
+SPEEDS = {'slower': -12, 'faster': 12}
+
+
+def record_take():
+    """One spoken phrase, or None when nothing was said for six seconds."""
+    import numpy as np
+    from friday.listener import microphone
+    from friday.wake import RATE, Speech
+    blocks, speech, heard, spoke, quiet = queue.Queue(), Speech(), [], False, 0
+    with microphone(blocks):
+        for _ in range(60):
+            block = blocks.get(timeout=5)
+            heard.append(block)
+            if speech.active(block):
+                spoke, quiet = True, 0
+            elif spoke:
+                quiet += len(block) / RATE
+                if quiet > 0.6:
+                    break
+    return np.concatenate(heard) if spoke else None
+
+
+def name(phrase):
+    """Changes the wake word. The old names no longer work."""
+    from friday import wake
+    phrase, templates = learn_name(phrase)
+    wake.save_templates(templates)
+    wake.forget_extra_names()
+    state.save_config(wake_phrase=phrase, also_called=[])
+    print(f'Done. The wake phrase is now "{phrase}".')
+    speak_aloud('name_learned', name=phrase)
+
+
+def also(phrase):
+    """Adds one more name; the others keep working."""
+    from friday import wake
+    if not wake.TEMPLATES.exists():
+        sys.exit('Teach me my first name: friday name "Hey Friday"')
+    phrase, templates = learn_name(phrase)
+    wake.save_extra_name(phrase, templates)
+    others = [other for other in state.load_config()['also_called'] if other.lower() != phrase.lower()]
+    config = state.save_config(also_called=[*others, phrase])
+    print(f'Done. I answer to "{state.names(config)}".')
+    speak_aloud('name_learned', name=phrase)
+
+
+def not_called(phrase):
+    from friday import wake
+    names = state.load_config()['also_called']
+    kept = [other for other in names if other.lower() != phrase.strip().lower()]
+    if len(kept) == len(names):
+        sys.exit(f'Extra names: {", ".join(names) or "none"}. The first name is changed with: friday name')
+    wake.extra_name_file(phrase.strip()).unlink(missing_ok=True)
+    print(f'I answer to "{state.names(state.save_config(also_called=kept))}".')
+
+
+def learn_name(phrase):
+    """Records a name three times. Guided by voice, so it also works when Claude runs it for you."""
+    from friday import voice, wake
+    phrase = ' '.join(phrase.split())
+    if not phrase:
+        sys.exit('Give a name, for example: friday name "Hey Jarvis"')
+    was_paused = state.PAUSED.exists()
+    state.write_atomic(state.PAUSED, '')
+    try:
+        print(f'After each tone, say "{phrase}" once, the way you will normally say it. {TAKES} times.')
+        speak_aloud('learn_name', name=phrase, times=TAKES)
+        templates, attempts = [], 0
+        while len(templates) < TAKES and attempts < TAKES * 3:
+            attempts += 1
+            time.sleep(0.4)
+            voice.tone(880)
+            time.sleep(0.25)
+            audio = record_take()
+            template = wake.make_template(audio) if audio is not None else None
+            if audio is None:
+                print('  I heard nothing.')
+            elif template is None:
+                print(f'  That was too short or too long ({len(wake.spoken_part(audio)) / wake.RATE:.1f} s). Say only the name.')
+            elif not wake.agree(template, templates):
+                print('  That sounded different from the one before.')
+            else:
+                templates.append(template)
+                print(f'  Good ({len(templates)}/{TAKES}).')
+                continue
+            voice.tone(300)
+            time.sleep(0.3)
+        if len(templates) < TAKES:
+            speak_aloud('name_failed')
+            sys.exit('I could not learn that name; the old one still works.')
+        return phrase, templates
+    finally:
+        if not was_paused:
+            state.PAUSED.unlink(missing_ok=True)
+
+
+def me():
+    """Learns your voice, so that other people are ignored."""
+    from friday import speaker
+    learn_voice('learn_voice', speaker.VOICEPRINT)
+    speaker.LEARNED.unlink(missing_ok=True)
+    state.save_config(listen_to='me')
+    print('Done. From now on only your voice counts. To undo: friday listen everyone')
+    speak_aloud('voice_learned')
+
+
+def friend(name):
+    """Learns a friend's voice, so that they can talk to Friday too."""
+    from friday import speaker
+    file = speaker.friend_file(name)
+    if not file or name.strip().lower() == 'me':
+        sys.exit('Give a name, for example: friday friend "Ravi"')
+    if not speaker.VOICEPRINT.exists():
+        sys.exit('I need to know your own voice first: friday me')
+    learn_voice('learn_friend', file, name=file.stem)
+    state.save_config(listen_to='friends')
+    print(f'Done. I now listen to you and: {", ".join(speaker.friends())}. Only you again: friday listen me')
+    speak_aloud('friend_learned', name=file.stem)
+
+
+def forget(name):
+    from friday import speaker
+    file = speaker.friend_file(name)
+    if not file or not file.exists():
+        sys.exit(f'I do not know that voice. I know: {", ".join(speaker.friends()) or "nobody but you"}')
+    file.unlink()
+    state.save_config()  # makes a running Friday load the voices again
+    print(f'Forgot {file.stem}.')
+
+
+def learn_voice(request, file, **details):
+    import numpy as np
+    from friday import speaker, voice
+    from friday.listener import microphone
+    from friday.wake import RATE, Speech
+    was_paused = state.PAUSED.exists()
+    state.write_atomic(state.PAUSED, '')
+    try:
+        print(f'After the tone, talk normally for about {LEARN_SECONDS} seconds, about anything. Only you, in a quiet place.')
+        speak_aloud(request, seconds=LEARN_SECONDS, **details)
+        time.sleep(0.4)
+        voice.tone(880)
+        time.sleep(0.25)
+        blocks, speech, spoken = queue.Queue(), Speech(), []
+        with microphone(blocks):
+            for _ in range(450):
+                block = blocks.get(timeout=5)
+                if speech.active(block):
+                    spoken.append(block)
+                    if len(spoken) % 50 == 0:
+                        print(f'  {len(spoken) // 10} of {LEARN_SECONDS} seconds')
+                if len(spoken) >= LEARN_SECONDS * 10:
+                    break
+        voice.tone(660)
+        time.sleep(0.3)
+        if len(spoken) < LEARN_SECONDS * 10:
+            speak_aloud('voice_too_short')
+            sys.exit('I did not hear enough speech. Nothing was changed.')
+        voiceprint = speaker.Voices().learn(np.concatenate(spoken))
+        if voiceprint is None:
+            speak_aloud('voice_mixed')
+            sys.exit('That did not sound like one person. Try again in a quiet place. Nothing was changed.')
+        file.parent.mkdir(parents=True, exist_ok=True)
+        np.save(file, voiceprint)
+    finally:
+        if not was_paused:
+            state.PAUSED.unlink(missing_ok=True)
+
+
+def listen(who):
+    from friday import speaker
+    if who != 'everyone' and not speaker.VOICEPRINT.exists():
+        sys.exit('I need to know your voice first: friday me')
+    state.save_config(listen_to=who)
+    known = ', '.join(speaker.friends()) or 'nobody yet; add one with: friday friend "Ravi"'
+    print({'me': 'I listen only to you.', 'friends': f'I listen to you and your friends ({known}).',
+           'everyone': 'I listen to everyone.'}[who])
+
+
+def listens_to():
+    from friday import speaker
+    who = state.load_config()['listen_to']
+    if who == 'everyone' or not speaker.VOICEPRINT.exists():
+        return 'everyone'
+    return 'only you' if who == 'me' else 'you and ' + (', '.join(speaker.friends()) or 'no friends yet')
+
+
+def speak_aloud(message, **details):
+    try:
+        say(LANGUAGES[state.load_config()['language']][message].format(**details))
+    except Exception as error:  # the printed text says the same thing
+        state.log(f'could not speak: {error!r}')
+
+
+def test():
+    """Shows wake-ups without pressing any key."""
+    from friday.listener import SENSITIVITY, microphone
+    from friday.wake import listen_for_names
+    config, blocks = state.load_config(), queue.Queue()
+    wake = listen_for_names(SENSITIVITY[config['sensitivity']])
+    print(f'Say "{state.names(config)}" and other sentences for 30 seconds. Nothing is sent.')
+    loudest, count, nearest = 0.0, 0, 9.0
+    with microphone(blocks):
+        for _ in range(300):
+            block = blocks.get(timeout=5)
+            loudest = max(loudest, float(abs(block).max()))
+            if wake.heard_in(block):
+                count += 1
+                print(f'  woke up ({count}), distance {wake.closest:.2f}')
+            else:
+                nearest = min(nearest, wake.closest)
+    print(f'Finished: {count} wake-ups. Limit {wake.threshold:.2f}; closest other sound {nearest:.2f}.'
+          + (' The microphone was silent; check Windows settings.' if loudest < 0.01 else ''))
+
+
+def on():
+    from friday.wake import TEMPLATES
+    if not TEMPLATES.exists():
+        sys.exit('Teach me my name first: friday name "Hey Friday"')
+    if state.is_running():
+        state.PAUSED.unlink(missing_ok=True)
+        print('Friday is already on.')
+        return
+    state.STOP.unlink(missing_ok=True)
+    state.PAUSED.unlink(missing_ok=True)
+    pythonw = Path(sys.executable).with_name('pythonw.exe')
+    subprocess.Popen([str(pythonw), '-m', 'friday.listener'], cwd=state.ROOT, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+    for _ in range(100):
+        time.sleep(0.1)
+        if state.is_running():
+            print(f'Friday is on. Say "{state.names(state.load_config())}", wait for the tone, then speak.')
+            return
+    sys.exit(f'Friday did not start. See {state.LOG}')
+
+
+def off():
+    if not state.is_running():
+        print('Friday is off.')
+        return
+    state.write_atomic(state.STOP, '')
+    for _ in range(100):
+        time.sleep(0.1)
+        if not state.is_running():
+            print('Friday is off. The microphone is no longer used.')
+            return
+    sys.exit(f'Friday has not stopped yet. See {state.LOG}')
+
+
+def status():
+    config = state.load_config()
+    mode = 'off' if not state.is_running() else 'paused' if state.PAUSED.exists() else 'on'
+    print(f'Friday: {mode}\nWake phrase: {state.names(config)} ({config["sensitivity"]} sensitivity)\nLanguage: {config["language"].title()}\nVoice: {config["voice"]}\n'
+          f'Listens to: {listens_to()}\nStarts with Windows: {"yes" if startup.enabled() else "no"}\nPrivate mode: {"on" if config["private"] else "off"}\nSpeaks replies: {config["speak_replies"]}\nSettings: {state.CONFIG}')
+    if state.LOG.exists():
+        print('Recent:', *state.LOG.read_text(encoding='utf-8').splitlines()[-5:], sep='\n  ')
+
+
+def say(text):
+    import threading
+    from friday import voice
+    voice.play(voice.synthesize(text, state.load_config()), threading.Event())
+
+
+def repeat():
+    if not state.LAST.exists():
+        sys.exit('Nothing was said yet.')
+    say(state.LAST.read_text(encoding='utf-8'))
+
+
+def set_voice(choice):
+    found = find_voice(choice.lower(), state.load_config()['language'])
+    if not found:
+        sys.exit(f'Choose one of: {", ".join(voice_names())}')
+    state.save_config(language=found[0], voice=found[1])
+    print(f'Voice: {found[1]} ({found[0].title()})')
+
+
+def language(choice):
+    config = state.load_config()
+    if choice.lower() not in LANGUAGES:
+        sys.exit(f'Not available yet. Choose one of: {", ".join(LANGUAGES)}')
+    if choice.lower() != config['language']:
+        config = state.save_config(language=choice.lower(), voice=voice_for(choice.lower(), config['voice']))
+    print(f'Spoken replies: {choice.title()} ({config["voice"]})')
+
+
+def speed(change):
+    now = state.load_config()['speed'] + SPEEDS[change] if change in SPEEDS else 0
+    state.save_config(speed=max(-48, min(48, now)))
+    print(f'Speed: {state.load_config()["speed"]:+d}%')
+
+
+def start_with_windows(mode):
+    startup.enable() if mode == 'on' else startup.disable()
+    print('Friday starts when you sign in to Windows.' if mode == 'on' else 'Friday starts only with: friday on')
+
+
+def private(mode):
+    if mode == 'on':
+        from friday import stt
+        if not stt.ready():
+            print('Downloading speech-to-text for this computer, once (about 290 MB, a few minutes)...')
+            stt.download()
+        if not stt.ready():
+            sys.exit('The download did not finish. Run the same command again to continue it.')
+    switch('private', mode)
+    print('Your speech now stays on this computer; only the words go to Claude.' if mode == 'on' else
+          'Claude Code turns your speech into text again.')
+
+
+def switch(setting, mode):
+    state.save_config(**{setting: mode == 'on'})
+    print(f'{setting.replace("_", " ").capitalize()}: {mode}')
+
+
+def replies(mode):
+    state.save_config(speak_replies=mode)
+    print('Speaks replies:', mode)
+
+
+def sensitivity(level):
+    state.save_config(sensitivity=level)
+    print('Sensitivity:', level)
+
+
+def silence(seconds):
+    if not 1 <= seconds <= 15:
+        sys.exit('Choose between 1 and 15 seconds.')
+    state.save_config(end_silence_seconds=seconds)
+    print(f'Your message is sent after at most {seconds:g} seconds of silence.')
+
+
+def add_shim():
+    marker = 'rem friday-voice'
+    if SHIM.exists() and marker not in SHIM.read_text(encoding='utf-8'):
+        sys.exit(f'{SHIM} belongs to another program; I left it alone.')
+    SHIM.parent.mkdir(parents=True, exist_ok=True)
+    SHIM.write_text(f'@echo off\n{marker}\nset "PYTHONPATH={state.ROOT}"\nset "PYTHONUTF8=1"\n'
+                    f'"{sys.executable}" -m friday %*\n', encoding='utf-8')
+    # Claude's Bash tool does not run .cmd files by bare name.
+    SHIM.with_suffix('').write_text(f'#!/bin/sh\n# {marker}\nexec "$(dirname "$0")/friday.cmd" "$@"\n', encoding='utf-8', newline='\n')
+    if str(SHIM.parent).lower() in os.environ['PATH'].lower().split(os.pathsep):
+        return
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment', 0, winreg.KEY_ALL_ACCESS) as key:
+        try:
+            current, kind = winreg.QueryValueEx(key, 'Path')
+        except FileNotFoundError:
+            current, kind = '', winreg.REG_EXPAND_SZ
+        if str(SHIM.parent).lower() not in current.lower().split(os.pathsep):
+            winreg.SetValueEx(key, 'Path', 0, kind, os.pathsep.join(filter(None, [current.rstrip(';'), str(SHIM.parent)])))
+    print('Open a new terminal before using the "friday" command.')
+
+
+def setup():
+    add_shim()
+    name(input('Wake phrase [Hey Friday]: ').strip() or 'Hey Friday')
+    claude_settings.install()
+    print('\nClaude Code is connected for all projects. Voice input is now "tap": press Space once to start and once '
+          'to send,\nor use the wake phrase. Restart any Claude Code window that is already open, then run: friday on')
+
+
+def uninstall():
+    off()
+    startup.disable()
+    claude_settings.uninstall()
+    SHIM.unlink(missing_ok=True)
+    SHIM.with_suffix('').unlink(missing_ok=True)
+    print(f'Removed from Claude Code. You can delete {state.ROOT} and {state.HOME} yourself.')
+
+
+def export(folder):
+    target = Path(folder).expanduser().resolve() / 'friday-voice.zip'
+    with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for file in sorted(state.ROOT.rglob('*')):
+            relative = file.relative_to(state.ROOT)
+            if file.is_file() and not NOT_EXPORTED & set(relative.parts) and file.suffix != '.zip':
+                archive.write(file, Path('friday-voice') / relative)
+    print(f'{target} ({target.stat().st_size / 1e6:.0f} MB)\nOn the other computer: unzip it and double-click install.cmd')
+
+
+SWITCHES = {
+    'startup': 'start with Windows', 'conversation': 'keep talking without the wake phrase', 'alerts': 'say when Claude needs you',
+    'on_it': 'say "I\'m on it" when an answer takes a while', 'icon': 'show the dot on the screen',
+    'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice while you use it',
+    'private': 'turn speech into text on this computer',
+}
+
+
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding='utf-8')
+    parser = argparse.ArgumentParser(prog='friday', description='Voice assistant for Claude Code')
+    commands = parser.add_subparsers(dest='command', required=True)
+    for command, text in {
+        'setup': 'learn your wake phrase and connect Claude Code', 'on': 'start listening', 'off': 'stop and release the microphone',
+        'me': 'learn your voice and ignore other people', 'repeat': 'say the last reply again',
+        'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
+        'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
+    }.items():
+        commands.add_parser(command, help=text)
+    commands.add_parser('name', help='change the wake phrase').add_argument('phrase')
+    commands.add_parser('also', help='add one more wake phrase').add_argument('phrase')
+    commands.add_parser('not', help='remove an added wake phrase').add_argument('phrase')
+    commands.add_parser('language', help=f'spoken replies in: {", ".join(LANGUAGES)}').add_argument('choice')
+    commands.add_parser('friend', help='learn the voice of a friend who may talk to me').add_argument('name')
+    commands.add_parser('forget', help='forget the voice of a friend').add_argument('name')
+    commands.add_parser('listen', help='whose voice counts').add_argument('who', choices=['me', 'friends', 'everyone'])
+    commands.add_parser('speed', help='how fast I speak').add_argument('change', choices=['slower', 'faster', 'normal'])
+    commands.add_parser('voice', help=', '.join(voice_names())).add_argument('choice')
+    commands.add_parser('replies', help='when to speak').add_argument('mode', choices=['voice', 'always', 'never'])
+    for command, text in SWITCHES.items():
+        commands.add_parser(command.replace('_', '-'), help=text).add_argument('mode', choices=['on', 'off'])
+    commands.add_parser('sensitivity', help='how easily it wakes up').add_argument('level', choices=['easy', 'normal', 'strict'])
+    commands.add_parser('silence', help='seconds of silence before sending').add_argument('seconds', type=float)
+    commands.add_parser('say', help='speak a sentence').add_argument('text')
+    commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
+    options = parser.parse_args()
+    simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'uninstall': uninstall,
+              'me': me, 'repeat': repeat,
+              'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),
+              'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
+    if options.command in simple:
+        simple[options.command]()
+    else:
+        {'name': name, 'also': also, 'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export,
+         'silence': silence, 'sensitivity': sensitivity, 'friend': friend, 'forget': forget, 'listen': listen, 'speed': speed,
+         'startup': start_with_windows, 'private': private,
+         **{setting.replace('_', '-'): partial(switch, setting) for setting in SWITCHES if setting not in ('startup', 'private')}
+         }[options.command](next(value for key, value in vars(options).items() if key != 'command'))

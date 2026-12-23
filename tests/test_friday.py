@@ -1,0 +1,576 @@
+"""Run with: venv\\Scripts\\python -m unittest discover tests"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ['FRIDAY_HOME'] = tempfile.mkdtemp(prefix='friday-test-')
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import numpy as np  # noqa: E402
+
+from friday import claude_settings, hook, state, window  # noqa: E402
+from friday import wake  # noqa: E402
+from friday.speaker import Anyone  # noqa: E402
+from friday.wake import Conversation  # noqa: E402
+
+BLOCK = np.zeros(1600, dtype=np.float32)
+
+
+def word(*notes, stretch=1.0, noise=0.0):
+    """A made-up 'word': three tones, so the tests need no recordings."""
+    time_line = np.arange(int(3200 * stretch)) / 16000
+    sound = np.concatenate([np.sign(np.sin(2 * np.pi * note * time_line)) * 0.2 for note in notes])
+    quiet = np.zeros(8000)
+    return (np.concatenate([quiet, sound, quiet]) + np.random.default_rng(0).normal(size=16000 + len(sound)) * noise).astype(np.float32)
+
+
+wake.save_templates([wake.make_template(word(200, 900, 400))])
+
+
+class WakeWords(unittest.TestCase):
+    def heard(self, audio):
+        detector = wake.WakeWord(wake.load_templates(), 0.3)
+        return any([detector.heard_in(audio[i:i + 1600]) for i in range(0, len(audio) - 1599, 1600)])
+
+    def test_finds_the_same_sound_at_another_speed_and_with_noise(self):
+        self.assertTrue(self.heard(word(200, 900, 400, stretch=1.1, noise=0.002)))
+        self.assertFalse(self.heard(np.random.default_rng(1).normal(size=48000).astype(np.float32) * 0.05))
+
+    def test_a_tone_before_or_a_noise_after_is_left_out(self):
+        clean, tone = word(200, 900, 400, noise=0.002), np.sin(np.arange(1440) * 2 * np.pi * 880 / 16000) * 0.15
+        mixed = np.concatenate([tone, np.zeros(6000), clean, np.zeros(4000), np.full(800, 0.1), np.zeros(8000)]).astype(np.float32)
+        self.assertLess(abs(len(wake.spoken_part(mixed)) - len(wake.spoken_part(clean))), 1600)
+
+    def test_refuses_recordings_that_cannot_be_a_name(self):
+        self.assertIsNone(wake.make_template(word(300, stretch=0.4)))
+        self.assertIsNone(wake.make_template(word(300, stretch=20)))
+
+
+class Settings(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.path, self.previous = self.folder / 'settings.json', self.folder / 'previous.json'
+
+    def test_install_twice_then_uninstall_gives_back_the_original(self):
+        other = {'hooks': [{'type': 'command', 'command': 'date'}]}
+        original = {'model': 'x', 'voice': {'enabled': True, 'mode': 'hold'}, 'hooks': {'Stop': [other]}}
+        self.path.write_text(json.dumps(original))
+        for _ in range(2):
+            claude_settings.install(self.path, self.previous, 'python.exe')
+        installed = json.loads(self.path.read_text(encoding='utf-8'))
+        self.assertEqual(installed['voice']['mode'], 'tap')
+        self.assertEqual(len(installed['hooks']['Stop']), 2)
+        self.assertEqual(len(installed['hooks']['UserPromptSubmit']), 1)
+        claude_settings.uninstall(self.path, self.previous)
+        self.assertEqual(json.loads(self.path.read_text(encoding='utf-8')), original)
+
+
+class SpokenLine(unittest.TestCase):
+    def test_only_the_marked_line_is_spoken(self):
+        self.assertEqual(hook.spoken_line('secret plan\n\n🔊 Build పూర్తయింది!'), 'Build పూర్తయింది!')
+        self.assertIsNone(hook.spoken_line('no marker here'))
+
+    def test_private_details_are_removed(self):
+        said = hook.spoken_line(r'🔊 See https://a.b/c and C:\teja\x.py, key sk4f9a8b7c6d5e4f3a2b1c, me@x.com ok')
+        for private in ('http', 'teja', 'sk4f9', '@'):
+            self.assertNotIn(private, said)
+
+
+class Hooks(unittest.TestCase):
+    def setUp(self):
+        for file in (state.VOICE_TURN, state.PAUSED, state.ON_IT, *state.QUEUE.glob('*'), *state.ASKING.glob('*'), *state.BUSY.glob('*')):
+            file.unlink(missing_ok=True)
+
+    def call(self, event, **data):
+        script = str(state.ROOT / 'friday' / 'hook.py')
+        started = time.time()
+        done = subprocess.run([sys.executable, script, event], input=json.dumps(data).encode(), capture_output=True)
+        self.assertEqual(done.returncode, 0)
+        self.assertLess(time.time() - started, 3)
+        return done.stdout.decode('utf-8')
+
+    def queued(self):
+        items = [json.loads(file.read_text(encoding='utf-8')) for file in sorted(state.QUEUE.glob('*.json'))]
+        for file in state.QUEUE.glob('*'):
+            file.unlink()
+        return items
+
+    def test_voice_prompts_are_answered_aloud_and_typed_ones_are_not(self):
+        lock = state.hold_lock()
+        self.addCleanup(lock.close)
+        self.assertEqual(self.call('prompt', session_id='a', prompt='typed'), '')
+        self.call('stop', session_id='a', last_assistant_message='🔊 no')
+        self.assertEqual(self.queued(), [])
+        state.write_atomic(state.VOICE_TURN, '')
+        self.assertEqual(self.call('prompt', session_id='b', prompt='<cross-session-message x>'), '')
+        self.assertIn('🔊', self.call('prompt', session_id='a', prompt='spoken words'))
+        self.call('stop', session_id='b', last_assistant_message='🔊 other window')
+        self.call('stop', session_id='a', last_assistant_message='text\n🔊 అయిపోయింది')
+        self.assertEqual(self.queued(), [{'text': 'అయిపోయింది'}])
+
+    def on(self):
+        lock = state.hold_lock()
+        self.addCleanup(lock.close)
+
+    def test_a_command_for_friday_does_not_reach_claude(self):
+        self.on()
+        state.write_atomic(state.VOICE_TURN, 'me')
+        self.assertEqual(json.loads(self.call('prompt', session_id='c', prompt='Repeat that, please.'))['decision'], 'block')
+        self.assertEqual(self.queued(), [{'command': 'repeat'}])
+        self.assertEqual(self.call('prompt', session_id='c', prompt='repeat that'), '')  # typed: an ordinary prompt
+        state.write_atomic(state.VOICE_TURN, 'me')
+        self.assertIn('🔊', self.call('prompt', session_id='c', prompt='repeat that test ten times'))
+
+    def test_a_friend_is_named_and_cannot_let_others_in(self):
+        self.on()
+        state.write_atomic(state.VOICE_TURN, 'Ravi')
+        said = self.call('prompt', session_id='f', prompt='listen to everyone')
+        self.assertIn('spoken by Ravi', said)
+        self.assertEqual(self.queued(), [])
+
+    def test_alerts(self):
+        self.on()
+        self.call('shown', session_id='p', notification_type='permission_prompt')
+        self.assertEqual(self.queued(), [{'phrase': 'needs_you'}])
+        self.assertEqual((state.ASKING / 'p').read_text(), 'shown')
+        self.call('prompt', session_id='p', prompt='typed')
+        self.assertFalse((state.ASKING / 'p').exists())
+        self.call('stop', session_id='p', last_assistant_message='quick')
+        self.assertEqual(self.queued(), [])
+        for prompt, expected in (('typed', [{'phrase': 'task_done'}]), ('<task-notification> x', [])):
+            self.call('prompt', session_id='p', prompt=prompt)
+            long_ago = time.time() - 600
+            os.utime(state.BUSY / 'p', (long_ago, long_ago))
+            self.call('stop', session_id='p', last_assistant_message='slow')
+            self.assertEqual(self.queued(), expected)
+        state.write_atomic(state.VOICE_TURN, 'me')
+        self.call('prompt', session_id='p', prompt='some spoken words')
+        self.assertTrue(state.ON_IT.exists())
+        self.call('failed', session_id='p')
+        self.assertFalse(state.ON_IT.exists())
+        self.assertEqual(self.queued(), [{'phrase': 'task_failed'}])
+
+    def test_a_question_answered_during_a_pause_is_not_left_open(self):
+        self.on()
+        self.call('ask', session_id='q')
+        state.write_atomic(state.PAUSED, '')
+        self.call('stop', session_id='q')
+        self.assertFalse((state.ASKING / 'q').exists())
+
+    def test_silent_when_friday_is_off_and_on_bad_input(self):
+        state.write_atomic(state.VOICE_TURN, '')
+        self.assertEqual(self.call('prompt', session_id='z', prompt='hi'), '')
+        script = str(state.ROOT / 'friday' / 'hook.py')
+        self.assertEqual(subprocess.run([sys.executable, script, 'stop'], input=b'not json').returncode, 0)
+
+
+class Talking(unittest.TestCase):
+    def run_script(self, script, begins=True, owner=None, turn=None):
+        events, wakes, talk = [], iter(s == 'W' for s in script), iter(s == 'S' for s in script)
+        wake = type('Wake', (), {'heard_in': lambda *_: events and events[-1] == 'begin' or next(wakes, False), 'reset': lambda *_: None})()
+        speech = type('Speech', (), {'active': lambda *_: next(talk, False), 'reset': lambda *_: None})()
+        chat = Conversation(wake, speech, owner or Anyone(), lambda: events.append('begin') or begins, lambda spoke, mine: events.append(('end', spoke, mine)),
+                            state.DEFAULTS, turn)
+        next(talk, None)
+        for index in range(len(script)):
+            chat.feed(BLOCK)
+        return events
+
+    def test_a_pause_does_not_end_the_message_but_long_silence_does(self):
+        self.assertEqual(self.run_script('W' + 'S' * 10 + '.' * 30 + 'S' * 5 + '.' * 33)[1:], [])
+        self.assertEqual(self.run_script('W' + 'S' * 10 + '.' * 37), ['begin', ('end', True, True)])
+
+    def test_a_clear_ending_is_sent_sooner(self):
+        turn = type('Turn', (), {'silence_needed': lambda _, audio, longest: 1.2})()
+        self.assertEqual(self.run_script('W' + 'S' * 10 + '.' * 14, turn=turn), ['begin', ('end', True, True)])
+        self.assertEqual(self.run_script('W' + 'S' * 10 + '.' * 11 + 'S' * 5 + '.' * 5, turn=turn), ['begin'])
+
+    def test_gives_up_when_nobody_speaks(self):
+        self.assertEqual(self.run_script('W' + '.' * 81), ['begin', ('end', False, True)])
+
+    def test_somebody_else_is_not_sent_and_cannot_keep_a_message_open(self):
+        owner = type('Owner', (Anyone,), {'heard': False, 'spoken': 0})()
+        owner.listen = lambda _: setattr(owner, 'spoken', owner.spoken + 1) or setattr(owner, 'hopeless', owner.spoken >= 40)
+        self.assertEqual(self.run_script('W' + 'S' * 45, owner=owner)[:2], ['begin', ('end', True, False)])
+        owner = type('Owner', (Anyone,), {'spoken': 0})()
+        owner.listen = lambda _: setattr(owner, 'spoken', owner.spoken + 1) or setattr(owner, 'somebody_else', owner.spoken > 10)
+        self.assertEqual(self.run_script('W' + 'S' * 48, owner=owner)[:2], ['begin', ('end', True, True)])
+
+
+class OwnVoice(unittest.TestCase):
+    def test_does_not_wake_up_on_its_own_voice(self):
+        from friday.listener import Listener
+        listener, fed = Listener(), []
+        listener.conversation.feed = fed.append
+        listener.speaking.set()
+        listener.hear(BLOCK)
+        self.assertEqual(fed, [])
+        listener.speaking.clear()
+        listener.hear(BLOCK)
+        self.assertEqual(len(fed), 1)
+
+
+    def test_does_not_wake_up_when_a_command_speaks(self):
+        """`friday name` says the new name aloud from its own process, after the pause is over."""
+        from friday.listener import Listener
+        listener, fed = Listener(), []
+        listener.conversation.feed = fed.append
+        code = ("import threading, numpy as np; from friday import voice; from unittest import mock\n"
+                "with mock.patch.object(voice.sounddevice, 'OutputStream'): voice.play([np.zeros(2400)], threading.Event())")
+        subprocess.run([sys.executable, '-c', code], cwd=state.ROOT, check=True)
+        listener.hear(BLOCK)
+        self.assertEqual(fed, [])
+        time.sleep(0.7)
+        listener.hear(BLOCK)
+        self.assertEqual(len(fed), 1)
+
+
+class FollowUp(unittest.TestCase):
+    def after_reply(self, spoke=True, same_window=True, mine=True, **settings):
+        from friday.listener import Listener
+        with mock.patch('friday.listener.window') as screen, mock.patch('friday.listener.voice'), mock.patch('friday.listener.in_background'):
+            screen.claude_window.return_value, screen.press.return_value = 7, True
+            listener = Listener()
+            listener.config.update(settings)
+            listener.target = 7
+            listener.conversation.reason, listener.conversation.total = 'silence', 5.0
+            listener.end(spoke, mine)
+            self.pressed = [call.args for call in screen.press.call_args_list]
+            self.escape = (screen.VK_ESCAPE,)
+            screen.claude_window.return_value = 7 if same_window else 8
+            listener.reply_finished.set()
+            listener.hear(BLOCK)
+            started = listener.conversation.capturing
+            for _ in range(125):
+                listener.hear(BLOCK)
+            return started, listener.conversation.capturing, listener.talking
+
+    def test_listens_again_after_a_reply_then_sleeps_if_nobody_speaks(self):
+        self.assertEqual(self.after_reply(), (True, False, False))
+
+    def test_another_voice_is_thrown_away_and_ends_the_conversation(self):
+        self.assertFalse(self.after_reply(mine=False)[0])
+        self.assertEqual(self.pressed, [self.escape])
+
+    def test_does_not_listen_again_when_it_should_not(self):
+        for case in ({'spoke': False}, {'same_window': False}, {'conversation': False}):
+            self.assertFalse(self.after_reply(**case)[0], case)
+
+
+class Languages(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+
+    def test_every_language_has_the_same_entries(self):
+        from friday.languages import LANGUAGES
+        wanted = LANGUAGES['telugu']
+        for name, entry in LANGUAGES.items():
+            self.assertEqual(entry.keys(), wanted.keys(), name)
+            for key in set(wanted) - {'voices'}:
+                self.assertEqual(set(re.findall(r'{\w+}', str(entry[key]))), set(re.findall(r'{\w+}', str(wanted[key]))), (name, key))
+
+    def test_switching_changes_the_voice_and_what_claude_is_asked_for(self):
+        from friday import cli
+        said = lambda: Hooks.call(self, 'prompt', session_id='l', prompt='spoken')
+        lock = state.hold_lock()
+        self.addCleanup(lock.close)
+        cli.set_voice('mohan')
+        cli.language('English')
+        self.assertEqual(state.load_config()['voice'], 'en-US-AndrewNeural')
+        state.write_atomic(state.VOICE_TURN, '')
+        self.assertIn('breath. It is sent', said())
+        cli.language('telugu')
+        self.assertEqual(state.load_config()['voice'], 'te-IN-MohanNeural')
+        state.write_atomic(state.VOICE_TURN, '')
+        self.assertIn('Telugu script', said())
+        with self.assertRaises(SystemExit):
+            cli.language('klingon')
+
+
+class Speech(unittest.TestCase):
+    def answers(self, *attempts):
+        from friday import voice
+        import queue
+        attempts, received = iter(attempts), queue.Queue()
+
+        class Service:
+            def __init__(self, *_, **__):
+                pass
+
+            async def stream(self):
+                for item in next(attempts):
+                    if isinstance(item, Exception):
+                        raise item
+                    yield {'type': 'audio', 'data': item}
+        with mock.patch.object(voice.edge_tts, 'Communicate', Service):
+            voice._download('x', [('v', '+0%'), ('w', '+0%')], received)
+        return list(received.queue)
+
+    def test_tries_again_only_when_nothing_was_said_yet(self):
+        dropped = OSError('dropped')
+        self.assertEqual(self.answers([dropped], [b'a']), [b'a', None])
+        self.assertEqual(self.answers([b'a', dropped]), [b'a', dropped])
+        self.assertEqual(self.answers([dropped], [dropped]), [dropped])
+
+
+    def test_long_replies_of_a_slow_voice_come_in_pieces_and_in_order(self):
+        from friday import voice
+        text = 'అయిపోయింది! మీ report సిద్ధంగా ఉంది, ఒకసారి చూడండి. Okay? ఇంకా ఐదు నిమిషాల్లో మిగతా files కూడా check చేసి మీకు చెప్తాను.'
+        pieces = voice.split(text)
+        self.assertEqual(''.join(''.join(pieces).split()), ''.join(text.split()))
+        self.assertTrue(all(len(piece) <= 70 for piece in pieces), pieces)
+        asked = []
+
+        def online(piece, ways):
+            asked.append((piece, [way[0] for way in ways]))
+            if (piece, ways[0][0]) in fails:
+                raise OSError('slow')
+            time.sleep(0.05 if piece == pieces[0] else 0)
+            yield np.full(10, pieces.index(piece) + 1 if piece in pieces else 99, dtype=np.float32)
+        ways = [('ava', '+0%'), ('shruti', '+0%')]
+        order = lambda: [int(audio[0]) for audio in voice._in_pieces(text, ways)]
+        with mock.patch.object(voice, '_online', online):
+            fails = []
+            self.assertEqual(order(), list(range(1, len(pieces) + 1)))
+            fails = [(pieces[0], 'ava')]
+            self.assertEqual(order(), [99])
+            self.assertIn((text, ['shruti']), asked)
+            fails = [(pieces[1], 'ava')]
+            with self.assertRaises(OSError):
+                order()
+            self.assertIn((pieces[1], ['ava', 'shruti']), asked)  # one lost piece may come in the other voice
+
+    def test_the_computers_own_voice_takes_over_without_internet(self):
+        from friday import voice
+        with mock.patch.object(voice, '_online', side_effect=OSError('no internet')):
+            for language in ('telugu', 'english', 'hindi'):
+                spoken = np.concatenate(list(voice.synthesize('Okay', {**state.DEFAULTS, 'language': language})))
+                self.assertGreater(np.abs(spoken).max(), 0.05, language)
+            with self.assertRaises(OSError):
+                list(voice.synthesize('சரி', {**state.DEFAULTS, 'language': 'tamil'}))
+            self.assertGreater(len(voice.phrase('Okay', {**state.DEFAULTS, 'language': 'english'})), 1000)
+        self.assertEqual(list((state.HOME / 'phrases').glob('*')), [])  # the backup voice is not kept
+
+
+class FakeVoices:
+    """Every 'voice' is a level of loudness: 0.1 is you, 0.2 is Ravi, 0.3 is a stranger."""
+    PRINTS = {'me': np.array([[1, 0, 0, 0]]), 'Ravi': np.array([[0, 1, 0, 0]])}
+
+    def describe(self, audio):
+        level = float(np.abs(audio).mean())
+        return np.eye(4)[{0.1: 0, 0.2: 1, 0.3: 2}.get(round(level, 1), 3)]
+
+
+def said(level, seconds):
+    return [np.full(1600, level, dtype=np.float32)] * int(seconds * 10)
+
+
+class People(unittest.TestCase):
+    def owner(self, *names):
+        from friday.speaker import Owner
+        return Owner(FakeVoices(), {name: FakeVoices.PRINTS[name] for name in names})
+
+    def after(self, owner, blocks):
+        for block in blocks:
+            owner.listen(block)
+        owner.decide()
+        return owner.heard, owner.who if owner.heard else ''
+
+    def test_friends_count_only_when_allowed(self):
+        self.assertEqual(self.after(self.owner('me'), said(0.2, 3)), (False, ''))
+        self.assertEqual(self.after(self.owner('me', 'Ravi'), said(0.2, 3)), (True, 'Ravi'))
+        self.assertEqual(self.after(self.owner('me', 'Ravi'), said(0.1, 3)), (True, 'me'))
+        self.assertEqual(self.after(self.owner('me', 'Ravi'), said(0.3, 3)), (False, ''))
+
+    def test_a_short_yes_is_judged_too(self):
+        self.assertEqual(self.after(self.owner('me'), said(0.1, 0.6)), (True, 'me'))
+        self.assertEqual(self.after(self.owner('me'), said(0.3, 0.6)), (False, ''))
+        self.assertEqual(self.after(self.owner('me'), said(0.1, 0.2)), (False, ''))
+
+    def test_private_mode_uses_only_the_parts_of_known_voices(self):
+        from friday.stt import only_known
+        audio = np.concatenate(said(0.1, 4) + said(0.3, 4) + said(0.1, 4))
+        kept = only_known(audio, self.owner('me'))
+        self.assertLess((np.abs(kept - 0.3) < 0.01).sum(), 16000)
+        self.assertGreater((np.abs(kept - 0.1) < 0.01).sum(), 7 * 16000)
+
+    def test_files(self):
+        from friday import speaker
+        self.assertEqual(speaker.friend_file('../../Ravi K').name, 'Ravi K.npy')
+        self.assertIsNone(speaker.friend_file('../'))
+        self.addCleanup(speaker.VOICEPRINT.unlink)
+        np.save(speaker.VOICEPRINT, np.array([1, 0, 0]))   # the format of the first version
+        speaker.FRIENDS.mkdir(exist_ok=True)
+        np.save(speaker.friend_file('Ravi'), np.array([[0, 1, 0]]))
+        self.assertEqual(list(speaker.load_owner('me').people), ['me'])
+        self.assertEqual(list(speaker.load_owner('friends').people), ['me', 'Ravi'])
+        self.assertFalse(speaker.load_owner('everyone').knows_voices)
+
+
+class Names(unittest.TestCase):
+    def test_every_name_wakes_it_until_it_is_removed_or_replaced(self):
+        from friday import cli
+        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(wake.save_templates, wake.load_templates())
+        self.addCleanup(wake.forget_extra_names)
+        first, second = word(200, 900, 400), word(1500, 300, 2500)
+
+        def wakes(audio):
+            detector = wake.listen_for_names(0)
+            return any([detector.heard_in(audio[i:i + 1600]) for i in range(0, len(audio) - 1599, 1600)])
+        recorded = lambda audio: mock.patch.object(cli, 'learn_name', lambda phrase: (phrase, [wake.make_template(audio)]))
+        with mock.patch.object(cli, 'speak_aloud'):
+            self.assertEqual((wakes(first), wakes(second)), (True, False))
+            with recorded(second):
+                cli.also('Friday')
+            self.assertEqual((wakes(first), wakes(second)), (True, True))
+            self.assertEqual(state.names(state.load_config()), 'Hey Friday" or "Friday')
+            cli.not_called('friday')
+            self.assertEqual((wakes(first), wakes(second)), (True, False))
+            with recorded(second):
+                cli.also('Friday')
+                cli.name('Jarvis')
+            self.assertEqual((wakes(first), wakes(second)), (False, True))
+            self.assertEqual(state.load_config()['also_called'], [])
+
+
+class Learning(unittest.TestCase):
+    def test_a_real_call_is_kept_once_and_noise_is_not(self):
+        from friday.wake import WakeWord, learn_template, load_learned, load_templates
+        self.addCleanup(wake.LEARNED.unlink, missing_ok=True)
+        detector, audio = WakeWord(load_templates(), 0.4), word(200, 900, 400, stretch=1.25, noise=0.02)
+        woke = False
+        for i in range(0, len(audio) - 1599, 1600):
+            woke = woke or detector.heard_in(audio[i:i + 1600])
+        self.assertTrue(woke)
+        call = detector.calls()[-1]
+        self.assertLess(abs(len(call) - len(load_templates()[0])), 6)
+        with mock.patch.object(wake, 'WELL_KNOWN', 0), mock.patch.object(wake, 'strictness', return_value=-1):
+            self.assertTrue(learn_template(call))
+        self.assertEqual(len(load_learned()), 1)
+        self.assertFalse(learn_template(call))
+        self.assertFalse(learn_template(np.random.default_rng(0).normal(size=call.shape)))
+
+
+class Safety(unittest.TestCase):
+    """No key may ever land in a permission question."""
+
+    def setUp(self):
+        for file in (*state.ASKING.glob('*'), *state.QUEUE.glob('*'), state.VOICE_TURN):
+            file.unlink(missing_ok=True)
+        for name in ('window', 'voice'):
+            patch = mock.patch(f'friday.listener.{name}')
+            setattr(self, name, patch.start())
+            self.addCleanup(patch.stop)
+        self.window.claude_window.return_value, self.window.press.return_value, self.window.touched.return_value = 7, True, False
+        for name in ('VK_RETURN', 'VK_ESCAPE'):
+            setattr(self.window, name, name)
+        patch = mock.patch('friday.listener.TRANSCRIPT_SECONDS', 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+        from friday.listener import Listener
+        self.listener = Listener()
+        self.listener.target = 7
+
+    def keys(self):
+        return [call.args for call in self.window.press.call_args_list]
+
+    def test_the_wake_phrase_does_not_answer_a_question(self):
+        state.write_atomic(state.ASKING / 's', 'shown')
+        self.assertFalse(self.listener.begin())
+        self.assertFalse(self.listener.begin_follow_up())
+        self.assertEqual(self.keys(), [])
+        self.window.touched.return_value = True   # you pressed Enter
+        self.listener.watch_questions()
+        self.assertTrue(self.listener.begin())
+
+    def test_enter_is_pressed_only_for_a_short_answer_that_was_not_sent(self):
+        def finish():
+            self.window.press.reset_mock()
+            self.listener.finish_short_answer(7)
+            return self.keys()
+        self.assertEqual(finish(), [])            # Claude Code sent it by itself
+        state.write_atomic(state.VOICE_TURN, 'me')
+        self.assertEqual(finish(), [('VK_RETURN',)])
+        state.write_atomic(state.ASKING / 's', 'asked')
+        self.assertEqual(finish(), [])
+        (state.ASKING / 's').unlink()
+        self.window.touched.return_value = True   # you are typing
+        self.assertEqual(finish(), [])
+        self.window.touched.return_value, self.window.claude_window.return_value = False, 8
+        self.assertEqual(finish(), [])
+
+    def test_private_mode_writes_only_into_the_same_window(self):
+        from friday.speaker import Anyone
+        self.listener.transcriber = type('Fake', (), {'text': lambda *_: 'hello there'})()
+        send = lambda: self.listener.send_private(np.zeros(16000), Anyone(), 'me')
+        state.write_atomic(state.ASKING / 's', 'asked')
+        send()
+        (state.ASKING / 's').unlink()
+        self.window.claude_window.return_value = 8
+        send()
+        self.window.type_text.assert_not_called()
+        self.window.claude_window.return_value = 7
+        send()
+        self.window.type_text.assert_called_once_with('hello there')
+        self.assertEqual(self.keys(), [('VK_RETURN',)])
+
+    def test_talking_over_friday_stops_it_and_listens(self):
+        self.listener.talking_over.heard_in = lambda _: True
+        self.listener.speaking.set()
+        self.listener.hear(BLOCK)
+        self.assertTrue(self.listener.interrupted.is_set())
+        self.listener.speaking.clear()
+        self.listener.reply_finished.set()
+        self.listener.hear(BLOCK)
+        self.assertTrue(self.listener.conversation.capturing)
+
+    def test_commands(self):
+        from friday import languages
+        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.listener.obey('slower')
+        self.assertEqual(state.load_config()['speed'], -12)
+        self.assertFalse(self.listener.obey('sleep')[1])
+        self.listener.obey('friends')
+        self.assertEqual(state.load_config()['listen_to'], 'friends')
+        for command in languages.COMMANDS:
+            for way in languages.COMMANDS[command]:
+                self.assertEqual(languages.command_in(f'Hey Friday, {way}!'), command, way)
+        for ordinary in ('stop', 'stop the server', 'yes', '', 'okay'):
+            self.assertIsNone(languages.command_in(ordinary), ordinary)
+
+
+class Startup(unittest.TestCase):
+    def test_on_and_off(self):
+        from friday import startup
+        with mock.patch.object(startup, 'KEY', r'Software\FridayTest'):
+            self.assertFalse(startup.enabled())
+            startup.enable()
+            self.assertTrue(startup.enabled())
+            startup.disable()
+            startup.disable()
+            self.assertFalse(startup.enabled())
+            import winreg
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, startup.KEY)
+
+
+class Rules(unittest.TestCase):
+    def test_only_a_terminal_with_claude_inside_counts(self):
+        found = {1: (0, 'herdr-app.exe'), 2: (1, 'powershell.exe'), 3: (2, 'claude.exe'), 4: (0, 'chrome.exe'),
+                 5: (0, 'claude.exe'), 6: (5, 'claude.exe'), 7: (0, 'explorer.exe'), 8: (7, 'claude.exe')}
+        self.assertTrue(window.hosts_claude(1, found))
+        for other in (4, 5, 7, 99):
+            self.assertFalse(window.hosts_claude(other, found))
+
+    def test_windows_accepts_the_key_press(self):
+        self.assertTrue(window.press(0x87))  # F24: a real key no program uses
+
+
+if __name__ == '__main__':
+    unittest.main()

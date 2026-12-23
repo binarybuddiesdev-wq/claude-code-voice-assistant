@@ -1,0 +1,166 @@
+"""Whose voice is it? Compares speech with voiceprints of you and your friends. They never leave this computer."""
+import re
+
+import numpy as np
+import sherpa_onnx
+
+from friday.state import FRIENDS, HOME
+from friday.wake import MODELS, RATE
+
+VOICEPRINT, LEARNED = HOME / 'voiceprint.npy', HOME / 'voiceprint-learned.npy'
+WINDOW, SHORTEST, STEP = 2 * RATE, RATE, RATE // 2
+# Similarity: 1 = identical. Measured on 30 Telugu speakers, in quiet and in noise.
+SURE, SURE_WHEN_SHORT, SURE_WHEN_TINY, ONE_PERSON = 0.64, 0.50, 0.42, 0.44
+TINY = 0.4               # seconds: a "yes" is long enough to judge once the message is over
+CLEARLY_OTHER = 0.35     # only this counts as silence: a soft or noisy moment of your own voice must not end your message
+GIVE_UP_SECONDS = 15     # speech without a known voice in it; shorter would cut you off before the match is certain
+TALKING_OVER = 0.50      # your voice on top of Friday's own, twice in a row: its own voice alone never got there in 56 tries
+NOISE_DB = 8
+STILL_YOU, SAME_AS_BEFORE = 0.70, 0.75   # what it takes to learn from a message
+
+
+def _unit(vector):
+    return vector / np.linalg.norm(vector)
+
+
+def _with_noise(speech):
+    """The same speech in a noisy room (more low sounds than high ones, like a fan or traffic)."""
+    random = np.random.default_rng(0)
+    spectrum = np.fft.rfft(random.normal(size=len(speech))) / np.sqrt(np.maximum(np.arange(len(speech) // 2 + 1), 20))
+    noise = np.fft.irfft(spectrum, len(speech))
+    level = np.sqrt(np.mean(speech ** 2)) * 10 ** (-NOISE_DB / 20)
+    return (speech + noise / np.sqrt(np.mean(noise ** 2)) * level).astype(np.float32)
+
+
+class Voices:
+    def __init__(self):
+        config = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(MODELS / 'speaker.onnx'), num_threads=2)
+        self.model = sherpa_onnx.SpeakerEmbeddingExtractor(config)
+
+    def describe(self, audio):
+        stream = self.model.create_stream()
+        stream.accept_waveform(RATE, audio)
+        stream.input_finished()
+        return _unit(np.array(self.model.compute(stream)))
+
+    def _parts(self, speech):
+        return np.array([self.describe(speech[i:i + WINDOW]) for i in range(0, len(speech) - WINDOW + 1, RATE)])
+
+    def learn(self, speech):
+        """Two voiceprints from some seconds of speech, for quiet and for noisy rooms. None when it is not one person."""
+        parts = self._parts(speech)
+        pairs = (parts @ parts.T)[np.triu_indices(len(parts), 2)]  # neighbouring parts overlap, so they are left out
+        if not len(pairs) or np.percentile(pairs, 10) < ONE_PERSON:
+            return None
+        return np.array([_unit(parts.sum(axis=0)), _unit(self._parts(_with_noise(speech)).sum(axis=0))])
+
+
+class Owner:
+    """Follows one recording and says whether a known person is speaking, and who."""
+    knows_voices = True
+
+    def __init__(self, voices, people):
+        self.voices, self.people = voices, people
+        self.reset()
+
+    def reset(self):
+        self.speech, self.fresh, self.seconds = np.zeros(0, dtype=np.float32), 0, 0.0
+        self.heard, self.somebody_else, self.full, self.best, self.who = False, False, False, 0.0, ''
+
+    def compare(self, audio):
+        """(likeness, name) of the closest known person."""
+        heard = self.voices.describe(audio)
+        return max((float((prints @ heard).max()), name) for name, prints in self.people.items())
+
+    def listen(self, block):
+        self.speech = np.concatenate([self.speech, block])[-WINDOW:]
+        self.fresh += len(block)
+        self.seconds += len(block) / RATE
+        if self.fresh < STEP or len(self.speech) < SHORTEST:
+            return
+        self.fresh = 0
+        likeness, who = self.compare(self.speech)
+        full = len(self.speech) == WINDOW
+        if full and not self.full:  # one second says little; two seconds replace that first guess
+            self.full, self.heard, self.best = True, False, 0.0
+        if likeness > self.best:
+            self.best, self.who = likeness, who
+        self.heard |= likeness >= (SURE if full else SURE_WHEN_SHORT)
+        self.somebody_else = full and likeness < CLEARLY_OTHER
+
+    def decide(self):
+        """Called when the message is over: an answer like "yes" is too short to be judged before that."""
+        if not self.heard and not self.full and self.seconds >= TINY:
+            self.best, self.who = self.compare(self.speech)
+            self.heard = self.best >= (SURE_WHEN_TINY if self.seconds < 1.5 else SURE_WHEN_SHORT)
+
+    @property
+    def hopeless(self):
+        return not self.heard and self.seconds >= GIVE_UP_SECONDS
+
+
+class Anyone:
+    """Used until a voiceprint exists, or when everybody may talk: every voice counts."""
+    knows_voices, heard, somebody_else, hopeless, best, seconds, who = False, True, False, False, 1.0, 0.0, ''
+
+    def reset(self):
+        self.seconds = 0.0
+
+    def listen(self, block):
+        self.seconds += len(block) / RATE
+
+    def decide(self):
+        pass
+
+
+class TalkingOver:
+    """Notices a known person speaking while Friday itself is speaking."""
+
+    def __init__(self, owner, speech):
+        self.owner, self.speech = owner, speech
+        self.reset()
+
+    def reset(self):
+        self.speech.reset()
+        self.heard, self.fresh, self.matches = np.zeros(0, dtype=np.float32), 0, 0
+
+    def heard_in(self, block):
+        if not self.owner.knows_voices or not self.speech.active(block):
+            return False
+        self.heard = np.concatenate([self.heard, block])[-3 * RATE // 2:]
+        self.fresh += len(block)
+        if self.fresh < STEP or len(self.heard) < RATE:
+            return False
+        self.fresh = 0
+        self.matches = self.matches + 1 if self.owner.compare(self.heard)[0] >= TALKING_OVER else 0
+        return self.matches >= 2
+
+
+def _rows(path):
+    return np.atleast_2d(np.load(path))
+
+
+def friend_file(name):
+    safe = re.sub(r'[^\w -]', '', name).strip()
+    return FRIENDS / f'{safe}.npy' if safe else None
+
+
+def friends():
+    return {path.stem: _rows(path) for path in sorted(FRIENDS.glob('*.npy'))}
+
+
+def load_owner(listen_to):
+    if listen_to == 'everyone' or not VOICEPRINT.exists():
+        return Anyone()
+    prints = [_rows(VOICEPRINT), *([_rows(LEARNED)] if LEARNED.exists() else [])]
+    people = {'me': np.concatenate(prints)}
+    return Owner(Voices(), {**people, **friends()} if listen_to == 'friends' else people)
+
+
+def learn_from(voices, speech):
+    """Refreshes the learned voiceprint from a message that was certainly yours. Never touches the original one."""
+    original, learned = _rows(VOICEPRINT)[0], voices.learn(speech)
+    if learned is None or learned[0] @ original < SAME_AS_BEFORE:
+        return False
+    np.save(LEARNED, learned)
+    return True
