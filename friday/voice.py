@@ -173,7 +173,7 @@ def synthesize(text, config):
 
 def _phrase_file(text, config):
     key = '|'.join([text, config['voice'], str(config['speed'])])
-    return state.HOME / 'phrases' / f'{hashlib.sha1(key.encode()).hexdigest()}.npy'
+    return state.HOME / 'phrases' / f'{hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()}.npy'
 
 
 def _chosen_voice(text, config):

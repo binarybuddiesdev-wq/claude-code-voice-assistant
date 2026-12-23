@@ -1,11 +1,11 @@
 // The small window in the corner. While nothing happens it draws nothing at all.
 const wall = new Wall($('#pins'), {cols: 100, rows: 54, shadow: 1024});
-let still = 0, last = 0, from = null, shown = '', running = false;
+let still = 0, last = 0, from = null, shown = '', running = false, resting = false;
 wall.eyeTo.set(0, 64, 27); wall.eye.copy(wall.eyeTo); wall.lookTo.set(0, 0, 0); wall.U.peak.value = 4;
 const move = () => ({listening: rings(loud, .6, .065), thinking: orbit(.8), speaking: wave(1 / 42)}[mood]);
-function wake() { still = 0; if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } }
+function wake() { still = 0; if (!running && !resting) { running = true; last = performance.now(); requestAnimationFrame(loop); } }
 function loop(ms) {
-  if (document.hidden) { running = false; return; }
+  if (document.hidden || resting) { running = false; return; }
   const dt = Math.min(.033, (ms - last) / 1000); last = ms;
   hear(mood == 'speaking' ? pitches : null, mood == 'listening' ? level : 0);
   wall.size($('#pins').clientWidth, 112, Math.min(devicePixelRatio, 1.5));
@@ -16,6 +16,7 @@ function loop(ms) {
   requestAnimationFrame(loop);
 }
 const page = {
+  rest(on) { resting = on; if (!on) wake(); },   // while the large window is open
   begin: wake, repaint(now) { paint(wall, now); wake(); }, picture() { this.mood(); },
   mood() {
     if (!P) return;

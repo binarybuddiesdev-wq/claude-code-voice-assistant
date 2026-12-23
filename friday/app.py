@@ -215,7 +215,7 @@ class App:
     def __init__(self):
         self.windows, self.asked, self.reader = {}, Asked(self), live.Reader()
         self._busy, self.running, self.shown, self.looks = None, threading.Lock(), None, None
-        self.opening = threading.Lock()
+        self.opening, self.told = threading.Lock(), None
 
     def create(self, name):
         import webview
@@ -336,6 +336,7 @@ class App:
             if now != self.shown:
                 self.shown = now
                 self.tell('live', *now)
+            self.step_aside()
             if state.SHOW.exists():
                 state.SHOW.unlink(missing_ok=True)
                 self._open()
@@ -343,6 +344,17 @@ class App:
                 looked = time.monotonic()
                 self.follow_settings(now[0])
             time.sleep(0.05 if now[0] in ('speaking', 'listening') else 0.12)
+
+    def step_aside(self):
+        """The widget shows nothing that the large window does not show, so only one of them is on the screen."""
+        widget, window = self.windows.get('widget'), self.windows.get('window')
+        if widget and widget.events.shown.is_set():
+            handle, seen = wintypes.HWND(_handle(widget)), window is None or not window.events.shown.is_set() or bool(user32.IsIconic(wintypes.HWND(_handle(window))))
+            if seen != bool(user32.IsWindowVisible(handle)):
+                user32.ShowWindow(handle, 4 if seen else 0)   # 4 = without taking the keyboard
+            if widget.events.loaded.is_set() and self.told != (widget, seen):
+                self.told = widget, seen
+                widget.run_js(f'page.rest({json.dumps(not seen)})')
 
     def follow_settings(self, mood):
         """Changes made by voice show up here, too."""
