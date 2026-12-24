@@ -1240,6 +1240,9 @@ class Audit(unittest.TestCase):
         with mock.patch.object(one, 'mood', side_effect=look), mock.patch('friday.listener.time.sleep'), self.assertRaises(SystemExit):
             one.show()
         self.assertEqual(len(looks), 3)
+        one.look_around()                            # and a good one does its work
+        from friday import live
+        self.assertEqual(live.Reader().now()[0], 'waiting')
 
     def test_one_failed_look_does_not_freeze_the_app(self):
         from friday import app
@@ -1254,6 +1257,8 @@ class Audit(unittest.TestCase):
         with mock.patch.object(one, '_live', side_effect=look), mock.patch('friday.app.time.sleep'):
             one.watch()
         self.assertEqual(len(looks), 3)
+        one.look()                                   # and a good one does its work
+        self.assertEqual(one.looks['name'], 'Friday')
 
     def test_a_damaged_message_is_dropped_and_not_tried_for_ever(self):
         one = self.listener()
@@ -1287,6 +1292,11 @@ class Audit(unittest.TestCase):
         with self.assertRaises(OSError):
             wake.write_arrays(file, broken, np.zeros(3))
         self.assertEqual(np.load(file).tolist(), [1, 1, 1])
+        import threading
+        handle = file.open('rb')                     # the listener is just reading it
+        threading.Timer(0.1, handle.close).start()
+        wake.write_arrays(file, np.save, np.zeros(1))
+        self.assertEqual(np.load(file).tolist(), [0])
         self.assertEqual(list(state.HOME.glob('whole*.tmp')), [])
 
     def test_a_download_that_starts_again_from_the_beginning_is_not_glued_to_the_old_part(self):
@@ -1363,6 +1373,8 @@ class Audit(unittest.TestCase):
 
     def test_more_private_details_are_removed(self):
         self.assertIsNone(hook.spoken_line('🔊\nsecret plan'))        # only the marked line itself
+        for line in ('> 🔊 done', '**🔊 done**', '  🔊 done\r\nmore', '\t> *🔊 done*'):
+            self.assertEqual(hook.spoken_line(line), 'done', line)
         said = hook.spoken_line(r'🔊 It is in C:/Users/ravi/x.txt and \\server\share\y now')
         for private in ('ravi', 'server'):
             self.assertNotIn(private, said)

@@ -13,7 +13,7 @@ import numpy as np
 import onnxruntime
 import sherpa_onnx
 
-from friday.state import HOME, ROOT, log, write_atomic
+from friday.state import HOME, ROOT, log, patiently, write_atomic
 
 RATE = 16000
 MODELS = ROOT / 'models'
@@ -166,7 +166,7 @@ def write_arrays(path, save, *arrays):
     try:
         with part.open('wb') as file:
             save(file, *arrays)
-        part.replace(path)
+        patiently(part.replace, path)
     finally:
         part.unlink(missing_ok=True)
 

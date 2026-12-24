@@ -61,7 +61,7 @@ def python(part, *arguments, window=False):
     return [str(program), '-I', '-X', 'utf8', str(ROOT / 'friday' / 'run.py'), part, *arguments]
 
 
-def _patiently(work, *details, **more):
+def patiently(work, *details, **more):
     """Windows refuses a file for the moment in which another part of Friday has it open."""
     for _ in range(50):
         try:
@@ -72,12 +72,12 @@ def _patiently(work, *details, **more):
 
 
 def remove(path):
-    _patiently(path.unlink, missing_ok=True)
+    patiently(path.unlink, missing_ok=True)
 
 
 def load_config():
     try:
-        saved = json.loads(_patiently(CONFIG.read_text, encoding='utf-8-sig'))   # an editor may have put a mark at the beginning
+        saved = json.loads(patiently(CONFIG.read_text, encoding='utf-8-sig'))   # an editor may have put a mark at the beginning
     except FileNotFoundError:
         saved = {}
     if saved.pop('only_me', True) is False:  # the setting before friends existed
@@ -101,7 +101,7 @@ def write_atomic(path, text, lasting=False):
             file.flush()
             os.fsync(file.fileno())
     try:
-        _patiently(os.replace, temporary, path)
+        patiently(os.replace, temporary, path)
     except OSError:
         temporary.unlink(missing_ok=True)
         raise

@@ -42,7 +42,7 @@ PRIVATE = re.compile(r'https?://\S+|[A-Za-z]:[\\/]\S+|\\\\\S+|\S+@\S+|\b(?=\w*\d
 
 
 def spoken_line(message):
-    lines = re.findall(r'^[^\S\n>*_]*[>*_ ]*🔊[^\S\n]*(\S.*?)[^\S\n]*$', message or '', flags=re.MULTILINE)
+    lines = re.findall(r'^(?:[>*_]|[^\S\n])*🔊[^\S\n]*(\S.*?)[^\S\n]*$', message or '', flags=re.MULTILINE)
     if not lines:
         return None
     return re.sub(r'\s+', ' ', PRIVATE.sub(' ', lines[-1])).strip()[:MAX_SPOKEN_CHARS] or None
