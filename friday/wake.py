@@ -378,7 +378,7 @@ class Conversation:
         if not self.spoke or self.owner.seconds > 2:
             return False
         self.wake.reset()
-        found = any([self.wake.heard_in(block) or self.wake.weak for block in self.recording])
+        found = any([self.wake.heard_in(block) for block in self.recording])   # a clear call only: a short message must not get lost
         self.wake.reset()
         self.wake.near_miss = None
         return bool(found)
