@@ -69,6 +69,7 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'your answer to the permission question: no;', 'sent', 'You said no', 'I told Claude not to do it.'),
     (r'your answer to the permission question: not heard', 'ignored', 'No answer heard', 'The question stayed on the screen.'),
     (r'the active window changed while', 'ignored', 'Not sent', 'Another window came to the front while you spoke.'),
+    (r'a permission question came while', 'ignored', 'Not sent', 'A question came while you spoke. Answer it on the screen first.'),
     (r'you called, but I heard no message', 'ignored', 'I heard only the name', 'No message came after the two tones. Speak after them.'),
     (r'you called again', 'missed', 'You called again', 'I asked you to go on.'),
     (r'the microphone gives no sound', 'ignored', 'The microphone is silent', 'It may be switched off in Windows or on the laptop.'),

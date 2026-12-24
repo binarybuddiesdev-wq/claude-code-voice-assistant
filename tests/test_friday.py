@@ -1131,6 +1131,82 @@ class Safety(unittest.TestCase):
             self.assertIsNone(languages.command_in(ordinary), ordinary)
 
 
+class Audit(unittest.TestCase):
+    """What the audit of 24 December 2026 found."""
+
+    def setUp(self):
+        for folder in (state.ASKING, state.QUEUE):
+            for file in folder.glob('*'):
+                file.unlink()
+        for file in (state.CONFIG, state.STOP, state.WANTED, state.SEND_NOW, state.VOICE_TURN):
+            file.unlink(missing_ok=True)
+            self.addCleanup(file.unlink, missing_ok=True)
+
+    def listener(self):
+        for name in ('window', 'voice'):
+            patch = mock.patch(f'friday.listener.{name}')
+            setattr(self, name, patch.start())
+            self.addCleanup(patch.stop)
+        self.window.claude_window.return_value, self.window.press.return_value, self.window.touched.return_value = 7, True, False
+        from friday.listener import Listener
+        one = Listener()
+        one.target, one.conversation.reason, one.conversation.total = 7, 'silence', 5.0
+        return one
+
+    # Keys and questions
+
+    def test_a_key_in_one_window_does_not_answer_the_question_in_another(self):
+        one = self.listener()
+        state.mark_question(state.ASKING / 'here', 'shown', 11)
+        state.mark_question(state.ASKING / 'there', 'shown', 22)
+        self.window.holds.side_effect = lambda _, claude: claude == 11
+        one.watch_questions()
+        self.window.touched.return_value = True
+        one.watch_questions()
+        self.assertEqual([file.name for file in state.ASKING.glob('*')], ['there'])
+
+    def test_the_enter_that_sent_your_prompt_does_not_answer_the_next_question(self):
+        one = self.listener()
+        self.window.touched.return_value = True      # Windows still remembers it from before the question
+        state.mark_question(state.ASKING / 'new', 'shown', 11)
+        one.watch_questions()
+        self.assertTrue((state.ASKING / 'new').exists())
+
+    def test_which_window_a_claude_belongs_to(self):
+        found = {1: (0, 'terminal.exe'), 2: (1, 'claude.exe'), 3: (0, 'code.exe'), 4: (3, 'claude.exe')}
+        with mock.patch.object(window, 'processes', return_value=found), mock.patch.object(window, '_process_of', return_value=1):
+            self.assertEqual([window.holds(9, claude) for claude in (2, 4, 0, 99)], [True, False, True, True])   # unknown or gone: it may be here
+
+    def test_no_key_lands_in_a_question_that_came_while_you_spoke(self):
+        one = self.listener()
+        self.window.holds.return_value = True
+        self.assertTrue(one.begin())
+        self.window.press.reset_mock()
+        state.mark_question(state.ASKING / 'new', 'asked', 11)
+        one.conversation.recording, one.conversation.spoke = [BLOCK], True
+        one.end(True, True)
+        self.window.press.assert_not_called()
+        self.assertFalse(state.VOICE_TURN.exists())
+        self.assertEqual([json.loads(file.read_text(encoding='utf-8'))['phrase'] for file in state.QUEUE.glob('*')], ['answer_first'])
+
+    def test_claude_code_does_not_go_on_recording_behind_another_window(self):
+        one = self.listener()
+        self.window.claude_window.return_value, self.window.go_to_claude.return_value = 8, 7
+        one.end(True, True)
+        self.window.press.assert_called_once_with(self.window.VK_ESCAPE)
+        self.window.press.reset_mock()
+        self.window.go_to_claude.reset_mock()
+        self.window.touched.return_value = True      # you are typing there
+        one.end(True, True)
+        self.window.go_to_claude.assert_not_called()
+        self.window.press.assert_not_called()
+
+    # Nothing small may stop Friday
+
+    # Off, and other people's folders
+
+    # What goes to Claude, and what is spoken
+
 class WeakCalls(unittest.TestCase):
     def test_a_call_that_just_fails_counts_only_in_a_known_voice(self):
         for level, expected in ((0.1, ['begin']), (0.3, [])):

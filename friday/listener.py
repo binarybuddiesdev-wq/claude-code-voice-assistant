@@ -80,6 +80,17 @@ def open_questions(kinds=('asked', 'shown', 'voice')):
     return found
 
 
+def question_times():
+    """When each open question was last marked, to notice the ones that come while you speak."""
+    found = {}
+    for file in open_questions():
+        try:
+            found[file] = file.stat().st_mtime_ns
+        except OSError:   # answered at this moment
+            pass
+    return found
+
+
 class Listener:
     def __init__(self):
         self.target, self.interrupted, self.speaking = None, threading.Event(), threading.Event()
@@ -91,6 +102,7 @@ class Listener:
         self.varied = Varied()
         self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
+        self.watched, self.asked_before = set(), {}   # questions seen on the screen; those from before you began to speak
         self.load()
 
     def load(self):
@@ -140,6 +152,7 @@ class Listener:
             state.queue_speech(phrase='answer_first')
             return False
         state.log(f'woke up (distance {self.conversation.wake.closest:.2f}, limit {self.conversation.wake.threshold:.2f})')
+        self.asked_before = question_times()
         if not self.open_microphone():
             state.log('woke up, but Windows refused the key press')
             voice.tone(300)
@@ -150,6 +163,7 @@ class Listener:
 
     def begin_follow_up(self):
         """The next turn of a conversation: only in the window you were already talking to."""
+        self.asked_before = question_times()
         if open_questions(('shown',)) or not self.back_to_target() or not self.open_microphone():
             self.talking = False
             return False
@@ -165,6 +179,20 @@ class Listener:
             return False   # you are typing somewhere else: do not take the keyboard away
         return window.go_to_claude(self.target) == self.target
 
+    def asked_meanwhile(self):
+        """A permission question came in this window while you spoke. Claude Code stops recording then, and a key would answer the question."""
+        return any(self.asked_before.get(file) != at and window.holds(self.target, state.question_owner(file)) for file, at in question_times().items())
+
+    def cancel_recording(self):
+        """Claude Code records until a key ends it, for up to ten minutes and also behind another window, so it is not simply left alone."""
+        here = window.claude_window() == self.target
+        if not here and self.target and self.config['any_window'] and not window.touched(window.TYPING_KEYS):
+            here = window.go_to_claude(self.target) == self.target
+        if here:
+            window.press(window.VK_ESCAPE)
+        else:   # you are typing somewhere else: do not take the keyboard away
+            state.log('Claude Code may still be recording; look for its red REC')
+
     def explain(self, phrase, again=True):
         """Says why nothing happened, and listens once more. When it was not you who called, a tone is enough."""
         if self.conversation.called and self.conversation.yours:
@@ -175,17 +203,24 @@ class Listener:
     def end(self, spoke, mine):
         self.talking = spoke and mine
         chat = self.conversation
+        if not self.private and self.asked_meanwhile():
+            state.log('a permission question came while you were speaking; nothing was sent')
+            self.talking = False
+            if spoke and mine:
+                state.queue_speech(phrase='answer_first')
+            return
         again = chat.called and chat.called_again()
         if again or chat.called and not mine and (not spoke or chat.only_the_name):
             state.log(f'{"you called again" if again else "you called, but I heard no message"}; {self.details()}')
             self.talking = False
-            if not self.private and window.claude_window() == self.target:
-                window.press(window.VK_ESCAPE)
+            if not self.private:
+                self.cancel_recording()
             self.explain('go_ahead' if again else 'not_caught')
             return
         if not self.private and window.claude_window() != self.target:
             state.log('the active window changed while you were speaking; nothing was sent')
             self.talking = False
+            self.cancel_recording()
             self.explain('window_changed')
             return
         if spoke and not mine:
@@ -579,7 +614,7 @@ class Listener:
     def let_go(self, by_you=False):
         """Stopped in the middle of your message: it is thrown away. When you paused or switched off, Claude Code's own recording must
         end too, even though the click brought another window to the front."""
-        if self.conversation.capturing and not self.private and self.target:
+        if self.conversation.capturing and not self.private and self.target and not self.asked_meanwhile():
             if window.claude_window() == self.target or by_you and window.go_to_claude(self.target) == self.target:
                 window.press(window.VK_ESCAPE)
         self.conversation.capturing = self.talking = False
@@ -615,11 +650,14 @@ class Listener:
         self.report_near_miss()
 
     def watch_questions(self):
-        """A permission question is over once you pressed an answer key in a Claude Code window."""
-        questions = open_questions()
-        if questions and window.touched(window.ANSWER_KEYS) and window.claude_window():
+        """A permission question is over once you pressed an answer key in its own Claude Code window. Windows also reports keys from
+        before the question, such as the Enter that sent your prompt, so the first look at a new one does not count."""
+        questions, known = open_questions(), self.watched
+        self.watched = set(questions)
+        if questions and window.touched(window.ANSWER_KEYS) and (front := window.claude_window()):
             for question in questions:
-                question.unlink(missing_ok=True)
+                if question in known and window.holds(front, state.question_owner(question)):
+                    question.unlink(missing_ok=True)
 
     def report_near_miss(self):
         wake = self.conversation.wake

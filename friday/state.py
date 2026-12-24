@@ -136,6 +136,14 @@ def question_kind(mark):
         return ''
 
 
+def question_owner(mark):
+    """The number of its Claude Code program, or 0."""
+    try:
+        return int((mark.read_text(encoding='utf-8').split() + ['0', '0'])[1])
+    except (OSError, ValueError):
+        return 0
+
+
 def forget_leftovers(running):
     """Marks of programs that ended without tidying up. Without this, Friday could stay paused or wait for an old question for ever."""
     for mark, part in [(PAUSED, 0), *((mark, 1) for mark in ASKING.glob('*'))]:

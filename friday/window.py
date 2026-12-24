@@ -85,6 +85,19 @@ def claude_window():
     return window if window and hosts_claude(_process_of(window), processes()) else None
 
 
+def holds(window, claude):
+    """Whether this Claude Code program runs in this window. When that cannot be told, it may."""
+    found, seen, program = processes(), set(), _process_of(window)
+    if claude not in found:
+        return True
+    while claude in found and claude not in seen:
+        if claude == program:
+            return True
+        seen.add(claude)
+        claude = found[claude][0]
+    return False
+
+
 def claude_windows():
     """Every window with Claude Code in it, the one used last first."""
     found, windows = processes(), []
