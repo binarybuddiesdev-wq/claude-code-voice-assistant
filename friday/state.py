@@ -17,6 +17,7 @@ SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work 
 HUSH = HOME / 'hush'   # the widget's stop button
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
+MANNER = HOME / 'manner'   # how the message that is just being sent differs from your usual way of talking
 ON_IT, LAST = HOME / 'on-it', HOME / 'last-reply.txt'
 FRIENDS = HOME / 'friends'
 ANSWERS = HOME / 'permission'   # one file for each question asked aloud, with your answer in it

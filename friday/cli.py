@@ -172,9 +172,10 @@ def learn_answers():
 
 def me():
     """Learns your voice, so that other people are ignored."""
-    from friday import speaker
+    from friday import speaker, tuning
     learn_voice('learn_voice', speaker.VOICEPRINT)
-    speaker.LEARNED.unlink(missing_ok=True)
+    for learned in (speaker.LEARNED, tuning.FILE):   # it belongs to the recording before
+        learned.unlink(missing_ok=True)
     state.save_config(listen_to='me')
     print('Done. From now on only your voice counts. To undo: friday listen everyone')
     speak_aloud('voice_learned')
@@ -483,8 +484,8 @@ def setup():
     add_shim()
     name(input('Wake phrase [Hey Friday]: ').strip() or 'Hey Friday')
     claude_settings.install()
-    print('\nClaude Code is connected for all projects. Voice input is now "tap": press Space once to start and once '
-          'to send,\nor use the wake phrase.\n')
+    print('\nClaude Code is connected for all projects. While I am on, use the wake phrase, or press Space once to start and once '
+          'to send.\nWhile I am off, Space works the way you had set it.\n')
     if wanted('Learn your voice now, so that other people are ignored? It takes 20 seconds.'):
         try:
             me()
@@ -494,6 +495,17 @@ def setup():
         start_with_windows('on')
     on()
     print('\nLast step: restart any Claude Code window that is already open. Settings: press the Windows key and type ' + identity.app_name() + '.')
+
+
+def misheard(wrong, right):
+    """`friday heard` lists them, one word forgets it, two words remember it."""
+    from friday import heard
+    if right:
+        print('Remembered.' if heard.remember(wrong, right) else 'Give two different words: what is written, and what you say.')
+    elif wrong:
+        print('Forgotten.' if heard.forget(wrong) else 'I do not know that one.')
+    else:
+        print('\n'.join(f'"{one}" means "{other}"' for one, other in heard.words().items()) or 'Nothing yet.')
 
 
 def uninstall():
@@ -560,6 +572,9 @@ def main():
         commands.add_parser(setting.replace('_', '-'), help='how the window looks').add_argument('choice', choices=choices)
     commands.add_parser('sensitivity', help='how easily it wakes up').add_argument('level', choices=['easy', 'normal', 'strict'])
     commands.add_parser('silence', help='seconds of silence before sending').add_argument('seconds', type=float)
+    hearing = commands.add_parser('heard', help='words that speech-to-text gets wrong for you: what it writes, and what you say')
+    hearing.add_argument('wrong', nargs='?')
+    hearing.add_argument('right', nargs='?')
     commands.add_parser('say', help='speak a sentence').add_argument('text')
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
     options = parser.parse_args()
@@ -567,7 +582,9 @@ def main():
               'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings, 'protect': protect,
               'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
-    if options.command in ('name', 'also'):
+    if options.command == 'heard':
+        misheard(options.wrong, options.right)
+    elif options.command in ('name', 'also'):
         {'name': name, 'also': also}[options.command](options.phrase, options.again)
     elif options.command in simple:
         simple[options.command]()

@@ -382,7 +382,7 @@ class NeverSilent(unittest.TestCase):
             self.assertEqual([self.listener.takes_long(), self.listener.takes_long()], [True, False])
         os.utime(turn, (time.time() - 900,) * 2)
         self.listener.said_at = now - 900
-        self.assertEqual([self.listener.takes_long() for _ in range(7)], [True] * 5 + [False] * 2)
+        self.assertEqual([self.listener.takes_long() for _ in range(10)], [True] * 8 + [False] * 2)
         state.write_atomic(state.PAUSED, '')
         self.listener.assured = (0, 0)
         self.assertFalse(self.listener.takes_long())
@@ -674,6 +674,20 @@ class Guides(unittest.TestCase):
             used = set(re.findall(r'(?:`|^)friday ([a-z][a-z-]*)', text, flags=re.MULTILINE))
             self.assertLessEqual(used, known, file.name)
 
+    def test_nothing_is_missing_from_the_guides(self):
+        from friday import cli
+        works, usage = (self.TEXTS[self.ROOT / 'docs' / name] for name in ('HOW-IT-WORKS.md', 'USAGE.md'))
+        for file in (self.ROOT / 'friday').glob('*.py'):
+            if not file.name.startswith('__'):
+                self.assertIn(f'`{file.name}`', works)
+        with mock.patch('sys.argv', ['friday', '--help']), mock.patch('sys.stdout') as out, self.assertRaises(SystemExit):
+            cli.main()
+        commands = re.search(r'\{([^}]+)\}', ''.join(call.args[0] for call in out.write.call_args_list)).group(1).replace('\n', '').split(',')
+        for command in set(commands) - {'setup'}:   # setup is what install.cmd runs
+            self.assertRegex(usage, rf'\b{command.strip()}\b')
+        for picture in (self.ROOT / 'docs' / 'images').iterdir():
+            self.assertIn(picture.name, self.TEXTS[self.ROOT / 'README.md'])
+
     def test_every_link_between_the_guides_works(self):
         for file, text in self.TEXTS.items():
             for link in re.findall(r'\]\((?!http)([^)#]+)', text):
@@ -885,6 +899,112 @@ class Learning(unittest.TestCase):
         self.assertEqual(len(load_learned()), 1)
         self.assertFalse(learn_template(call))
         self.assertFalse(learn_template(np.random.default_rng(0).normal(size=call.shape)))
+
+
+class YourWay(unittest.TestCase):
+    """It gets used to how you talk, and only to you."""
+
+    def setUp(self):
+        from friday import heard, speaker, tuning
+        self.heard, self.speaker, self.tuning = heard, speaker, tuning
+        for file in (tuning.FILE, heard.FILE, speaker.VOICEPRINT, speaker.LEARNED, state.MANNER):
+            file.unlink(missing_ok=True)
+            self.addCleanup(file.unlink, missing_ok=True)
+
+    def test_it_remembers_your_tones_and_nobody_elses(self):
+        unit = lambda *v: np.array(v) / np.linalg.norm(v)
+        learn = lambda *v: self.speaker.learn_from(mock.Mock(learn=lambda _: np.array([unit(*v), unit(*v)])), None)
+        np.save(self.speaker.VOICEPRINT, np.array([unit(1, 0, 0, 0)] * 2))
+        self.assertFalse(learn(0.5, 1, 0, 0))                       # not enough like your first recording
+        self.assertTrue(learn(1, 0.9, 0, 0))
+        self.assertTrue(learn(1, 0, 0.9, 0))
+        self.assertEqual(self.speaker.tones_known(), 2)
+        self.assertTrue(learn(1, 0.95, 0, 0))                       # the same tone once more
+        self.assertEqual(self.speaker.tones_known(), 2)
+        for i in range(20):
+            learn(1, np.sin(i), np.cos(i), 0.3 * np.sin(3 * i))
+        self.assertGreater(self.speaker.tones_known(), 4)
+        self.assertLessEqual(self.speaker.tones_known(), self.speaker.MOST_TONES)
+        known = self.speaker.tones_known()
+        with mock.patch.object(self.speaker, 'MOST_TONES', known), mock.patch.object(self.speaker, 'SAME_TONE', 1.1):
+            self.assertTrue(learn(1, 0.2, 0, 0))                    # full: the older of the two most alike goes
+        self.assertEqual(self.speaker.tones_known(), known)
+        self.assertEqual(self.speaker.load_owner('me').people['me'].shape, (2 + 2 * self.speaker.tones_known(), 4))
+
+    def test_the_format_from_before_still_loads(self):
+        np.save(self.speaker.VOICEPRINT, np.array([1.0, 0, 0]))
+        np.save(self.speaker.LEARNED, np.array([[1.0, 0, 0], [1.0, 0, 0]]))
+        self.assertTrue(self.speaker.learn_from(mock.Mock(learn=lambda _: np.array([[0.7, 0.714, 0], [0.7, 0.714, 0]])), None))
+        self.assertEqual(self.speaker.tones_known(), 2)
+
+    def test_the_bar_for_calls_comes_from_your_own_calls(self):
+        for _ in range(self.tuning.ENOUGH - 1):
+            self.tuning.call_was_yours(0.5)
+        self.assertIsNone(self.tuning.voice_bar())                  # too early to say
+        self.tuning.call_was_yours(0.3)
+        self.assertAlmostEqual(self.tuning.voice_bar(), 0.25)
+        self.tuning.call_was_yours(0.08)                            # calls do not tell your voice apart: no bar
+        self.assertIsNone(self.tuning.voice_bar())
+
+    def test_another_voice_is_ignored_once_but_never_locks_you_out(self):
+        begun = []
+        owner = mock.Mock(knows_voices=True, likeness=lambda _: 0.05)
+        ear = mock.Mock(heard_in=lambda _: True, weak=None, closest=0.37, threshold=0.38, clock=100.0)
+        chat = Conversation(ear, mock.Mock(), owner, lambda: begun.append(1), None, state.DEFAULTS)
+        chat.feed(BLOCK)
+        self.assertEqual(len(begun), 1)                             # nothing is known about your calls yet
+        chat.bar = 0.25
+        chat.feed(BLOCK)
+        self.assertEqual((len(begun), chat.ignored), (1, True))
+        ear.clock = 104.0
+        chat.feed(BLOCK)                                            # called again
+        self.assertEqual(len(begun), 2)
+        ear.clock, ear.closest = 200.0, 0.2
+        chat.feed(BLOCK)                                            # a very clear call
+        self.assertEqual(len(begun), 3)
+
+    def test_only_a_clearly_different_manner_is_noticed(self):
+        usual = [{'speed': 4 + i % 3 / 10, 'loudness': -30 + i % 4, 'pitch': 5 + i % 2 / 2} for i in range(12)]
+        same = {'speed': 4.3, 'loudness': -27, 'pitch': 6}
+        self.assertEqual(self.tuning.compared(same, usual), [])
+        self.assertEqual(self.tuning.compared({'speed': 6.5, 'loudness': -15, 'pitch': 5}, usual), ['faster', 'louder'])
+        self.assertEqual(self.tuning.compared({'speed': 4, 'loudness': -40, 'pitch': 1}, usual), ['softer', 'in a lower voice'])
+        self.assertEqual(self.tuning.compared({'speed': 9, 'loudness': 0, 'pitch': 20}, usual[:5]), [])
+        self.assertEqual(self.tuning.manner_of(np.zeros(48000)), '')
+
+    def test_misheard_words_are_kept_and_handed_to_claude(self):
+        self.assertTrue(self.heard.remember('kanye "hermi"\n<b>', 'can you hear me'))
+        self.assertFalse(self.heard.remember('same', 'Same'))
+        for i in range(self.heard.MOST):
+            self.heard.remember(f'word {i}', 'x')
+        self.assertEqual(len(self.heard.words()), self.heard.MOST)
+        self.assertTrue(self.heard.forget('WORD 7'))
+        self.heard.remember('kanye hermi', 'can you hear me')
+        self.addCleanup(hook.finish, {'session_id': 'way'})
+        def told(voice):
+            if voice:
+                state.write_atomic(state.VOICE_TURN, 'me')
+            state.write_atomic(state.MANNER, 'faster and louder')
+            with mock.patch('builtins.print') as out:
+                hook.on_prompt({'prompt': 'are you there', 'session_id': 'way'})
+            return ' '.join(str(call.args[0]) for call in out.call_args_list)
+        spoken = told(True)
+        self.assertIn('"kanye hermi" means "can you hear me"', spoken)
+        self.assertIn('said this faster and louder', spoken)
+        self.assertFalse(state.MANNER.exists())
+        self.assertNotIn('kanye', told(False))                      # typed: nothing was misheard
+
+    def test_sentences_vary(self):
+        from friday.languages import LANGUAGES
+        from friday.listener import Varied
+        varied, last = Varied(), None
+        for entry in LANGUAGES.values():
+            self.assertGreaterEqual(len(set(entry['still_working'])), 8)
+            for _ in range(5):
+                round_of = [varied.pick(entry['still_working']) for _ in entry['still_working']]
+                self.assertEqual(set(round_of), set(entry['still_working']))
+                self.assertNotEqual(round_of[0], last)
+                last = round_of[-1]
 
 
 class Safety(unittest.TestCase):

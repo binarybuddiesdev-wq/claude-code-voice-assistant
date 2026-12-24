@@ -20,6 +20,8 @@
 11. **Space is yours again while it is off.** Friday needs Claude Code's voice key in "tap" mode. Turning it off now gives you your own setting back.
 12. **No waiting without a word.** Messages spoken while Claude worked sat in its queue for minutes, in silence. They now go in at once, and a long
     silence is explained.
+13. **It gets used to you.** It used to remember only the last way you sounded. Now it keeps several of your tones, learns how your calls sound, remembers
+    misheard words, and notices when you talk differently from usual. Sentences during long work no longer repeat.
 
 ## Tried and dropped
 

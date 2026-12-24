@@ -18,7 +18,8 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
 - **From any window:** when you call while another program is open, Friday brings Claude Code to the front (`friday any-window off` stops this).
 - **While Claude is working:** your spoken message does not wait in the queue. Friday presses Claude Code's "send now" keys (Ctrl+X, Ctrl+S): a running
   command goes on in the background and Claude reads you at once; an answer it was just writing is interrupted. `friday send-now off` stops this.
-- **News during long work:** if you hear nothing for a minute, Friday says that Claude is still working, and again every two minutes (at most five times). Also a short line about once a minute, when Claude has something to say (`friday updates off`).
+- **News during long work:** a short line about once a minute, when Claude has something to say. If you hear nothing for a minute, Friday says that Claude
+  is still working, then less and less often, in different words each time. `friday updates off` stops both.
 - A single low tone means nothing was sent; `friday status` says why.
 
 ## The app
@@ -32,17 +33,30 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
   the app to the task bar, unpin the old one and pin it again. An added name (`friday also`) changes nothing here.
 - A change in the window works at once, and a change by voice or command shows up in the window.
 
-## Commands
+## Turning it off
 
-In any new terminal, or ask Claude to do it for you.
-
-**Turning it off.** All three close the microphone at once, and Friday stays off, also after a restart, until you turn it on in the app or with `friday on`:
+All three close the microphone at once, and Friday stays off, also after a restart, until you turn it on in the app or with `friday on`:
 
 - the app: **Turn off** on the Home page or under General;
 - your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). Only your own voice can do this;
 - the command `friday off`.
 
 It cannot hear you while it is off, so it cannot be turned on by voice. For a short break use Pause.
+
+## It gets used to you
+
+With "Keep learning my voice" on (People page), every message that was certainly yours teaches Friday something:
+
+- **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, which keeps other people out.
+- **Your calls:** after eight real calls it knows how your voice sounds when you say the name, and ignores a similar sound in another voice. If it ever ignores
+  you, just call again within ten seconds: the second call always counts.
+- **Your words:** when speech-to-text writes a word wrong, correct Claude once ("not X, I said Y") and it is remembered. `friday heard` lists these words,
+  `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it.
+- **Your manner:** when you speak clearly faster, louder, softer, higher or lower than usual, Claude is told so and fits its spoken line to it.
+
+## Commands
+
+In any new terminal, or ask Claude to do it for you.
 
 | Command | What it does |
 |---|---|
@@ -66,6 +80,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday replies voice` / `always` / `never` | When to speak |
+| `friday heard` | Words that speech-to-text gets wrong for you |
 | `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |
@@ -75,7 +90,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 A message in an unknown voice is thrown away. When a friend speaks, Claude is told who it was and asks for your own word before
 it deletes, publishes, pays or changes settings. That is a request to Claude, not a lock. Only you can let more people in by voice.
 
-Friday keeps learning from messages that are certainly yours: your voice, and the way you call it. `friday me` starts afresh.
+Friday keeps learning from messages that are certainly yours, see [above](#it-gets-used-to-you). `friday me` learns your voice afresh.
 
 Limits: a very similar voice can get through, and this is a convenience, not a security lock. Without private mode, words that
 others say *while* you speak can end up in your message. Private mode cuts them out, unless you both talk at the same moment.

@@ -5,7 +5,7 @@
 | What | Where | May it go to GitHub? |
 |---|---|---|
 | The program | this folder | Yes, a private repository |
-| Voiceprints, wake names, friends, your yes and no, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
+| Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
 | The Sarvam key, encrypted | in the same folder | **Never** |
 | Backups of your Claude Code settings | `%USERPROFILE%\.friday-voice\backup` | **Never** |
 
@@ -38,6 +38,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 
 - Paused and off both mean that the microphone is really closed, not only ignored. Both also end a recording that Claude Code had just begun for Friday.
 - Off lasts: signing in to Windows does not turn Friday on again, only you do. While it is off, the hooks in Claude Code do nothing.
+- What Friday learns about your way of speaking stays here as numbers (`your-way.json`, `voiceprint-learned.npy`); no sound is kept. Two things go to Claude with
+  a spoken message: the list of misheard words (`misheard.json`), and a few words such as "faster than usual" when that was clearly so.
 - Claude Code's own voice input (the Space key) is a part of Claude Code. While Friday is off it works the way you had set it, for example hold Space
   and speak. In private mode it stays closed, because it sends your voice to Anthropic.
 

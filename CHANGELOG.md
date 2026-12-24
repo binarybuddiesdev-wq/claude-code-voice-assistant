@@ -1,0 +1,38 @@
+# Changes
+
+The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
+
+## 24 December 2026, late morning
+
+**New**
+- Friday gets used to you: up to eight of your tones, how your calls sound, and whether you speak differently from usual.
+- `friday heard`: words that speech-to-text gets wrong for you. Claude adds them when you correct it.
+- This list of changes, and tests that keep the guides complete.
+
+**Better**
+- A sound like the name in another voice no longer wakes it up, once it has heard eight real calls.
+- Eight different sentences during long work instead of one, each used once before any comes again, and less often as time goes by.
+
+## 24 December 2026, morning (`033cdae`)
+
+**New**
+- A new wake name also changes the title, the icon, the task bar, the Start menu and the messages.
+- While Friday is off, the Space key of Claude Code works the way you had set it.
+- A spoken message goes to Claude at once while it is working (`friday send-now`), and a long silence is explained.
+- Pictures of the app in the README.
+
+**Fixed**
+- Turn on took 2.5 seconds without a sign, and a second press hit Pause. Now it shows at once, and "on" means that it really hears you.
+
+## 24 December 2026, early morning (`5c9cdff`, `96f4281`)
+
+**New**
+- Off means off: a button on the Home page, by voice, and it stays off after a restart.
+- All guides, for people and for an AI assistant on another computer.
+
+**Fixed**
+- It hears again after the laptop slept, starts again after a crash, notices a new or dead microphone, and says why a message was lost.
+
+## 23 December 2026
+
+- The first version, ten improvements, names in any language, the app with the wall of pins, and the security review.

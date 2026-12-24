@@ -11,7 +11,7 @@ You can also open Claude Code in this folder and say: *"Read CLAUDE.md and help 
 | A working microphone and speakers | | Settings → System → Sound: the bar moves when you talk |
 | Internet | | |
 | A paid claude.ai account for Claude Code | https://claude.ai | |
-| Claude Code | step 2 | `claude --version` (Friday was built with 2.1.357) |
+| Claude Code | step 2 | `claude --version` (Friday was tested with 2.1.357 and 2.1.358) |
 | Git, to download the code. Not needed with a zip | https://git-scm.com/download/win | `git --version` |
 | Python 3.12, 3.13 or 3.14 | `install.cmd` offers to install it | `py -3 --version` |
 | Microsoft Edge WebView2, which shows the app | Part of Windows 11. Otherwise https://developer.microsoft.com/microsoft-edge/webview2 | The app opens |
@@ -63,9 +63,10 @@ It does this, in this order:
 1. **Python:** if it is missing, it asks to install it. Press `Y`.
 2. **Libraries:** about a minute. Each one is checked against its maker's fingerprint. They go into the `venv` folder here, nowhere else.
 3. **Protection:** from now on only your Windows account can change these files.
-4. **The `friday` command and the Start menu entry** are added.
+4. **The `friday` command** is added.
 5. **`Wake phrase [Hey Friday]:`** type `Friday` (or any name, in any language) and press Enter. Then say it once after each tone,
    three times, the way you will normally call it. The guiding voice speaks Telugu until you change the language; the same instructions are on the screen.
+   The Start menu entry and the icon get this name.
 6. **Claude Code is connected** for every project. A backup of its settings is made first.
 7. **`Learn your voice now`:** `Y`. After the tone talk normally for 20 seconds, alone, about anything. This is why other people are ignored.
 8. **`Start Friday by itself when you sign in`:** `Y` if you want that. It then starts with Windows, except when you turned it off yourself.
@@ -78,7 +79,7 @@ If something fails, the window says why. Fix it and double-click `install.cmd` a
 2. Say "Friday". Two rising tones play, and a red **REC** appears in Claude Code's input box.
 3. Say a full sentence of about five seconds, such as "Tell me in one sentence what this folder is for".
 4. Stop talking. Your words are sent, and Friday speaks the answer.
-5. Open the app (Windows key, type `Friday`), press **Turn off** on the Home page, then **Turn on**. You control the microphone from here.
+5. Open the app (Windows key, type the name you gave, such as `Friday`), press **Turn off** on the Home page, then **Turn on**. You control the microphone from here.
 
 If not, look at `friday status` in a new PowerShell window and at [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
@@ -104,7 +105,7 @@ Optional: `friday answers` teaches it your spoken "yes" and "no" for small permi
 Recording again on the new computer is better, because each microphone sounds different. If you still want to move it: run `friday off` on both,
 copy these from `%USERPROFILE%\.friday-voice` on a USB stick that you keep to yourself, then run `friday on`.
 
-`voiceprint.npy`, `voiceprint-learned.npy`, `wake.npz`, `wake-learned.npz`, `config.json` and the folders `names`, `wake-also`, `friends`, `answers`
+`voiceprint.npy`, `voiceprint-learned.npy`, `wake.npz`, `wake-learned.npz`, `your-way.json`, `misheard.json`, `config.json` and the folders `names`, `wake-also`, `friends`, `answers`
 
 Some may not exist, which is fine. Never send them by mail or chat, and never put them in Git. A saved Sarvam key cannot be moved; enter it again.
 

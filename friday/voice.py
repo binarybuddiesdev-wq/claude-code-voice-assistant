@@ -210,7 +210,7 @@ def prepare_phrases(config):
     entry = LANGUAGES[config['language']]
     if config['local_voice']:
         return
-    for text in [*entry['on_it'], *(entry[name] for name in FIXED)]:
+    for text in [*entry['on_it'], *entry['still_working'], *(entry[name] for name in FIXED)]:
         try:
             phrase(text, config)
         except Exception as error:

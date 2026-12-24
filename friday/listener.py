@@ -11,10 +11,10 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import answers, claude_settings, live, state, stt, voice, window
+from friday import answers, claude_settings, live, state, stt, tuning, voice, window
 from friday.languages import LANGUAGES
 from friday.progress import Progress
-from friday.speaker import STILL_YOU, TalkingOver, learn_from, load_owner
+from friday.speaker import STILL_YOU, TalkingOver, learn_from, load_owner, tones_known
 from friday.turn import Turn
 from friday.wake import RATE, Conversation, Speech, learn_template, listen_for_names
 
@@ -23,11 +23,11 @@ SENSITIVITY = {'easy': 0.04, 'normal': 0.0, 'strict': -0.06}
 ECHO_SECONDS = 0.2      # the speakers and the room are still sounding just after playback
 ECHO_AFTER_COMMAND = 0.6   # the same for speech from a command, whose end is noticed a little later
 SEND_NOW_AFTER, SEND_NOW_UNTIL = 0.5, 10   # seconds after your message: Claude Code must have taken it in first
-STILL_WORKING, STILL_WORKING_AGAIN, STILL_WORKING_TIMES = 60, 120, 5   # seconds without a word from Claude until Friday says that it goes on
+STILL_WORKING = 60, 120, 180, 240, 300, 300, 300, 300   # seconds without a word from Claude until Friday says that it goes on, each time
 ON_IT_SECONDS = 3       # a quick answer needs no "I'm on it"
 SHORT_ANSWER = 4        # seconds of speech; Claude Code does not send fewer than three words by itself
 TRANSCRIPT_SECONDS = 2.5
-LEARN_SECONDS, LEARN_AGAIN = 10, 600
+LEARN_SECONDS, LEARN_AGAIN = 8, 180
 SPEED_STEP, FASTEST = 12, 48
 QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
 ANSWER_SECONDS = 9      # to say yes or no to a permission question
@@ -55,6 +55,22 @@ def in_background(work, *details):
     threading.Thread(target=run, daemon=True).start()
 
 
+class Varied:
+    """Picks a sentence, each one once before any comes again and never the same twice in a row."""
+
+    def __init__(self):
+        self.left, self.last = {}, {}
+
+    def pick(self, choices):
+        key = tuple(choices)
+        if not self.left.get(key):
+            self.left[key] = random.sample(key, len(key))
+            if len(key) > 1 and self.left[key][-1] == self.last.get(key):
+                self.left[key].reverse()
+        self.last[key] = self.left[key].pop()
+        return self.last[key]
+
+
 def open_questions(kinds=('asked', 'shown', 'voice')):
     """Claude Code windows where a permission question may be on the screen."""
     found = []
@@ -72,7 +88,8 @@ class Listener:
         self.live, self.sent_at = live.Writer(), None
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
-        self.said_at, self.assured = -STILL_WORKING_AGAIN, (0, 0)   # the last sound; for which turn it said how often that it is still working
+        self.varied = Varied()
+        self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.load()
 
@@ -82,6 +99,7 @@ class Listener:
         owner = load_owner(self.config['listen_to'])
         self.conversation = Conversation(wake, Speech(), owner, self.begin,
                                          self.end, self.config, self.turn if self.config['smart_end'] else None)
+        self.conversation.bar = tuning.voice_bar() if self.config['learn'] else None
         self.talking_over = TalkingOver(owner, Speech())
         self.answers = answers.Answers(owner) if owner.knows_voices and answers.known() else None
         self.private = self.config['private'] and stt.ready()
@@ -181,6 +199,7 @@ class Listener:
             return
         if spoke:
             state.log(f'sent (likeness {chat.owner.best:.2f}{", " + chat.owner.who if chat.owner.who else ""}); {self.details()}')
+            self.notice_manner(chat)
             if self.private:
                 in_background(self.send_private, np.concatenate(chat.recording), chat.owner, chat.owner.who)
             else:
@@ -192,6 +211,18 @@ class Listener:
             if spoke and chat.owner.seconds < SHORT_ANSWER:
                 in_background(self.finish_short_answer, self.target)
         voice.tone(660)
+
+    def notice_manner(self, chat):
+        """Lets Claude know when you talk clearly differently from your usual way. Judged on this computer; only a few words go along."""
+        state.MANNER.unlink(missing_ok=True)
+        if not self.config['learn'] or chat.owner.who != 'me':
+            return
+        try:
+            manner = tuning.manner_of(np.concatenate(chat.recording[-300:]))
+            if manner:
+                state.write_atomic(state.MANNER, manner)
+        except Exception as error:   # your message matters more
+            state.log(f'could not compare your way of talking: {error!r}')
 
     def details(self):
         chat = self.conversation
@@ -233,6 +264,9 @@ class Listener:
             return
         if chat.called:
             in_background(self.learn_calls, chat.wake.calls())
+            if chat.call_voice is not None:
+                tuning.call_was_yours(chat.call_voice)
+                chat.bar = tuning.voice_bar()
         if owner.seconds >= LEARN_SECONDS and time.monotonic() - self.learned_at >= LEARN_AGAIN:
             self.learned_at = time.monotonic()
             in_background(self.learn_voice, owner, np.concatenate(chat.recording)[:30 * RATE])
@@ -247,7 +281,7 @@ class Listener:
         blocks = [audio[i:i + BLOCK] for i in range(0, len(audio) - BLOCK + 1, BLOCK)]
         spoken = [block for block in blocks if speech.active(block)]
         if spoken and learn_from(owner.voices, np.concatenate(spoken)):
-            state.log('learned a little more about your voice')
+            state.log(f'learned a little more about your voice; it knows {tones_known()} of your tones now')
             self.loaded = None
 
     # Speaking to you
@@ -283,11 +317,11 @@ class Listener:
             due = False
         if due:
             state.ON_IT.unlink(missing_ok=True)
-            return iter([voice.phrase(random.choice(entry['on_it']), self.config)]), False
+            return iter([voice.phrase(self.varied.pick(entry['on_it']), self.config)]), False
         news = self.progress.news() if self.config['updates'] else None
         if news:
             return voice.synthesize(news, self.config), False
-        return (iter([voice.phrase(entry['still_working'], self.config)]), False) if self.config['updates'] and self.takes_long() else None
+        return (iter([voice.phrase(self.varied.pick(entry['still_working']), self.config)]), False) if self.config['updates'] and self.takes_long() else None
 
     def takes_long(self):
         """Whether you have been waiting for a spoken answer without hearing anything, so that silence never looks like a failure."""
@@ -301,9 +335,9 @@ class Listener:
                 pass
         waited = time.time() - began
         told, times = self.assured if self.assured[0] == began else (began, 0)
-        if waited > FORGOTTEN or times >= STILL_WORKING_TIMES:
+        if waited > FORGOTTEN or times >= len(STILL_WORKING):
             return False
-        if min(waited, time.monotonic() - self.said_at) < (STILL_WORKING_AGAIN if times else STILL_WORKING):
+        if min(waited, time.monotonic() - self.said_at) < STILL_WORKING[times]:
             return False
         self.assured = told, times + 1
         state.log(f'no answer for {waited:.0f} s; said that it is still working')
@@ -574,6 +608,9 @@ class Listener:
                 if again or self.talking and self.config['conversation']:
                     self.conversation.start(self.begin_follow_up, self.config['follow_up_seconds'])
         self.conversation.feed(block)
+        if self.conversation.ignored:
+            self.conversation.ignored = False
+            state.log('something sounded like my name, but not in your voice; ignored')
         self.report_near_miss()
 
     def watch_questions(self):

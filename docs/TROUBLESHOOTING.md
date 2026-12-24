@@ -20,7 +20,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `that was not a voice I know` | Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
 | Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
 | `the active window changed while you were speaking` | Stay in the Claude Code window until you finish |
-| Words are spelled wrongly | `friday private off`. Claude Code's own voice input is more exact |
+| Words are spelled wrongly | Tell Claude what you really said: it remembers the word for the next time (`friday heard` lists them). In private mode also try `friday private off`: Claude Code's own voice input is more exact |
+| `something sounded like my name, but not in your voice; ignored` | Usually a television or another person. Was it you? Call again within ten seconds, the second call always counts. If it happens often: `friday me` |
 | `the active window is not running Claude Code` | Open Claude Code first |
 | `a permission question is open` | Answer the question on the screen with the keyboard |
 | It cuts you off | `friday silence 5`, or `friday smart-end off` |

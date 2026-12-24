@@ -26,12 +26,15 @@ NEAR_MISS = 0.08
 WEAK = 0.03          # a call that misses by this much counts when it is your voice
 CALLED_AGAIN = 1, 10   # two calls that just fail, this many seconds apart, in your voice: you are calling and I am not hearing it
 REST_OF_THE_NAME = 0.8   # seconds after waking up in which a sound may still be the end of the name
+CLEAR_CALL = 0.10        # a call this much better than needed counts in any voice
+TRY_AGAIN = 10           # seconds in which a second call counts after one was ignored
 GAP_INSIDE = 0.3     # seconds of silence that can still be inside one name
 WELL_KNOWN = 0.2     # an example this close to a known one teaches nothing new
 LEARNED = HOME / 'wake-learned.npz'
 ALSO = HOME / 'wake-also'     # one file for each extra name, and what was learned about it in a folder below
 NAMES, NAME_LIST = HOME / 'names', HOME / 'names' / 'list.json'
 MOST_LEARNED = 6
+SURE_WHEN_TINY = 0.42    # likeness of a known voice in about a second of speech, measured; see speaker.py
 SPEECH_LIKELY = 0.3  # the model's own default, 0.5, loses soft speech
 
 
@@ -345,6 +348,7 @@ class Conversation:
         self.wake, self.speech, self.owner, self.config, self.turn = wake, speech, owner, config, turn
         self.begin, self.end = begin, end
         self.capturing, self.called, self.yours = False, False, False
+        self.bar, self.call_voice, self.ignored_at, self.ignored = None, None, -TRY_AGAIN, False   # see tuning.voice_bar
         self.lately = deque(maxlen=3 * RATE // 1600)
 
     def start(self, begin, patience):
@@ -357,9 +361,10 @@ class Conversation:
     def feed(self, block):
         if not self.capturing:
             self.lately.append(block)
-            if self.wake.heard_in(block) or self.wake.weak and self.known_voice(self.wake.weak):
+            if self.wake.heard_in(block) and self.may_be_you() or self.wake.weak and self.known_voice(self.wake.weak):
                 self.wake.reset()
-                self.yours = not self.owner.knows_voices or self.known_voice(1.5)   # then it is worth telling you what went wrong
+                self.call_voice = self.likeness(1.5) if self.owner.knows_voices else None
+                self.yours = self.call_voice is None or self.call_voice >= SURE_WHEN_TINY   # then it is worth telling you what went wrong
                 self.lately.clear()
                 self.called = True
                 self.start(self.begin, self.config['no_speech_seconds'])
@@ -369,6 +374,18 @@ class Conversation:
     @property
     def only_the_name(self):
         return self.called and self.talked_until <= REST_OF_THE_NAME
+
+    def likeness(self, seconds):
+        return self.owner.likeness(np.concatenate(self.lately)[-int(seconds * RATE):])
+
+    def may_be_you(self):
+        """A television or another person can say something that sounds like the name. A second try always counts, so you are never locked out."""
+        if self.bar is None or not self.owner.knows_voices or self.wake.closest <= self.wake.threshold - CLEAR_CALL:
+            return True
+        if self.wake.clock - self.ignored_at <= TRY_AGAIN or self.likeness(1.5) >= self.bar:
+            return True
+        self.ignored_at, self.ignored = self.wake.clock, True
+        return False
 
     def known_voice(self, seconds):
         return self.owner.knows(np.concatenate(self.lately)[-int(seconds * RATE):])

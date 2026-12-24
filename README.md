@@ -45,6 +45,7 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. Friday sends your message when you
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
 - **Talk while Claude is working:** you need not wait. Friday asks Claude to read your message at once, and says so when an answer takes long.
+- **It learns:** your tones, how you call it, and words that were written wrongly. Say "not X, I said Y" once and it is remembered.
 - **Interrupt:** just start talking while it speaks.
 - **Take a break:** Pause and Resume on the app's Home page, or `friday pause` and `friday resume`.
 - **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
@@ -62,6 +63,7 @@ Three looks: Carbon (above), Paper and Ultramarine.
 | [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md) | What goes online, where your voice data is, what must never be uploaded |
 | [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) | The parts, the files, one message from start to end |
 | [docs/HISTORY.md](docs/HISTORY.md) | What was built, in which order, what was tried and dropped, and why |
+| [CHANGELOG.md](CHANGELOG.md) | Every change, the newest first |
 | [CLAUDE.md](CLAUDE.md) | Instructions for an AI assistant that installs or changes Friday |
 
 **Your voice is not in this folder.** Voiceprints, wake names and settings are in `%USERPROFILE%\.friday-voice`. Never upload that one.

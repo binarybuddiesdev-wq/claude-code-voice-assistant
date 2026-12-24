@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from friday import permission, state, window  # noqa: E402
+from friday import heard, permission, state, window  # noqa: E402
 from friday.languages import LANGUAGES, command_in  # noqa: E402
 
 VOICE_TURN_SECONDS = 20
@@ -29,6 +29,11 @@ INSTRUCTION = (
 )
 BY_SOUND = ('A small program on this computer wrote this message down from speech. English words may be spelled in Indian letters and some '
             'letters may be wrong, so read it by its sound. Ask if an important word is unclear.')
+MISHEARD = ('Speech-to-text wrote this message down and often gets this user\'s accent wrong. Read a word that makes no sense here by its sound, and ask when it matters and stays '
+            'unclear.{known} When the user corrects a word, or you are certain what was meant, remember it for the next time, silently: friday heard "<as written>" "<what was meant>".')
+MANNER = ('Compared with their usual way of talking, the user said this {manner}. That can mean hurry, joy, worry or nothing at all: let the spoken line fit it (hurry: shorter; '
+          'soft: calm), and do not mention it or guess their feelings.')
+VARIED = 'Word the spoken lines differently each time; do not open with the words you used last time. '
 UPDATES = ('When the work takes longer than a minute, also begin the text you write before a long step with such a line, at most once a '
            'minute, to say what you found or do next. ')
 FRIEND = ('This message was spoken by {name}, a friend of the user, not by the user. Help them, but anything that deletes, '
@@ -56,6 +61,16 @@ def who_spoke():
         return who if recent else None
     except FileNotFoundError:
         return None
+
+
+def how_it_was_said():
+    try:
+        recent = time.time() - state.MANNER.stat().st_mtime < VOICE_TURN_SECONDS
+        manner = state.MANNER.read_text(encoding='utf-8')
+        state.MANNER.unlink()
+        return manner if recent else ''
+    except OSError:
+        return ''
 
 
 def obey(command, who):
@@ -101,9 +116,14 @@ def on_prompt(data):
         state.write_atomic(state.ON_IT, state.session_file(state.TURNS, data).name)
     if who is not None and config['private']:
         print(BY_SOUND)
+    if who is not None:
+        known = '; '.join(f'"{wrong}" means "{right}"' for wrong, right in heard.words().items())
+        print(MISHEARD.format(known=f' Known so far: {known}.' if known else ''))
+        if manner := how_it_was_said():
+            print(MANNER.format(manner=manner))
     if who not in (None, '', 'me'):
         print(FRIEND.format(name=who))
-    print(INSTRUCTION.format(name=config['wake_phrase'].replace('"', ''), updates=UPDATES if config['updates'] else '', style=LANGUAGES[config['language']]['style'],
+    print(INSTRUCTION.format(name=config['wake_phrase'].replace('"', ''), updates=VARIED + (UPDATES if config['updates'] else ''), style=LANGUAGES[config['language']]['style'],
                              languages=', '.join(name.title() for name in LANGUAGES)))
 
 

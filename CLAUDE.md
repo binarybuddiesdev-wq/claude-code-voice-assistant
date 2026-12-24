@@ -20,12 +20,15 @@ If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.frid
 ## Rules
 
 - **Never commit, upload, print or send anything from `%USERPROFILE%\.friday-voice`.** It holds voiceprints, names and keys.
+- Commit and push only when the user says so for that change.
+- Before each push, bring everything up to date: all guides, `CHANGELOG.md`, and the pictures in `docs/images` when a page they show has changed (taken with sample
+  data in a `FRIDAY_HOME` of their own). Read the guides, do not only run the tests.
 - Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
 - Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside Friday.
-- `state.py`, `languages.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
+- `state.py`, `languages.py`, `heard.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
 - Off must mean off. Nothing but the user turns Friday on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
 - Do not build a second recording sign or bring the widget back by default. See "Tried and dropped" in `docs/HISTORY.md`.
@@ -37,4 +40,5 @@ If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.frid
 - Mocked tests cannot show that a microphone, a window or a key press really works. Say what you could not check.
 - `friday off` and `friday on` load a change. It interrupts the user, so tell them.
 - A new setting goes into `DEFAULTS` in `state.py`, `SWITCHES` or a command in `cli.py`, the list in `app.py`, and the page in `ui/window.js`.
-- Keep the guides in step with the code, and add a line to `docs/HISTORY.md` for a larger change. A test checks the commands and links in the guides.
+- Keep the guides in step with the code, and add a line to `docs/HISTORY.md` for a larger change. Tests check that every command, setting,
+  program file and link is right in the guides.
