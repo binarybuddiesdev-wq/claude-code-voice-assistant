@@ -2,6 +2,7 @@
 import ctypes
 import time
 from ctypes import wintypes
+from pathlib import Path
 
 user32, kernel32 = ctypes.WinDLL('user32', use_last_error=True), ctypes.WinDLL('kernel32', use_last_error=True)
 VK_SPACE = 0x20
@@ -47,6 +48,14 @@ user32.GetAsyncKeyState.restype = ctypes.c_ushort
 kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.Process32FirstW.argtypes = kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Process)]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+
+def system_program(name):
+    """One of Windows' own programs with its full folder. By its name alone Windows would first look in the folder you happen to be in,
+    so a project with its own powershell.exe could run it inside Friday."""
+    folder = ctypes.create_unicode_buffer(260)
+    kernel32.GetSystemDirectoryW(folder, len(folder))
+    return str(Path(folder.value, name))
 
 
 def processes():

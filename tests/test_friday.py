@@ -1205,6 +1205,16 @@ class Audit(unittest.TestCase):
 
     # Off, and other people's folders
 
+    def test_windows_own_programs_are_never_taken_from_a_project(self):
+        from friday import cli, identity
+        used = []
+        with mock.patch('subprocess.run', side_effect=lambda command, **_: used.append(Path(command[0])) or mock.Mock(returncode=0)), mock.patch('builtins.print'):
+            identity._powershell('x')
+            cli.protect()
+        self.assertEqual([program.name for program in used], ['powershell.exe', 'icacls.exe'])
+        for program in used:
+            self.assertTrue(program.is_absolute() and program.exists(), program)
+
     # What goes to Claude, and what is spoken
 
 class WeakCalls(unittest.TestCase):

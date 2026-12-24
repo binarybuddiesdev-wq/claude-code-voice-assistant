@@ -12,6 +12,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 from friday import state
+from friday.window import system_program
 
 GREETINGS = {'hey', 'hi', 'hello', 'ok', 'okay'}
 ICONS, MADE = state.HOME / 'icons', state.HOME / 'start-menu.txt'   # MADE: the name of the entry that is there now
@@ -83,7 +84,7 @@ def first_letter(name):
 
 
 def _powershell(script, **details):
-    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], env={**os.environ, **details}, check=True, timeout=60,
+    subprocess.run([system_program(r'WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile', '-NonInteractive', '-Command', script], env={**os.environ, **details}, check=True, timeout=60,
                    stdin=subprocess.DEVNULL, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
 
 

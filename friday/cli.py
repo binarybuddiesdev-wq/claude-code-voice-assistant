@@ -11,6 +11,7 @@ from pathlib import Path
 
 from friday import claude_settings, identity, startup, state
 from friday.languages import LANGUAGES, find_voice, voice_for, voice_names
+from friday.window import system_program
 
 SHIM = Path.home() / '.local' / 'bin' / 'friday.cmd'
 TAKES = 3
@@ -474,7 +475,7 @@ def look(setting, choice):
 def protect():
     """Only you may change Friday's program files. Folders outside your user folder can be changed by every account on the computer."""
     user = f'{os.environ["USERDOMAIN"]}\\{os.environ["USERNAME"]}'
-    done = subprocess.run(['icacls', str(state.ROOT), '/inheritance:r', '/grant:r', f'{user}:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F',
+    done = subprocess.run([system_program('icacls.exe'), str(state.ROOT), '/inheritance:r', '/grant:r', f'{user}:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F',
                            '*S-1-5-32-544:(OI)(CI)F', '/Q'], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
     print('Only you can change Friday\'s files now.' if done.returncode == 0 else 'Windows did not let me protect the Friday folder.')
 
