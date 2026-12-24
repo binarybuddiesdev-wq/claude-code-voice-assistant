@@ -206,7 +206,8 @@ def main():
         if not state.is_running():
             if state.WANTED.exists() and sys.argv[1] == 'prompt':   # it stopped by accident
                 state.log('was not running any more; started again')
-                subprocess.Popen(state.python('listener', window=True), close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                # `signin`: it ends by itself when you turn it off before it has started. Its folder is Friday's, or it would hold on to your project's.
+                subprocess.Popen(state.python('listener', 'signin', window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
             return
         if not state.PAUSED.exists():

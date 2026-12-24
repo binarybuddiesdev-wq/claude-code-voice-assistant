@@ -1304,6 +1304,21 @@ class Audit(unittest.TestCase):
 
     # Off, and other people's folders
 
+    def test_off_holds_although_the_hook_was_just_starting_it_again(self):
+        from friday import listener
+        state.write_atomic(state.WANTED, '')
+        with mock.patch.object(hook.subprocess, 'Popen') as started, mock.patch.object(hook.sys, 'argv', ['hook', 'prompt']), \
+                mock.patch.object(hook.sys, 'stdin', mock.Mock(buffer=mock.Mock(read=lambda: b'{}'))), mock.patch.object(hook.sys, 'stdout'), \
+                mock.patch.object(state, 'is_running', return_value=False), mock.patch.object(state, 'log'):
+            hook.main()
+        self.assertEqual(started.call_args.args[0][-1], 'signin')     # ends by itself when you turned it off meanwhile
+        self.assertEqual(started.call_args.kwargs['cwd'], state.ROOT)   # and does not sit in your project's folder
+        looks = iter([True, False])                                   # turned off between its first look and its start
+        with mock.patch.object(listener, 'Listener') as begun, mock.patch.object(listener.sys, 'argv', ['x', 'signin']), \
+                mock.patch.object(state, 'WANTED', mock.Mock(exists=lambda: next(looks))) as wanted:
+            listener.main()
+        begun.assert_not_called()
+
     def test_windows_own_programs_are_never_taken_from_a_project(self):
         from friday import cli, identity
         used = []

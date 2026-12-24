@@ -423,7 +423,7 @@ class Listener:
                 return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
             answer = 'nothing_to_repeat'
         elif command == 'settings':
-            subprocess.Popen(state.python('app', 'open', window=True), close_fds=True)
+            subprocess.Popen(state.python('app', 'open', window=True), cwd=state.ROOT, close_fds=True)
             listen = False
         elif command == 'sleep':
             answer, listen = 'sleeping', False
@@ -531,7 +531,7 @@ class Listener:
             if self.config['widget'] and self.opened < OPEN_TRIES and (self.widget is None or self.widget.poll() is not None):
                 if not state.is_running(state.APP_LOCK):
                     self.opened += 1
-                    self.widget = subprocess.Popen(state.python('app', window=True), close_fds=True)
+                    self.widget = subprocess.Popen(state.python('app', window=True), cwd=state.ROOT, close_fds=True)
                     if self.opened == OPEN_TRIES:
                         state.log('the widget closed several times; open it with: friday settings')
 
@@ -686,7 +686,8 @@ def hand_over_space(on):
 
 
 def main():
-    if sys.argv[1:] == ['signin'] and not state.WANTED.exists():   # you switched it off, so signing in does not switch it on
+    by_itself = sys.argv[1:] == ['signin']   # Windows or the hook starts it, not you
+    if by_itself and not state.WANTED.exists():   # you switched it off, so it does not come on
         return
     lock = state.hold_lock()
     for _ in range(10):   # another part may just be looking whether Friday runs, and holds it for a moment
@@ -703,7 +704,11 @@ def main():
             # A restart in the middle of a task must not make its reply silent.
             if folder not in (state.TURNS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
                 old.unlink()
-    state.write_atomic(state.WANTED, '')
+    if not by_itself:
+        state.write_atomic(state.WANTED, '')
+    elif not state.WANTED.exists():   # you switched it off while it was starting; from here on the file `stop` ends it
+        lock.close()
+        return
     hand_over_space(True)
     try:
         listener = Listener()
