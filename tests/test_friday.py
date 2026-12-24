@@ -348,6 +348,7 @@ class NeverSilent(unittest.TestCase):
 
     def test_a_message_does_not_wait_behind_claudes_work(self):
         self.addCleanup(state.SEND_NOW.unlink, missing_ok=True)
+        state.SEND_NOW.unlink(missing_ok=True)
         def push(age=1.0):
             state.write_atomic(state.SEND_NOW, '')
             os.utime(state.SEND_NOW, (time.time() - age,) * 2)
@@ -1069,6 +1070,7 @@ class Safety(unittest.TestCase):
         self.assertFalse(self.listener.begin())
         self.assertFalse(self.listener.begin_follow_up())
         self.assertEqual(self.keys(), [])
+        self.listener.watch_questions()
         self.window.touched.return_value = True   # you pressed Enter
         self.listener.watch_questions()
         self.assertTrue(self.listener.begin())
