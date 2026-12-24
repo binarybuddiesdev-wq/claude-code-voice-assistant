@@ -68,7 +68,7 @@ It does this, in this order:
    three times, the way you will normally call it. The guiding voice speaks Telugu until you change the language; the same instructions are on the screen.
 6. **Claude Code is connected** for every project. A backup of its settings is made first.
 7. **`Learn your voice now`:** `Y`. After the tone talk normally for 20 seconds, alone, about anything. This is why other people are ignored.
-8. **`Start Friday by itself when you sign in`:** `Y` if you want that.
+8. **`Start Friday by itself when you sign in`:** `Y` if you want that. It then starts with Windows, except when you turned it off yourself.
 
 If something fails, the window says why. Fix it and double-click `install.cmd` again: it continues, and nothing is lost.
 
@@ -78,6 +78,7 @@ If something fails, the window says why. Fix it and double-click `install.cmd` a
 2. Say "Friday". Two rising tones play, and a red **REC** appears in Claude Code's input box.
 3. Say a full sentence of about five seconds, such as "Tell me in one sentence what this folder is for".
 4. Stop talking. Your words are sent, and Friday speaks the answer.
+5. Open the app (Windows key, type `Friday`), press **Turn off** on the Home page, then **Turn on**. You control the microphone from here.
 
 If not, look at `friday status` in a new PowerShell window and at [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 

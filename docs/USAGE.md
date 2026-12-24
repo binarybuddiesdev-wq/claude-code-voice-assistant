@@ -23,7 +23,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
 
 - **Widget (off unless you switch it on: `friday widget on`):** a small window in the corner that shows what Friday is doing. Drag it anywhere. Its microphone button switches the
   microphone off and on; while Friday speaks there is a stop button. Click its picture to open the large window.
-- **Window:** every setting, the history, and your names, voices and friends. Press the Windows key and type Friday, click the
+- **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type Friday, click the
   widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop Friday.
 - A change in the window works at once, and a change by voice or command shows up in the window.
 
@@ -42,7 +42,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 | Command | What it does |
 |---|---|
 | `friday on` / `off` / `pause` / `resume` / `status` | Start, stop, take a break, look |
-| `friday startup on` / `off` | Start when you sign in to Windows |
+| `friday startup on` / `off` | Start when you sign in to Windows, unless you turned it off |
 | `friday name "Jarvis"` | Another wake word, in any language. You say it three times, once; every name stays saved, so going back is instant |
 | `friday names` | Every name you taught, and which ones work now (`friday name "Jarvis" --again` records one afresh) |
 | `friday also "Friday"` / `friday not "Friday"` | Add one more wake word, or remove it |

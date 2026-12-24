@@ -20,7 +20,9 @@ New computer, or never done this before? Follow **[docs/INSTALL.md](docs/INSTALL
 - **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. Friday sends your message when you
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
 - **Interrupt:** just start talking while it speaks.
-- **Take a break:** `friday pause` and `friday resume`, or the microphone button on the app's Home page. **Off:** `friday off`.
+- **Take a break:** Pause and Resume on the app's Home page, or `friday pause` and `friday resume`.
+- **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
+  Friday stays off, also after a restart, until you press **Turn on** or run `friday on`.
 - **Something is wrong:** `friday status` says why. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## The guides

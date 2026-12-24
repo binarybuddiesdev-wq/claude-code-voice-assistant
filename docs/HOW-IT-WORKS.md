@@ -15,6 +15,15 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 
 With `friday private on`, steps 3 and 5 differ: Friday records by itself, **stt.py** turns speech into text on this computer, and Friday types it.
 
+## On and off
+
+The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday to be on. `friday on` leads to it, and every way of turning off removes it.
+
+- Windows starts `run.py listener signin` when you sign in. With `signin` it ends at once when `wanted` is missing, so off stays off.
+- When the program died by accident, `wanted` is still there, and hook.py starts it again with your next prompt.
+- `listener.py` ends when the file `stop` appears. `let_go` then also ends Claude Code's recording.
+- "Turn off" by voice is one of the `COMMANDS` in `languages.py`. hook.py accepts it only from the owner's voice and does not pass it on to Claude.
+
 ## Files
 
 | File in `friday/` | What it does |

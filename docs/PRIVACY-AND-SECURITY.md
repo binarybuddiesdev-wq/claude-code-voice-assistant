@@ -36,7 +36,9 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   `edge-tts` is an unofficial client for that service, so it can stop working. Then, or without internet, a plainer voice on
   this computer speaks (Telugu, English and Hindi).
 
-- Paused means that the microphone is really off, not only ignored.
+- Paused and off both mean that the microphone is really closed, not only ignored. Both also end a recording that Claude Code had just begun for Friday.
+- Off lasts: signing in to Windows does not turn Friday on again, only you do. While it is off, the hooks in Claude Code do nothing.
+- Claude Code's own voice input (the Space key) is a part of Claude Code and still works while Friday is off.
 
 ## Security
 

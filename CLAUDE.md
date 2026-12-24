@@ -27,6 +27,7 @@ If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.frid
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside Friday.
 - `state.py`, `languages.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
+- Off must mean off. Nothing but the user turns Friday on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
 - Do not build a second recording sign or bring the widget back by default. See "Tried and dropped" in `docs/HISTORY.md`.
 
 ## Changing it

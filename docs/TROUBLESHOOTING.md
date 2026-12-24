@@ -45,6 +45,9 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | No matching version of a library | Python is too new for it. Install Python 3.13 or 3.14, delete the `venv` folder, run `install.cmd` again |
 | `DLL load failed` | Install "Microsoft Visual C++ Redistributable" (x64) from Microsoft and try again |
 | `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
+| Friday did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
+| "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it. The button on the Home page always works |
+| It cannot be turned on by voice | It cannot hear while it is off. Use the app or `friday on` |
 | The app does not open | Install Microsoft Edge WebView2, see step 1 of [INSTALL.md](INSTALL.md) |
 | Nothing works after moving the folder | Run `install.cmd` in the new place |
 | Claude Code complains about its settings | Backups are in `%USERPROFILE%\.friday-voice\backup`; copy the newest good one to `%USERPROFILE%\.claude\settings.json` |
