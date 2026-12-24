@@ -2,7 +2,13 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, afternoon
+## 24 December 2026, later in the afternoon
+
+**Safer**
+- Changes to Friday's own files always need the keyboard. A spoken yes cannot change what a spoken yes may do.
+- The test that presses a real key runs only when asked for, with `FRIDAY_REAL_KEYS`.
+
+## 24 December 2026, afternoon (`b5ba583`)
 
 **Safer**
 - A key press in one Claude Code window no longer counts as the answer to a question in another, and Friday presses no key when a question appears while you speak.

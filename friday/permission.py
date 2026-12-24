@@ -2,6 +2,8 @@
 import re
 from pathlib import Path
 
+from friday.state import ROOT
+
 LOOK, OUTSIDE, EDIT, RUN = 'may_look', 'may_look_outside', 'may_edit', 'may_run'   # names of the spoken questions, see languages.py
 SECRET = re.compile(r'(^|[\s\\/._-])(env|secrets?|credentials?|passwords?|passwd|tokens?|(api|secret|private|access)?keys?|key4|logins|id_[a-z0-9]+|npmrc|pypirc|netrc|pgpass|htpasswd|tfstate|tfvars|'
                     r'[a-z]*_history|service[_-]?account|cookies|wallet|login data)([\s\\/.:_-]|$)'
@@ -72,6 +74,8 @@ def question_for(tool, details, folder):
         return LOOK if not path or folder and _inside(path, folder, itself=True) else OUTSIDE
     if tool in ('Edit', 'Write', 'NotebookEdit'):
         if not path or not folder or NETWORK.search(path) or not _inside(path, folder) or DISGUISED.search(path[2:] if path[1:2] == ':' else path):
+            return None
+        if _inside(Path(folder, path), ROOT):   # Friday's own program: a spoken yes must not change what a spoken yes may do
             return None
         names = path, _real(path, folder)
         return None if any(SECRET.search(name) or SETS_UP.search(name) for name in names) else EDIT

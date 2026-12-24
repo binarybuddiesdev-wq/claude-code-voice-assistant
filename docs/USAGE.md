@@ -14,7 +14,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
 - **Small permission questions by voice:** teach it once with `friday answers`, then say "Yes, allow it" or "No, stop there". Only in *your*
   voice, only for requests you spoke, and only to look at files, change a file inside the project, or run its tests, lint or build.
   Anything that deletes, pushes, installs, touches passwords and keys, or sets up what runs by itself stays on the keyboard, and
-  so does everything Friday does not recognise. The question is on the screen too: look there when in doubt.
+  so does every change to Friday's own files and everything Friday does not recognise. The question is on the screen too: look there when in doubt.
 - **From any window:** when you call while another program is open, Friday brings Claude Code to the front (`friday any-window off` stops this).
 - **While Claude is working:** your spoken message does not wait in the queue. Friday presses Claude Code's "send now" keys (Ctrl+X, Ctrl+S): a running
   command goes on in the background and Claude reads you at once; an answer it was just writing is interrupted. `friday send-now off` stops this.

@@ -56,6 +56,7 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   their full path, so a `powershell.exe` in a project is never used.
 - **Permissions by voice** refuse other computers' addresses, disguised file names, links to secrets, files with secrets, environment variables and
   the registry, and files that set up what runs by itself. For a file outside the project, also through a link, the question says so.
+  Friday's own files can be changed only with your yes on the keyboard, so that a spoken yes cannot loosen these rules.
 - **No key for a question:** when a permission question appears while you speak, Friday presses nothing and says that the question comes first.
 - **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
 - **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good

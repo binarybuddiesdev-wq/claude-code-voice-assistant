@@ -1446,6 +1446,18 @@ class News(unittest.TestCase):
 
 
 class Permissions(unittest.TestCase):
+    def test_fridays_own_files_always_need_the_keyboard(self):
+        from friday.permission import EDIT, LOOK, question_for
+        own = str(state.ROOT)
+        for path in ('friday/permission.py', f'{own}/friday/speaker.py', own.upper() + '\\README.md', 'new_file.py'):
+            for tool in ('Edit', 'Write'):
+                self.assertIsNone(question_for(tool, {'file_path': path}, own), path)
+        self.assertIsNone(question_for('Edit', {'file_path': f'{own}/friday/state.py'}, str(state.ROOT.parent)))   # from the folder above, too
+        self.assertEqual(question_for('Read', {'file_path': 'friday/permission.py'}, own), LOOK)
+        with tempfile.TemporaryDirectory() as project:
+            self.assertEqual(question_for('Edit', {'file_path': 'src/a.py'}, project), EDIT)
+
+    @mock.patch('friday.permission.ROOT', Path('C:/somewhere/else'))   # here this folder stands for any project
     def test_only_small_things_are_asked_aloud(self):
         from friday.permission import EDIT, LOOK, OUTSIDE, RUN, question_for
         here = str(state.ROOT)
@@ -1732,6 +1744,7 @@ class Rules(unittest.TestCase):
         for other in (4, 5, 7, 99):
             self.assertFalse(window.hosts_claude(other, found))
 
+    @unittest.skipUnless(os.environ.get('FRIDAY_REAL_KEYS'), 'presses a real key; only when asked for, with FRIDAY_REAL_KEYS=1')
     def test_windows_accepts_the_key_press(self):
         self.assertTrue(window.press(0x87))  # F24: a real key no program uses
 

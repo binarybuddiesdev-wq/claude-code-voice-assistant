@@ -67,7 +67,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 - Tests: `venv\Scripts\python -m unittest discover tests`. They use their own temporary folder and never your voice data.
 - To try a change by hand without touching your own data, set the environment variable `FRIDAY_HOME` to an empty folder first. Then Claude Code's settings, the Start
   menu, the `friday` command and the start list stay as they are, too. `friday protect` still changes who may write to the folder it is run from.
-- One test presses a real key: F24, which no program uses.
+- One test presses a real key (F24, which no program uses). It is skipped unless you ask for it: set `FRIDAY_REAL_KEYS` to 1 first.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
   `npm install three@0.188 esbuild`, copy `src/wall.js` there, then
