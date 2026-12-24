@@ -19,7 +19,7 @@ The hook runs from this folder on every prompt. **While Friday is on, a mistake 
 
 | New | Places |
 |---|---|
-| Setting | `DEFAULTS` in `state.py`; `SWITCHES` or a command in `cli.py`; `OPTIONS` or `LIMITS` in `state.py` for a choice or a number, `SWITCHES` in `app.py` for a switch; its page in `ui/window.js`; `docs/USAGE.md` |
+| Setting | `DEFAULTS` in `state.py`; `SWITCHES` or a command in `cli.py`; `OPTIONS` or `LIMITS` in `state.py` for a choice or a number, `SWITCHES` in `app.py` for a switch; its page in `ui/window.js`; `docs/USAGE.md`. A switch: every place that has to stop when it is off, also in what `hook.py` tells Claude |
 | Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`. Then `docs/USAGE.md`, and `INSTRUCTION` in `hook.py` if Claude should offer it |
 | Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `hook.py` |
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |

@@ -62,7 +62,7 @@ It does this, in this order:
 
 1. **Python:** if it is missing, it asks to install it. Press `Y`.
 2. **Libraries:** about a minute. Each one is checked against its maker's fingerprint. They go into the `venv` folder here, nowhere else.
-3. **Protection:** from now on only your Windows account can change these files.
+3. **Protection:** from now on only your Windows account, administrators and Windows itself can change these files.
 4. **The `friday` command** is added.
 5. **`Wake phrase [Hey Friday]:`** type `Friday` (or any name, in any language) and press Enter. Then say it once after each tone,
    three times, the way you will normally call it. The guiding voice speaks Telugu until you change the language; the same instructions are on the screen.

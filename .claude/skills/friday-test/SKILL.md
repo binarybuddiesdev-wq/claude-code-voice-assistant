@@ -16,7 +16,7 @@ description: Use when testing a change in Friday, writing or changing one of its
 | `sending.py`, `window.py`, `recording.py` | All tests about keys and questions | Words already in the box; another window in front; a permission question open |
 | `listener.py` | `friday off`, `friday on`, the log | Call, pause, plug in a headset, after sleep |
 | `hook.py` and what it loads | Start it as Claude Code does, through `friday/run.py` with JSON, in a copy. Measure the time. It is live at once | One typed and one spoken message |
-| `permission.py` | One case that must be refused for each that is allowed: links, other computers, disguised names, a path that cannot be read | A yes and a no by voice |
+| `permission.py` | One case that must be refused for each that is allowed: links, other computers, disguised names, a path that cannot be read, a command that prints more than one file | A yes and a no by voice |
 | `app.py`, `ui/` | Every page in a browser without a window, in each look and text size | The window opens, its buttons work |
 | A saved file or a setting | "What people have saved" in `friday-change`; `test_saved_data.py` | |
 | `shim.py`, `startup.py`, `install.cmd` | In a copy | A double click; signing in to Windows again |

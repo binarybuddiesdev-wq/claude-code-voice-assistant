@@ -31,7 +31,8 @@ INSTRUCTION = (
 BY_SOUND = ('A small program on this computer wrote this message down from speech. English words may be spelled in Indian letters and some '
             'letters may be wrong, so read it by its sound. Ask if an important word is unclear.')
 MISHEARD = ('Speech-to-text wrote this message down and often gets this user\'s accent wrong. Read a word that makes no sense here by its sound, and ask when it matters and stays '
-            'unclear.{known} When the user corrects a word, or you are certain what was meant, remember it for the next time, silently: friday heard "<as written>" "<what was meant>".')
+            'unclear.{known}')
+REMEMBER = 'When the user corrects a word, or you are certain what was meant, remember it for the next time, silently: friday heard "<as written>" "<what was meant>".'
 MOOD = ('Talk with the user the way they talk with you: as casual or formal, as short or detailed, and in the spoken line with their own everyday words. Fit your tone, the length of your reply and the spoken line to how the user seems right now, judged from their words together with these signs: {signs}. '
         'Annoyed, or something fails again: calm and brief, the fix first, no jokes. In a hurry or busy: the result first, one short spoken line. Joking or happy: be light, too. '
         'Tired or late: short and gentle. Curious: explain a little more. A sign alone can mean anything, so when unsure be as always. Never say or hint what mood you think '
@@ -181,7 +182,7 @@ def started(data):
 
 def about_the_voice(who, config):
     """What Claude should know about a spoken message: how it was written down, and how you are."""
-    print(MISHEARD.format(known=known_words()))
+    print(MISHEARD.format(known=known_words()) + (f' {REMEMBER}' if config['learn'] else ''))
     signs = signs_of_the_moment()
     if who in ('me', ''):   # a friend has another way of talking
         signs = '; '.join(filter(None, [signs, 'it is late in the evening or night' if state.is_late() else '']))

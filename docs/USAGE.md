@@ -6,13 +6,13 @@ Say your wake name, wait for the two rising tones, then speak. Friday sends your
 that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If it sends too early and you simply go on talking, it notices and waits longer from then on. After each spoken reply it listens again for
 12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too, but a word or two is not always recognised as your voice; say it again then, or a whole sentence.
 
-- **Interrupt:** start talking while Friday speaks (about a second is enough), or press stop on the widget. This needs your voiceprint,
+- **Interrupt:** start talking while Friday speaks, and go on for about two seconds, or press stop on the widget. This needs your voiceprint,
   and your voice must be about as loud as the speakers; with headphones it always works.
 - **Say to Friday itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "turn off", "listen only to me",
   "listen to my friends", "listen to everyone", "group mode on", "group mode off". Anything else goes to Claude, which can also change these settings for you.
 - **Spoken alerts:** when Claude needs a permission, when a spoken task fails, and when a typed task took over two minutes.
-- **Small permission questions by voice:** teach it once with `friday answers`, then say "Yes, allow it" or "No, stop there". Only in *your*
-  voice, only for requests you spoke, and only to look at files, change a file inside the project, or run its tests, lint or build.
+- **Small permission questions by voice:** teach it once with `friday answers`, then say "Yes, allow it" or "No, stop there". The yes counts only in *your*
+  voice; a no counts from anybody, because it allows nothing. Friday asks aloud only when it is going to speak the answer: for spoken requests, also a friend's, and with `friday replies always` for typed ones. And only to look at files, change a file inside the project, or run its tests, lint or build.
   Anything that deletes, pushes, installs, touches passwords and keys, or sets up what runs by itself stays on the keyboard, and
   so does every change to Friday's own files and everything Friday does not recognise. The question is on the screen too: look there when in doubt.
 - **From any window:** when you call while another program is open, Friday brings Claude Code to the front (`friday any-window off` stops this).
@@ -47,7 +47,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 ## Stop, remind, look back
 
 - **"Cancel that"** (or "క్యాన్సిల్ చెయ్యి", "పని ఆపు"): call Friday, then say only this. It presses Escape for you, so Claude stops. What Claude had already changed stays changed.
-  Only your own voice can do it, only in the window you are talking to, and not while a permission question is open.
+  Only your own voice can do it (with `friday listen everyone` any voice), only in the window you are talking to, and not while a permission question is open.
 - **"Remind me in 20 minutes to check the tests"**: Claude notes it and Friday says it aloud once, at that time. If Friday is off or paused then, it says it when it is on again.
   "Every day at nine", "on weekdays" or "every week" works, too. Days on which Friday was off are not made up for: it says it once and goes on.
 - **"Snooze"** (or "remind me again", "మళ్ళీ గుర్తు చెయ్యి"): the last reminder once more in ten minutes. For another time, say it: "remind me again in half an hour".
@@ -66,7 +66,8 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 ## It gets used to you
 
-With "Keep learning my voice and my way of talking" on (People page; it is on unless you switch it off), every message that was certainly yours teaches Friday something:
+With "Keep learning my voice and my way of talking" on (People page; it is on unless you switch it off), every message that was certainly yours teaches Friday something. Switched off, it learns nothing new.
+It still uses the tones, words and style it knows, but no longer adapts to your pauses, compares you with your usual way of talking, or ignores calls in another voice:
 
 - **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, which keeps other people out.
 - **Your calls:** after eight real calls it knows how your voice sounds when you say the name (a single weak one does not matter), and ignores a similar sound in another voice. If it ever ignores
@@ -103,9 +104,9 @@ In any new terminal, or ask Claude to do it for you.
 | `friday language telugu` | Also english, hindi, tamil, kannada |
 | `friday voice ava` / `friday speed slower` | Another voice, another speed |
 | `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
-| `friday local-voice on` / `off` | Speak only with the plainer voice on this computer; nothing Friday says goes online |
+| `friday local-voice on` / `off` | Speak only with the plainer voice on this computer; nothing Friday says goes online. Only Telugu, English and Hindi: in Tamil and Kannada Friday then stays silent, with two low tones |
 | `friday material carbon` / `movement calm` / `text-size large` / `corner left` | How the window and the widget look |
-| `friday protect` | Let no other account on this computer change Friday's program files (done by the installer) |
+| `friday protect` | Let no other account on this computer change Friday's program files, administrators excepted (done by the installer) |
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday follow-up 20` | How many seconds it listens for you after an answer (5 to 30) |
@@ -127,7 +128,7 @@ Say "group mode on" (or `friday group on`, or the switch on the People page) whe
 
 - **You** call Friday. After that everybody can talk, up to nine and a half minutes. It sends the message after the longest pause (3.5 seconds, `friday silence`).
 - Claude is told who said what: you, friends by their name (`friday friend "Ravi"`), and everybody else as person 1, person 2 and so on. They keep their number for an hour.
-- Afterwards it listens for the next message, as always. That one counts only when you talk in it yourself, or call again.
+- Afterwards it listens for the next message, as always. That one counts only when somebody talks in it whose voice counts (`friday listen`: only you, or friends, too), or when you call again.
 - Before Claude deletes, publishes, pays or changes settings, it asks for your own yes once more. "Turn off" and the like work only when nobody else talked in that message.
   When it is not clear who spoke, nobody's words count as yours. A single short word from somebody else can still be missed.
 

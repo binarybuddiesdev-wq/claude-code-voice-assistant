@@ -401,6 +401,16 @@ class SmallPermissions(unittest.TestCase):
         project.mkdir(parents=True)
         self.assertEqual(permission.question_for('Edit', {'file_path': 'src/a.py'}, str(project)), permission.EDIT)
 
+    def test_git_shows_lines_of_files_only_after_a_yes_on_the_keyboard(self):
+        """`git diff` and `git show` print lines out of any file in git, a secret one included, and the question would only speak of "a file"."""
+        for command in ('git diff', 'git diff HEAD', 'git diff a.txt', 'git diff --cached', 'git diff --staged', 'git show', 'git show HEAD', 'git show --stat', 'git show --stat abc1234',
+                        'git diff --all', 'git diff --oneline', 'git log -p', 'git log --patch', 'git log --stat -p', 'git diff --stat -p', 'git diff --stat --patch', 'git diff -- --stat'):
+            for tool in ('Bash', 'PowerShell'):
+                self.assertIsNone(self.ask(tool, command=command), command)
+        for command in ('git diff --stat', 'git diff --name-only', 'git diff --shortstat', 'git diff --cached --stat', 'git diff --stat HEAD', 'git diff HEAD --name-only', 'git log', 'git log --stat -3', 'git log --oneline -5',
+                        'git status', 'git status --short', 'git branch'):
+            self.assertEqual(self.ask('Bash', command=command), permission.LOOK, command)
+
     def test_a_path_that_leads_nobody_knows_where_stays_on_the_keyboard(self):
         for error in (OSError('links in a circle'), ValueError('embedded null character')):
             with mock.patch.object(Path, 'resolve', side_effect=error):

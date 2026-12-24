@@ -49,6 +49,8 @@
     saved data, a table of dangers. The first two found a fault at once: a hook that stopped told Claude nothing. The share of tested lines, turned down in step 19, came back in another form: a floor that may not
     sink, highest for the parts about safety, not a goal for everything. Python counts the lines itself: the usual library (`coverage`) adds itself to every start of Python in `venv`, so also to
     Friday's hook. Not taken over: helpers for each role, a fixed form for commit messages, and what belongs to web servers and databases.
+23. **The guides against the program.** Every sentence of the guides was compared with the code, with the drift report of Google's Elephant-Goldfish plugin. 17 differences, two of them faults in the program:
+    a spoken yes could show `git diff`, and a switch that was off did not stop everything. Reading the guides by themselves had not shown them. Worth it before a larger release, too slow for every push.
 
 ## Tried and dropped
 

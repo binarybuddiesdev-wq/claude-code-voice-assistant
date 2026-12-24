@@ -26,7 +26,9 @@ PLAIN = re.compile(r'[\w\s./\\:@=+,-]+')   # no quotes, pipes, redirections, var
 DRIVE = re.compile(r'(?<!\S)[A-Za-z]:(?=[\\/])')   # the only good use of a colon; env: and HKCU: are not folders, and x.txt:y is a hidden part of a file
 OUT = re.compile(r'\.\.|\s[\\/]|\s~|\w:')   # leaves the project's folder
 LOOKING = (
-    re.compile(r'git branch|git (status|log|diff|show)( (--(stat|oneline|name-only|cached|staged|short|shortstat|all)|-\d+|[\w./][\w./-]*))*'),
+    re.compile(r'git branch|git (status|log)( (--(stat|oneline|name-only|cached|staged|short|shortstat|all)|-\d+|[\w./][\w./-]*))*'),
+    # Only the names of the changed files. Without that, and with `git show` always, it prints lines out of any file in git, a secret one included.
+    re.compile(r'git diff(?=.* --(stat|shortstat|name-only)( |$))( (--(stat|shortstat|name-only|cached|staged)|[\w./][\w./-]*))*'),
     re.compile(r'(ls|dir|pwd|wc|head|tail|cat|type|du|Get-ChildItem|Get-Content|Get-Location)( [\w./\\:-]+)*'),
 )
 _ARGUMENTS = r'( (-[vqxs]+|--lf|--ff|(?!-|[\\/]|\S*\.\.)[\w./\\-]+))*'   # only tests of this project, no other settings

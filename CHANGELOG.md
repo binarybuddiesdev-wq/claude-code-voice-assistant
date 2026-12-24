@@ -2,7 +2,17 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, after that
+## 24 December 2026, late evening
+
+**Fixed**
+- A spoken yes could allow `git diff` and `git show`, which print lines out of any file in git, although Friday only asked to look at "a file". They need the keyboard now; lists such as `git diff --stat` do not.
+- With "Keep learning my voice and my way of talking" switched off, Claude still noted misheard words. Now it only uses those it knows.
+
+**Guides and app**
+- All guides were compared with the program, sentence by sentence, and 15 places corrected: among them what goes to the voice service (also a name while you teach it), who can say "turn off" and "no", and two
+  tones that were not explained. The Privacy and People pages of the app say it, too, and three skills ask for it.
+
+## 24 December 2026, after that (`da0a162`)
 
 **Fixed**
 - Group mode: a word or two of a friend whose voice Friday knows could count as yours. Claude is now told that it is not known who spoke.

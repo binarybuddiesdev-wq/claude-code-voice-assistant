@@ -9,7 +9,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 |---|---|
 | Two rising | I am listening, speak now |
 | One middle | Your message is finished |
-| One low, or two falling | Nothing was sent; `friday status` says why |
+| One low, or two falling | Nothing was sent; `friday status` says why. After a permission question: two rising mean that your yes was heard, two falling your no, one low neither |
+| Two low | It wanted to say something, but no voice could speak. Your message was not lost; read the answer on the screen |
 
 ## While talking
 
@@ -17,7 +18,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 |---|---|
 | It does not wake up, and the log says `almost woke up` | Press "That was me" on the app's Help page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "Friday" --again` |
 | It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Friday" |
-| Your words appear in the input box but are not sent, and the log says `that was not a voice I know` | Friday was not sure that it was you. It says so and listens again. Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
+| Your words appear while you speak but are not sent, and the log says `that was not a voice I know` | Friday was not sure that it was you. It says so and listens again. Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
 | Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
 | "There may already be something in the input box", and the log says `Claude Code did not record` | Send or clear what is written there, then call again. The box is empty? Press Space in it: the red REC must appear. If not, see the row above |
 | `your message does not count as sent any more` | Claude Code did not take the words, or you began to type. Look into its input box: press Enter if they are there |

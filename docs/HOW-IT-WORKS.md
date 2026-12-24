@@ -6,7 +6,8 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 
 1. **listener.py** runs in the background and reads the microphone in pieces of 0.1 second.
 2. **wake.py** compares the sound with your three recordings of the name and with some of your real calls. Nothing is sent while it waits. Once **tuning.py**
-   knows how your calls sound, a similar sound in another voice is ignored, however much it sounds like the name. A second call within ten seconds always counts.
+   knows how your calls sound, a similar sound in another voice is ignored. A very clear call needs only half the likeness to your voice, and a second call within ten seconds always counts:
+   the message after it is checked in any case.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
    The red REC appears. Two tones tell you to speak. **recording.py** asks Windows' sound system whether Claude Code really has the microphone open. It has not when there are
    words in its box already, because Space then types a space: Friday says so and presses nothing more.
@@ -31,14 +32,15 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 - When the program died by accident, `wanted` is still there, and hook.py starts it again with your next prompt, also with `signin`: turning it off at that
   moment holds, too.
 - `listener.py` ends when the file `stop` appears. `let_go` then also ends Claude Code's recording.
-- "Turn off" by voice is one of the `COMMANDS` in `languages.py`. hook.py accepts it only from the owner's voice and does not pass it on to Claude.
+- "Turn off" by voice is one of the `COMMANDS` in `languages.py`. hook.py does not pass it on to Claude, and refuses it from a friend and from a group. It takes it from you, and
+  from anybody when Friday cannot know who speaks: with `friday listen everyone`, or before it has learned your voice.
   When the voice check is not certain of such a short word, but the call before it was yours, `perhaps_turn_off` in `listener.py` reads it on this computer and obeys only "turn off" and "go to sleep".
 
 ## Files
 
 | File in `friday/` | What it does |
 |---|---|
-| `run.py` | The only way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener` and `app` |
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener` and `app`, and `shim` for the installer. Only `hook.py` is started directly by Claude Code, also with `-I` |
 | `listener.py`, `sending.py`, `speaking.py` | The background program: when to listen and recover; the keys that start, send and throw away a recording; what to say next, and what a spoken command does |
 | `group.py` | Several people in one message: who said what, with their words, while you still talk |
 | `recording.py` | Which programs have a microphone open now, from Windows' sound system |
@@ -80,12 +82,13 @@ flowchart TD
   small["small parts: settings, languages, notes, permission, window"] --> state["state.py"]
 ```
 
-`tests/test_rules.py` checks this, so it cannot slip:
+`tests/test_rules.py` checks the first three and the last of these, so they cannot slip:
 
 - The hook runs on every prompt, so all that it loads is Python's own library.
 - The window and the command load sound and models only inside the function that needs them. Otherwise they would start slowly.
 - No two files load each other, and nobody uses `app.py`, `cli.py` or `run.py` as a library.
-- The programs talk to each other through small files in your data folder (`state.py`), not directly. So one can stop or crash without the others.
+- The programs talk to each other through small files in your data folder (`state.py`), and the window sees the sound of the moment in shared memory (`live.py`); never directly. So one can stop or crash
+  without the others. No test checks this one.
 - No program file is longer than 600 lines.
 
 ## What the installer changes outside this folder

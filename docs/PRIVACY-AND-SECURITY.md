@@ -18,10 +18,10 @@ of the person who made each saved version, as every Git history does. Keep that 
 |---|---|---|
 | Sound of your message | To Anthropic, through Claude Code's own voice input | Nowhere |
 | Text of your message | To Anthropic (Claude) | To Anthropic (Claude) |
-| The one spoken line of an answer | To Microsoft as text; to Sarvam with one of its voices | The same |
+| What Friday says: one line of an answer, reminders, a name while you teach it | To Microsoft as text; to Sarvam with one of its voices | The same |
 | Listening for the name, voice check | On this computer | On this computer |
 
-`friday local-voice on` speaks with a plainer voice on this computer, so that no spoken line goes online.
+`friday local-voice on` speaks with a plainer voice on this computer, so that no spoken line goes online. There is none for Tamil and Kannada.
 
 Private mode was tried in daily use and switched off again: plain Telugu was right, but English words were misspelled, and Claude Code's REC sign is not there.
 
@@ -32,7 +32,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   private mode only the finished text goes there, Claude Code's own voice input is switched off, and Friday sends nothing at
   all when its speech model is missing. Its text is plainer: English words in a Telugu sentence are written in
   Telugu letters, and Claude is told to read them by sound.
-- Only the one line marked 🔊 in a reply is sent to Microsoft's online speech service. `friday replies never` stops that. Claude is asked to keep private things out of it. As a second net
+- Of a reply only the lines marked 🔊 are sent to Microsoft's online speech service. `friday replies never` stops that. The other things that Friday says go there, too: its own fixed sentences, reminders,
+  what you give to `friday say`, and a wake name or a friend's name in the moment in which you teach it. `friday local-voice on` stops all of it. Claude is asked to keep private things out of it. As a second net
   Friday removes addresses, folders, keys and long numbers, and in a line about a password, PIN or OTP every number. A password that is an ordinary word cannot be recognised.
   `edge-tts` is an unofficial client for that service, so it can stop working. Then, or without internet, a plainer voice on
   this computer speaks (Telugu, English and Hindi).
@@ -41,10 +42,10 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 - When another window comes to the front while you speak, Friday goes back, ends Claude Code's recording and asks you to say it again. It does not do that while you
   are typing there, or with `friday any-window off`: then Claude Code goes on recording until you press Escape in it, for up to ten minutes.
 - Off lasts: signing in to Windows does not turn Friday on again, only you do. While it is off, the hooks in Claude Code do nothing.
-- What Friday learns about your way of speaking stays here as numbers (`your-way.json`, `voiceprint-learned.npy`); no sound is kept. Two things go to Claude with
-  a spoken message: the list of misheard words (`misheard.json`), the notes about how you talk (`style.json`),
+- What Friday learns about your way of speaking stays here as numbers (`your-way.json`, `voiceprint-learned.npy`, `wake-learned.npz`); no sound is kept. This goes to Claude with
+  a spoken message: who spoke, when it was not only you, with the names of friends; the list of misheard words (`misheard.json`), the notes about how you talk (`style.json`),
   and a few words such as "faster than usual", "had to say it again", "called from another program" or "it is late".
-  Your mood is never written down: Claude judges it anew from each message. `friday learn off` stops new notes, and the comparison with your usual way of talking.
+  Your mood is never written down: Claude judges it anew from each message. `friday learn off` stops new notes and new misheard words, and the comparison with your usual way of talking.
 - What was finished (`days`): only the spoken line of each answer, with the time and the project's folder name, for seven days. It goes to Claude only when Claude looks it up for you.
 - Calls that just failed (for "That was me") are kept for some minutes in memory only, as numbers and not as sound. The file `near.json` holds only their times.
 - `friday check` opens the microphone for two seconds and looks only whether any sound arrives. It connects to the voice service to see whether it can be reached, and sends it nothing.
@@ -60,10 +61,10 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 |---|---|---|---|
 | Somebody else gives Claude an order in your room | The voice check on every call and message | `test_friday.YourWay`, `test_short_words.ShortWords` | A very similar voice, or a good recording of yours |
 | A friend's word counts as yours | Claude is told who said what. Not known, an error or a late result never counts as you | `test_group.WhatClaudeHears`, `test_group.OnlyItsOwnMessage` | Never tried with several real people. Without group mode, a word or two of somebody else inside your message can go unnoticed |
-| A spoken yes allows too much | A short list of small things; all else needs the keyboard, also when it is not known where a path leads | `test_friday.Permissions`, `test_faults.SmallPermissions` | A project's own tests run that project's code |
+| A spoken yes allows too much | A short list of small things; all else needs the keyboard, also when it is not known where a path leads | `test_friday.Permissions`, `test_faults.SmallPermissions` | A project's own tests run that project's code. A secret in a file with an ordinary name is not recognised |
 | A key lands in the wrong place | Friday looks for the window, an open question and a real recording just before each key | `test_friday.Audit`, `test_faults.WordsInTheBox` | Several tabs in one window look the same to Friday |
 | The microphone stays open | Off and paused close it, and end Claude Code's recording, too | `test_friday.OffMeansOff` | |
-| Your words, name or keys get out | Only the spoken line goes to the voice service, cleaned; the log holds no words; private mode never falls back | `test_friday.SpokenLine`, `test_friday.Safe`, `test_faults.SpokenLine` | A password that is an ordinary word cannot be recognised |
+| Your words, name or keys get out | Of an answer only the spoken line goes to the voice service, cleaned; the log holds no words; private mode never falls back | `test_friday.SpokenLine`, `test_friday.Safe`, `test_faults.SpokenLine` | A password that is an ordinary word cannot be recognised |
 | Your voice data is put on GitHub | It lies outside this folder; a check before each commit looks for your name, addresses and keys | `test_rules.NothingPrivate` | Other people's names have to be found by reading |
 | A project, page or note plants an instruction | Notes and misheard words are cleaned and given as words only; projects cannot run code inside Friday | `test_friday.Safe`, `test_faults.TheCommand` | Claude itself reads what you let it read |
 | A library was changed by somebody | Fingerprints for each one, and as few as possible | `test_friday.Safe` for the speech model; `pip` for the libraries | A bad version published by the maker |
@@ -78,8 +79,9 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 - **Libraries and the speech model** are installed only when they match the fingerprints published by their makers.
 - **Projects you work in** cannot run their own code inside Friday, even when Claude starts a `friday` command there. Windows' own programs are started by
   their full path, so a `powershell.exe` in a project is never used.
-- **Permissions by voice** are asked for one file, for a search that shows only names of files, for a change to a source or text file, and for the project's own tests. Lines out of a whole
-  folder, a search outside the project, hidden files, and settings such as `.yml`, `.toml` or `.json` need the keyboard. They also refuse other computers' addresses, disguised file names, links to secrets, files with secrets, environment variables and
+- **Permissions by voice** are asked for looking at a file, for a search or a git command that shows only names of files or short lists, for a change to a source or text file, and for the project's own tests. Lines out of a whole
+  folder, what `git diff` and `git show` print, and a search outside the project need the keyboard. So does a change to hidden files and to settings such as `.yml`, `.toml` or `.json`; looking at one of these is
+  asked aloud, unless its name or folder sounds like a secret. They also refuse other computers' addresses, disguised file names, links to secrets, files with secrets, environment variables and
   the registry, and files that set up what runs by itself. For a file outside the project, also through a link, the question says so.
   Friday's own files can be changed only with your yes on the keyboard, so that a spoken yes cannot loosen these rules.
 - **No key for a question:** when a permission question appears while you speak, Friday presses nothing and says that the question comes first.

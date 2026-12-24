@@ -1514,6 +1514,17 @@ class YourWay(unittest.TestCase):
             self.assertIn('likes short answers', quiet)
             self.assertNotIn('friday style', quiet)
 
+    def test_misheard_words_are_used_but_no_new_ones_noted_when_learning_is_off(self):
+        from friday import heard
+        self.addCleanup(heard.FILE.unlink, missing_ok=True)
+        heard.remember('cloud code', 'Claude Code')
+        for learn in (True, False):
+            for who in ('me', 'ravi'):
+                text = self.said_to_claude(who=who, learn=learn)
+                self.assertIn('"cloud code" means "Claude Code"', text)
+                self.assertIn('Read a word that makes no sense here by its sound', text)
+                self.assertEqual('friday heard' in text, learn, (who, learn))
+
     def test_the_signs_of_the_moment(self):
         from friday import listener
         it = listener.Listener.__new__(listener.Listener)
