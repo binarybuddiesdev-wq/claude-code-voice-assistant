@@ -42,6 +42,9 @@
 20. **A review of everything, with the real programs.** 14 faults, each reproduced first and now with a test in `tests/test_faults.py`. The three that mattered: with words already in Claude
     Code's box, Friday's Enter could send them; signs such as `&` in a `friday` command could start another program, because it was a `.cmd` file; one damaged file kept Friday from
     starting. Friday now asks Windows' sound system who records. The list of microphone use in Windows' settings (registry) was tried first and is no good: Claude Code is not in it.
+21. **Several people.** Claude Code's speech-to-text gives the words but not who said them, so Friday adds that: it describes every second and a half of the sound with the model that also checks your
+    voice, sorts these into people, and gives each moment to the most likely one. Tried and dropped: judging each piece of speech by itself (50 to 70 % right in a room, when nobody pauses between two
+    people), and taking the average voice off first (no better with other people than those it was made from).
 
 ## Tried and dropped
 
@@ -51,12 +54,12 @@
 | A REC strip of Friday's own, with a button "It was me, send" | Claude Code's own REC in the input box is clearer. Commit `63e7eaa`, taken back in `081302a` |
 | A widget that is always there | One window is enough. It is still there as a switch, off by default |
 | A looser voice check for messages under 2 seconds | Strangers score in the same range as very short messages of your own, so it would let them in |
-| Judging a message together with the call before it | When you call and somebody else speaks, your call carries their message through (5 %) |
+| Judging a message together with the call before it | When you call and somebody else speaks, your call carries their message through (5 %). What is done for a word or two is different: both are compared, and the average has a limit of its own (under 2 % of the strangers after your call, as without it) |
 | Mango-leaf and liquid-metal designs | The pin wall was liked better |
 
 ## Known limits
 
-- One or two words are hard to recognise as your voice; a full sentence works better.
+- One or two words are hard to recognise as your voice: about half of those of half a second pass. A full sentence works better.
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
 - With several tabs or panes in one window, Friday cannot tell which one is in front.
 - `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.

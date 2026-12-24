@@ -22,6 +22,7 @@ HUSH = HOME / 'hush'   # the widget's stop button
 NEAR, MINE = HOME / 'near.json', HOME / 'that-was-me'   # when a call just failed; which one you say was yours, see missed.py
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
+WHO_SAID = HOME / 'who-said.json'   # the people in the message that is just being sent, see group.py
 MANNER = HOME / 'manner'   # what was special about the message that is just being sent, such as: faster than usual
 ON_IT, LAST = HOME / 'on-it', HOME / 'last-reply.txt'
 FRIENDS = HOME / 'friends'
@@ -35,6 +36,7 @@ DEFAULTS = {
     'also_called': [],          # more names it answers to
     'sensitivity': 'normal',    # easy = wakes up more readily, strict = fewer false wake-ups
     'listen_to': 'me',          # me, friends (you and the voices you added) or everyone
+    'group': False,             # several people talk to it together: their voices keep the message open, too
     'end_silence_seconds': 3.5,  # the longest silence before sending; less when you clearly finished
     'smart_end': True,
     'no_speech_seconds': 8.0,

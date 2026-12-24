@@ -60,6 +60,7 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'sent \(likeness [\d.]+(?:, (.*?))?\); ended by .* after \d+ s, (\d+) s of speech', 'sent', 'Sent to Claude',
      lambda found: f'{_voice(found[1] or "")} You spoke for {found[2]} seconds.'),
     (r'answered after (\d+) s', 'answered', 'Answered', lambda found: f'{found[1]} seconds after you spoke.'),
+    (r'not certain that it was you, but', 'command', 'Turned off or paused', 'Your voice was not certain, but you had called just before.'),
     (r'that was not a voice I know', 'ignored', 'Not sent', 'The voice did not match anyone I listen to.'),
     (r'almost woke up', 'missed', 'Almost woke up', 'A sound was a little like the name, but not enough.'),
     (r'your answer to the permission question: yes', 'sent', 'You said yes', 'Your voice, and a clear match with the yes you taught.'),
@@ -150,8 +151,8 @@ class Asked:
         elif setting == 'startup' and isinstance(value, bool):
             from friday import startup
             startup.enable() if value else startup.disable()
-        elif setting == 'private' and isinstance(value, bool):
-            return self._app._run('private', 'on' if value else 'off')
+        elif setting in ('private', 'group') and isinstance(value, bool):
+            return self._app._run(setting, 'on' if value else 'off')
         elif setting == 'language' and value in LANGUAGES or setting == 'voice' and value in LANGUAGES[state.load_config()['language']]['voices']:
             return self._app._run(setting, value)
         else:

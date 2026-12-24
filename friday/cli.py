@@ -61,6 +61,18 @@ def private(mode):
           'Claude Code turns your speech into text again.')
 
 
+def group(mode):
+    switch('group', mode)
+    if mode == 'off':
+        return
+    print('Call me, then everybody can talk, up to nine minutes. I tell Claude who said what. I send it after a pause.')
+    from friday import stt
+    if not stt.ready():
+        print('Downloading speech-to-text for this computer, once (about 290 MB), so that Claude also gets the words of each person...')
+        stt.download()
+        state.save_config(group=True)   # it is loaded now
+
+
 def switch(setting, mode):
     state.save_config(**{setting: mode == 'on'})
     print(f'{setting.replace("_", " ").capitalize()}: {mode}')
@@ -164,6 +176,7 @@ SWITCHES = {
     'on_top': 'keep the widget above other windows', 'local_voice': 'speak only with the voice on this computer, never online',
     'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice while you use it',
     'private': 'turn speech into text on this computer',
+    'group': 'several people talk to me together',
 }
 
 
@@ -247,7 +260,7 @@ def main():
     else:
         {'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export, 'restore': restore_backup,
          'silence': silence, 'follow-up': follow_up, 'quiet': quiet, 'sensitivity': sensitivity, 'friend': friend, 'forget': forget, 'listen': listen, 'speed': speed,
-         'startup': start_with_windows, 'private': private,
+         'startup': start_with_windows, 'private': private, 'group': group,
          **{setting.replace('_', '-'): partial(look, setting) for setting in state.CHOICES},
-         **{setting.replace('_', '-'): partial(switch, setting) for setting in SWITCHES if setting not in ('startup', 'private')}
+         **{setting.replace('_', '-'): partial(switch, setting) for setting in SWITCHES if setting not in ('startup', 'private', 'group')}
          }[options.command](next(value for key, value in vars(options).items() if key != 'command'))

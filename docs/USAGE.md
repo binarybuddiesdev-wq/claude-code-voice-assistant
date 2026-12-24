@@ -38,7 +38,8 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 All three close the microphone at once, and Friday stays off, also after a restart, until you turn it on in the app or with `friday on`:
 
 - the app: **Turn off** on the Home page or under General;
-- your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). Only your own voice can do this;
+- your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). The call has to be in your voice. For these two words after it Friday is less strict, because so little speech is hard to
+  recognise and turning off does no harm. That needs the speech-to-text model on this computer (`friday private on` loads it; you can switch private mode off again);
 - the command `friday off`.
 
 It cannot hear you while it is off, so it cannot be turned on by voice. For a short break use Pause.
@@ -98,6 +99,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday me` | Learn your voice (20 seconds, alone, in a quiet place) |
 | `friday friend "Ravi"` / `friday forget "Ravi"` | Add or remove the voice of a friend |
 | `friday listen me` / `friends` / `everyone` | Whose voice counts |
+| `friday group on` / `off` | Several people talk to it together, and Claude is told who said what (downloads 290 MB once, for the words of each) |
 | `friday language telugu` | Also english, hindi, tamil, kannada |
 | `friday voice ava` / `friday speed slower` | Another voice, another speed |
 | `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
@@ -118,6 +120,20 @@ In any new terminal, or ask Claude to do it for you.
 | `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |
+
+## Several people
+
+Say "group mode on" (or `friday group on`, or the switch on the People page) when two people or a whole table want to talk to Friday together. Then:
+
+- **You** call Friday. After that everybody can talk, up to nine and a half minutes. It sends the message after the longest pause (3.5 seconds, `friday silence`).
+- Claude is told who said what: you, friends by their name (`friday friend "Ravi"`), and everybody else as person 1, person 2 and so on. They keep their number for an hour.
+- Afterwards it listens for the next message, as always. That one counts only when you talk in it yourself, or call again.
+- Before Claude deletes, publishes, pays or changes settings, it asks for your own yes once more. "Turn off" and the like work only when nobody else talked in that message.
+
+It works best when one talks after the other. On recordings of Telugu speakers the right person was found for about 9 of 10 seconds with 2 to 5 people and 8 of 10 with 10 or 20; when two talk at once it gets
+only one of them, and similar voices or a loud room make it worse. "Group mode off" ends it. While it is on, Friday does not learn from what it hears.
+
+Without group mode, too, Claude is told when somebody else clearly talked in the middle of your message.
 
 ## Whose voice
 

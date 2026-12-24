@@ -18,6 +18,12 @@ STEADY, STEADY_PARTS = 0.60, 4   # or: the better half of a longer message is th
 # their message through (5 %).
 SHORT_MESSAGE, SURE_AS_A_WHOLE, SURE_AFTER_3_SECONDS = 5, 0.55, 0.58
 TINY = 0.4               # seconds: a "yes" is long enough to judge once the message is over
+# A word or two, such as "turn off": judged as it was said, with its beginning and without the silence behind it. If you called just before, it is also compared with that call: the same
+# mouth, room and minute. WORD_SECONDS is the length of the sound that is compared, about half a second more than the word. Measured with 645 calls and words of 43 Telugu speakers, two thirds in
+# noise, and 26,000 pairs of strangers. Words of 0.45, 0.6, 0.8, 1.1 and 1.6 seconds: 37, 51, 60, 73 and 90 % of your own pass, and 0.4 to 1.4 % of the strangers. Before, when silence was
+# compared, too: 21, 34, 47, 64 and 90 %, and 0.3 to 3.6 % of the strangers.
+WORD = 2.0
+WORD_SECONDS, WORD_ALONE, WORD_AFTER_CALL = (0.65, 0.85, 1.1, 1.4, 1.9), (0.46, 0.47, 0.48, 0.51, 0.56), (0.44, 0.44, 0.45, 0.47, 0.50)
 CLEARLY_OTHER = 0.35     # only this counts as silence: a soft or noisy moment of your own voice must not end your message
 GIVE_UP_SECONDS = 15     # speech without a known voice in it; shorter would cut you off before the match is certain
 TALKING_OVER = 0.50      # your voice on top of Friday's own, twice in a row: its own voice alone never got there in 56 tries
@@ -105,17 +111,26 @@ class Owner:
             self.scores.append(likeness)
         self.somebody_else = full and likeness < CLEARLY_OTHER
 
-    def decide(self):
-        """Called when the message is over: an answer like "yes" is too short to be judged before that."""
-        if not self.heard and not self.full and self.seconds >= TINY:
-            self.best, self.who = self.compare(self.speech)
-            self.heard = self.best >= (SURE_WHEN_TINY if self.seconds < 1.5 else SURE_WHEN_SHORT)
+    def decide(self, word=None, call=None):
+        """Called when the message is over: an answer like "yes" is too short to be judged before that. `word`: all that was said, without silence; `call`: the call before it."""
+        if not self.heard and word is not None and TINY * RATE <= len(word) <= WORD * RATE:
+            self.judge_word(word, call)
         self.heard |= self.steady
         if not self.heard and self.full and self.seconds <= SHORT_MESSAGE:
             likeness, who = self.compare(self.message)
             self.heard = likeness >= (SURE_AS_A_WHOLE if self.seconds <= 3 else SURE_AFTER_3_SECONDS)
             if self.heard or likeness > self.best:
                 self.best, self.who = likeness, who
+
+    def judge_word(self, word, call):
+        heard = self.voices.describe(word)
+        self.best, self.who = max((float((prints @ heard).max()), name) for name, prints in self.people.items())
+        limits, score = WORD_ALONE, self.best
+        if call is not None and len(call) >= TINY * RATE:
+            called = self.voices.describe(call)
+            if float((self.people[self.who] @ called).max()) >= SURE_WHEN_TINY:   # only a call by the same person says something
+                limits, score = WORD_AFTER_CALL, (self.best + float(called @ heard)) / 2
+        self.heard = score >= np.interp(len(word) / RATE, WORD_SECONDS, limits)
 
     def likeness(self, audio):
         """How much about a second of speech, such as the wake phrase itself, sounds like a known voice."""
@@ -148,7 +163,7 @@ class Anyone:
     def listen(self, block):
         self.seconds += len(block) / RATE
 
-    def decide(self):
+    def decide(self, word=None, call=None):
         pass
 
 
@@ -194,11 +209,20 @@ def _tones():
     return if_readable(_rows, LEARNED) if LEARNED.exists() else None
 
 
+def everybody_known():
+    """You and your friends, whoever may talk to it: a name is no permission."""
+    return {**({'me': _yours()} if VOICEPRINT.exists() else {}), **friends()}
+
+
+def _yours():
+    learned = _tones()
+    return np.concatenate([_rows(VOICEPRINT), *([] if learned is None else [learned])])
+
+
 def load_owner(listen_to):
     if listen_to == 'everyone' or not VOICEPRINT.exists():
         return Anyone()
-    learned = _tones()
-    people = {'me': np.concatenate([_rows(VOICEPRINT), *([] if learned is None else [learned])])}
+    people = {'me': _yours()}
     return Owner(Voices(), {**people, **friends()} if listen_to == 'friends' else people)
 
 

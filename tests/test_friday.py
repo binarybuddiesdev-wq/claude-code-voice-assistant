@@ -1287,7 +1287,7 @@ class People(unittest.TestCase):
     def after(self, owner, blocks):
         for block in blocks:
             owner.listen(block)
-        owner.decide()
+        owner.decide(np.concatenate(blocks))
         return owner.heard, owner.who if owner.heard else ''
 
     def test_friends_count_only_when_allowed(self):
@@ -1410,7 +1410,7 @@ class YourWay(unittest.TestCase):
         for best, said in ((0.54, True), (0.2, False)):
             with self.subTest(best=best), mock.patch.object(listener, 'window'), mock.patch.object(listener, 'voice') as voice, \
                     mock.patch.object(state, 'queue_speech') as queue:
-                chat = mock.Mock(called=True, yours=False, only_the_name=False, owner=mock.Mock(best=best))
+                chat = mock.Mock(called=True, yours=False, call_voice=0.2, only_the_name=False, owner=mock.Mock(best=best))
                 chat.called_again.return_value = False
                 it = listener.Listener.__new__(listener.Listener)
                 it.conversation, it.private = chat, False

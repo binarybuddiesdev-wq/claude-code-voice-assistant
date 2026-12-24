@@ -177,6 +177,8 @@ class Speaking:
             self.config = state.save_config(speed=max(slowest, min(fastest, self.config['speed'] + change)))
         elif command in ('me', 'friends', 'everyone'):
             state.save_config(listen_to=command)
+        elif command in ('group', 'alone'):
+            state.save_config(group=command == 'group')
         return iter([voice.phrase(entry[answer], self.config)]), listen
 
     def speak_forever(self):

@@ -31,6 +31,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
   moment holds, too.
 - `listener.py` ends when the file `stop` appears. `let_go` then also ends Claude Code's recording.
 - "Turn off" by voice is one of the `COMMANDS` in `languages.py`. hook.py accepts it only from the owner's voice and does not pass it on to Claude.
+  When the voice check is not certain of such a short word, but the call before it was yours, `perhaps_turn_off` in `listener.py` reads it on this computer and obeys only "turn off" and "go to sleep".
 
 ## Files
 
@@ -38,6 +39,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 |---|---|
 | `run.py` | The only way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener` and `app` |
 | `listener.py`, `sending.py`, `speaking.py` | The background program: when to listen and recover; the keys that start, send and throw away a recording; what to say next, and what a spoken command does |
+| `group.py` | Several people in one message: who said what, with their words, while you still talk |
 | `recording.py` | Which programs have a microphone open now, from Windows' sound system |
 | `wake.py` | The wake name, saved names, speech detection, the class `Conversation` |
 | `speaker.py` | Voiceprints: you, friends, everybody else |

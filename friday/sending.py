@@ -1,10 +1,11 @@
 """The sending part of the background program: the keys that start, send and throw away a recording, and what became of the message."""
+import json
 import threading
 import time
 
 import numpy as np
 
-from friday import recording, state, stt, voice, window
+from friday import group, recording, state, stt, voice, window
 from friday.state import open_questions
 from friday.wake import RATE
 
@@ -91,6 +92,14 @@ class Sending:
         state.write_atomic(state.VOICE_TURN, who)
         return self.message
 
+    def tell_who_said_what(self, chat):
+        """Before the key: the hook then knows that it has to wait for it."""
+        state.remove(state.WHO_SAID)
+        if chat.group:
+            chat.group.cut()   # its last words
+            state.write_atomic(state.WHO_SAID, json.dumps({'group': chat.group.together}))
+            in_background(group.tell, chat.group)
+
     def follow_message(self, number, target, short=False):
         """Until Claude Code has taken your message. When it never does, a prompt that you type later must not count as spoken.
         Presses Enter for a `short` one, such as a "yes", which Claude Code writes down but does not send, and for one whose recording ended by itself."""
@@ -119,6 +128,7 @@ class Sending:
         state.log(f'your message does not count as sent any more: {why}')
         state.remove(state.VOICE_TURN)
         state.remove(state.MANNER)
+        state.remove(state.WHO_SAID)
 
     def send_private(self, audio, owner, who):
         """Writes the words of known voices into Claude Code."""
@@ -129,7 +139,7 @@ class Sending:
                 voice.tone(300)
                 return
             time.sleep(0.1)
-        text = self.transcriber.text(stt.only_known(audio, owner))
+        text = self.transcriber.text(audio if self.config['group'] else stt.only_known(audio, owner))
         why = 'not_caught' if not text else 'answer_first' if open_questions() else 'window_changed' if not self.back_to_target() else None
         if why:
             state.log('nothing was written: ' + ('no words were understood' if not text else 'another window or a question is open'))
@@ -147,6 +157,7 @@ class Sending:
     def send(self, chat, stopped):
         """The key that ends the recording also sends it. `stopped`: it ended by itself, then your words wait in the box for Enter.
         A permission question ends it, too, and is known to Friday only a moment later. So that Enter is not pressed at once, see `follow_message`."""
+        self.tell_who_said_what(chat)
         if self.private:
             in_background(self.send_private, np.concatenate(chat.recording), chat.owner, chat.owner.who)
             return

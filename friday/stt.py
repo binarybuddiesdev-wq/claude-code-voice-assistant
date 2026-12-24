@@ -1,6 +1,8 @@
 """Private mode: speech becomes text on this computer, and only the parts spoken by a known voice are used."""
 import hashlib
+import re
 import tarfile
+import unicodedata
 import urllib.request
 
 import numpy as np
@@ -17,6 +19,34 @@ FINGERPRINT = '951b32409aade32bd525310bb39e9666773ba3fc611a39e817f620936d76c631'
 MODEL, TOKENS = FOLDER / 'model.int8.onnx', FOLDER / 'tokens.txt'
 # Measured on 17 talks between two people: 97% of the known person's speech is kept, 2% of the other one's.
 PART, HOP, KNOWN = RATE, RATE // 4, 0.46
+
+
+# "Turn off", "switch off", "go to sleep" and "ఆఫ్ అయిపో" by their consonants: this model writes a word or two by its sound, such as "ternof", "tnof", "swich of" or "af aipo".
+ENDINGS = (('off', re.compile(r'[tdj]+r?nf|sv(t?ch?|tch)f|af+a?[pb]a?l?a?')), ('sleep', re.compile(r'gtslp?')))
+
+
+def by_sound(text):
+    """Letters of any script as Latin consonants. Vowels count only at the beginning, and in what follows an f."""
+    sound = ''
+    for letter in unicodedata.normalize('NFC', str(text).lower()):
+        name = unicodedata.name(letter, '')
+        if letter.isascii() or not name:
+            sound += letter if letter.isalpha() else ''
+        elif 'VOWEL SIGN' in name:
+            sound += 'a'
+        elif 'LETTER' in name:
+            spoken = name.split()[-1].lower()
+            sound += 'a' if spoken[0] in 'aeiou' else spoken.rstrip('aeiou')
+        elif 'ANUSVARA' in name:
+            sound += 'n'
+    sound = re.sub(r'(.)\1+', r'\1', re.sub('[aeiouy]+', 'a', sound.replace('ph', 'f').replace('w', 'v')))
+    return sound if re.match('af', sound) else sound[:1] + sound[1:].replace('a', '')
+
+
+def ending_in(text):
+    """'off', 'sleep' or None, for a word or two that this model wrote."""
+    sound = by_sound(text)
+    return next((command for command, way in ENDINGS if way.fullmatch(sound)), None)
 
 
 def ready():

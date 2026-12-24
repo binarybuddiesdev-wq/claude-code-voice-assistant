@@ -34,6 +34,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `is damaged and was left out` | Something Friday had learned by itself could not be read; it learns it again. For a friend's name: `friday friend "Ravi"` once more |
 | "My settings file was damaged" | The last good settings are back. The damaged file is kept beside them in `%USERPROFILE%\.friday-voice`, with `damaged` in its name |
 | `these settings have a value that is not possible` | A setting was changed by hand to something that does not exist. Friday uses the usual value, and for private mode, the voice on this computer and answers by voice the careful one; choose again in the app |
+| In group mode it takes two people for one, or one for two | Sit closer to the microphone, one after the other. Teach it the voices that are often there: `friday friend "Ravi"`. The log says how many it found |
+| `could not tell who spoke` | Your message was sent all the same, only without names. If it comes again, see the rest of that line |
 | Its voice suddenly sounds plain | No internet, or Microsoft's voice service did not answer. The voice on this computer takes over |
 
 ## Microphone
@@ -56,7 +58,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
 | `friday uninstall` says that it still runs in the background | Everything else is removed. Sign out of Windows once |
 | Friday did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
-| "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it. The button on the Home page always works |
+| You said "turn off" and it stays on | Two words are often too short to recognise your voice. After a call in your own voice Friday obeys them anyway, and the log says `not certain that it was you, but you called and said`. If you hear only a tone, it was not sure of the call either: call again, a little clearer. `friday off` and the button on the Home page always work |
+| "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it, except right after your own call. The button on the Home page always works |
 | It cannot be turned on by voice | It cannot hear while it is off. Use the app or `friday on` |
 | The app is not in the Start menu | It has the name you gave it last: search for that one. `friday settings` always opens it, and `friday off`, `friday on` makes the entry again |
 | The task bar shows the old name | It was pinned under the old name. Unpin it, open the app and pin it again |

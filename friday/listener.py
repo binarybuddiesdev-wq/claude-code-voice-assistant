@@ -8,10 +8,11 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import answers, claude_settings, live, missed, state, stt, tuning, voice, window
+from friday import answers, claude_settings, group, live, missed, state, stt, tuning, voice, window
+from friday.languages import command_in
 from friday.progress import Progress
 from friday.sending import Sending, in_background
-from friday.speaker import CLEARLY_OTHER, STILL_YOU, TalkingOver, learn_from, load_owner, tones_known
+from friday.speaker import CLEARLY_OTHER, STILL_YOU, TalkingOver, Voices, everybody_known, learn_from, load_owner, tones_known
 from friday.speaking import FORGOTTEN, REMINDER_AGAIN, STILL_WORKING, Speaking, Varied
 from friday.state import open_questions, question_times
 from friday.turn import Turn
@@ -35,6 +36,7 @@ def microphone(blocks):
 
 
 TRIED_LATELY = 120   # seconds in which a message that was not taken counts as a first try of the next one
+SHORT_COMMAND = 3     # seconds
 CARRIED_ON = 25       # pieces of sound after a message was sent in which going on means that it was sent too early
 
 
@@ -49,7 +51,7 @@ class Listener(Sending, Speaking):
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
         self.varied, self.reminded, self.reminding, self.reminder_pause = Varied(), 0.0, None, REMINDER_AGAIN   # when reminders were looked at; the one being said
-        self.just_missed = missed.JustMissed()
+        self.just_missed, self.met = missed.JustMissed(), group.Met()
         self.after_sending = None   # the sound just after a message was sent, see watch_for_more
         self.widget, self.opened, self.look_at = None, 0, 0.0   # its program, how often it was opened, the next check_up
         self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
@@ -64,17 +66,25 @@ class Listener(Sending, Speaking):
         wake = listen_for_names(SENSITIVITY[self.config['sensitivity']])
         owner = load_owner(self.config['listen_to'])
         self.conversation = Conversation(wake, Speech(), owner, self.begin,
-                                         self.end, self.config, self.turn if self.config['smart_end'] else None)
+                                         self.end, self.config, self.turn if self.config['smart_end'] else None, self.gatherer(owner))
         self.conversation.bar = tuning.voice_bar() if self.config['learn'] else None
         self.conversation.slack = tuning.slack() if self.config['learn'] else 1.0
         self.talking_over = TalkingOver(owner, Speech())
         self.answers = answers.Answers(owner) if owner.knows_voices and answers.known() else None
         self.private = self.config['private'] and stt.ready()
-        if not self.private:
+        if not self.private and not (self.config['group'] and stt.ready()):
             self.transcriber = None
         elif self.transcriber is None or self.script != self.config['you_speak']:
             self.transcriber, self.script = None, self.config['you_speak']
             in_background(self.load_transcriber)
+
+    def gatherer(self, owner):
+        """For each message something that finds out who said what, or None when every voice counts the same."""
+        together = self.config['group']
+        if not together and not owner.knows_voices:
+            return None
+        voices, people = owner.voices if owner.knows_voices else Voices(), everybody_known()
+        return lambda: group.Group(voices, people, self.transcriber if together else None, self.met, together)
 
     def load_transcriber(self):
         self.transcriber = stt.Transcriber(self.config['you_speak'])
@@ -172,13 +182,18 @@ class Listener(Sending, Speaking):
             self.explain('window_changed')
             return
         if spoke and not mine:
-            state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}); nothing was sent; {self.details()}')
+            call = f', the call {chat.call_voice:.2f}' if chat.called and chat.call_voice is not None else ''
+            state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}{call}); nothing was sent; {self.details()}')
             if not self.private and not stopped:
                 window.press(window.VK_ESCAPE)
             if chat.called and (chat.yours or chat.owner.best >= CLEARLY_OTHER):   # it may well have been you: say so, and listen again
+                word = chat.said if chat.yours and stt.ready() and chat.owner.seconds <= SHORT_COMMAND else None
                 chat.yours = True
                 self.missed.append(time.monotonic())
-                self.explain('not_known')
+                if word is None:
+                    self.explain('not_known')
+                else:
+                    in_background(self.perhaps_turn_off, word)
             else:
                 voice.tone(440, 330)
             return
@@ -188,16 +203,29 @@ class Listener(Sending, Speaking):
             self.send(chat, stopped)
             self.learn(chat)
             self.sent_at = time.monotonic()
-            self.after_sending = [] if self.config['learn'] and chat.turn and chat.reason == 'silence' and chat.owner.who == 'me' else None
+            self.after_sending = [] if self.config['learn'] and not self.config['group'] and chat.turn and chat.reason == 'silence' and chat.owner.who == 'me' else None
         elif not self.private and not stopped:
             window.press()   # nothing was said, so this only ends the recording
         voice.tone(660)
+
+    def perhaps_turn_off(self, word):
+        """Not certainly you. But ending it has to be the easiest thing of all, and does no harm: after your own call a short "turn off" is obeyed. It is read on this computer."""
+        command = None
+        try:
+            text = (self.transcriber or stt.Transcriber(self.config['you_speak'])).text(word)
+            command = command_in(text, [self.config['wake_phrase'], *self.config['also_called']]) or stt.ending_in(text)
+        finally:   # also when it could not be read: you called, so you hear something
+            if command in ('off', 'sleep'):
+                state.log(f'not certain that it was you, but you called and said: {command}')
+                state.queue_speech(command=command)
+            else:
+                state.queue_speech(phrase='not_known', again=True)
 
     def notice_manner(self, chat):
         """Lets Claude know what is special about this message, such as a faster way of talking. Judged on this computer; only a few words go along."""
         state.remove(state.MANNER)
         tries, self.missed = sum(time.monotonic() - at < TRIED_LATELY for at in self.missed), []
-        if chat.owner.who not in ('me', ''):
+        if chat.owner.who not in ('me', '') or self.config['group']:
             return
         signs = []
         try:
@@ -237,7 +265,7 @@ class Listener(Sending, Speaking):
     def learn(self, chat):
         """A message that was certainly yours teaches Friday your voice and your way of calling it."""
         owner = chat.owner
-        if not self.config['learn'] or owner.who != 'me' or owner.best < STILL_YOU:
+        if not self.config['learn'] or self.config['group'] or owner.who != 'me' or owner.best < STILL_YOU:
             return
         if chat.called:
             in_background(self.learn_calls, chat.wake.calls())
@@ -498,7 +526,7 @@ def main():
     if lock is None:
         return
     listener = None
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH, state.SEND_NOW, state.NEAR, state.MINE):
+    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH, state.SEND_NOW, state.NEAR, state.MINE, state.WHO_SAID):
         state.remove(old)
     for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):

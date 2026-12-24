@@ -2,7 +2,18 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, night
+## 24 December 2026, late
+
+**New**
+- Several people can talk to Friday together: "group mode on", `friday group on`, or the People page. You call, everybody talks, and Claude is told who said what: friends by name, others as person 1, 2, 3.
+- Without group mode, too, Claude is told when somebody else clearly talked in the middle of your message. Before, it all counted as yours.
+
+**Fixed**
+- "Turn off" and other very short messages were often thrown away as an unknown voice. The voice check compared them together with the silence behind them, and without their beginning. It now gets the
+  word itself, and the call just before it helps when it was in the same voice. More of your short words pass (59 instead of 48 % in 300 tries), and other people's as rarely as before (under 2 %).
+- When it is still not certain, but you called, a short "turn off" or "go to sleep" is obeyed anyway, if the speech-to-text model is on this computer.
+
+## 24 December 2026, night (`dfaf958` and after)
 
 **Fixed**
 - Words that were already in Claude Code's box could be sent, or your spoken message got lost without a word. Friday now knows whether Claude Code really records, and tells you when not.

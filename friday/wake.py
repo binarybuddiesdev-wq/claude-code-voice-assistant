@@ -382,15 +382,43 @@ class Speech:
         return self.vad.is_speech_detected()
 
 
+MESSAGE_SECONDS, GROUP_SECONDS = 300, 570   # Claude Code itself stops after ten minutes
+
+
+class Spoken:
+    """The words themselves. The speech detector notices them a little late and lets go of them after 0.4 seconds of silence."""
+    LATE, AFTER = 3, 4   # pieces of 0.1 second
+
+    def __init__(self):
+        self.runs = []   # [first, last] piece in which speech was noticed
+
+    def add(self, place, talking):
+        if talking and self.runs and self.runs[-1][1] == place - 1:
+            self.runs[-1][1] = place
+        elif talking:
+            self.runs.append([place, place])
+
+    def sound(self, pieces, not_before=0):
+        """None when nothing was said. What ends before `not_before` is left out, unless it is all there is."""
+        runs = [run for run in self.runs if run[1] - self.AFTER >= not_before] or self.runs
+        cut, end = [], 0
+        for first, last in runs:
+            begin, end = max(end, first - self.LATE), max(first + 1, last + 1 - (self.AFTER if last + 1 < len(pieces) else 0))
+            cut += pieces[begin:end]
+        return np.concatenate(cut) if cut else None
+
+
 class Conversation:
     """Wake word -> begin() -> you speak -> silence -> end(). Time is counted in audio, not by the clock."""
 
-    def __init__(self, wake, speech, owner, begin, end, config, turn=None):
+    def __init__(self, wake, speech, owner, begin, end, config, turn=None, gather=None):
         self.wake, self.speech, self.owner, self.config, self.turn = wake, speech, owner, config, turn
+        self.gather, self.group = gather, None   # makes a group.Group for each message, which finds out who said what
         self.begin, self.end = begin, end
         self.capturing, self.called, self.yours, self.spoke = False, False, False, False
         self.bar, self.call_voice, self.ignored_at, self.ignored = None, None, -TRY_AGAIN, False   # see tuning.voice_bar
-        self.quiet = 0.0   # seconds since your last word
+        self.recording, self.words = [], Spoken()
+        self.quiet, self.call = 0.0, None   # seconds since your last word; how the name sounded
         self.slack = 1.0   # above 1 when you pause longer than most people; see tuning.slack
         self.lately = deque(maxlen=3 * RATE // 1600)
 
@@ -399,7 +427,10 @@ class Conversation:
             self.speech.reset()
             self.owner.reset()
             self.capturing, self.spoke, self.quiet, self.total, self.patience = True, False, 0.0, 0.0, patience
-            self.recording, self.wait, self.talked_until = [], None, 0.0
+            self.recording, self.wait, self.talked_until, self.words = [], None, 0.0, Spoken()
+            if self.group:
+                self.group.stop()
+            self.group = self.gather() if self.gather else None
 
     def feed(self, block):
         if not self.capturing:
@@ -409,12 +440,28 @@ class Conversation:
                 self.wake.near_miss = None   # it came close on the way to waking up, which is no miss
                 self.call_voice = self.likeness(1.5) if self.owner.knows_voices else None
                 self.yours = self.call_voice is None or self.call_voice >= SURE_WHEN_TINY   # then it is worth telling you what went wrong
+                self.call = self.the_call()
                 self.lately.clear()
                 self.called = True   # `begin` looks at it
                 self.start(self.begin, self.config['no_speech_seconds'])
                 self.called = self.capturing   # it could refuse, and then the next message is not about this call
             return
         self.listen(block)
+
+    def the_call(self):
+        """The name as you just said it, without the silence around it."""
+        if not self.owner.knows_voices:
+            return None
+        self.speech.reset()
+        pieces, words = list(self.lately)[-20:], Spoken()
+        for place, piece in enumerate(pieces):
+            words.add(place, self.speech.active(piece))
+        return words.sound(pieces)
+
+    @property
+    def said(self):
+        """Your words without silence. The end of the name does not count: it would let your call speak for somebody else."""
+        return self.words.sound(self.recording, REST_OF_THE_NAME * 10 if self.called else 0)
 
     def drop(self):
         """Ends in the middle, without a message."""
@@ -455,22 +502,27 @@ class Conversation:
         seconds = len(block) / RATE
         self.total += seconds
         talking = self.speech.active(block)
+        self.words.add(len(self.recording) - 1, talking)
         if talking:
             self.owner.listen(block)
-        # Somebody else talking counts as silence, so they cannot keep your message open.
-        if talking and not self.owner.somebody_else:
+        if self.group:
+            self.group.add(block, talking)
+        together, longest_message = self.config['group'], GROUP_SECONDS if self.config['group'] else MESSAGE_SECONDS
+        # Somebody else talking counts as silence, so they cannot keep your message open. In a group they may.
+        if talking and (together or not self.owner.somebody_else):
             self.spoke, self.quiet, self.wait, self.talked_until = True, 0.0, None, self.total
         else:
             self.quiet += seconds
             if self.wait is None and self.spoke and not talking:
                 longest = self.config['end_silence_seconds']
-                self.wait = min(longest, self.slack * self.turn.silence_needed(np.concatenate(self.recording[-80:]), longest)) if self.turn else longest
+                self.wait = min(longest, self.slack * self.turn.silence_needed(np.concatenate(self.recording[-80:]), longest)) if self.turn and not together else longest   # in a group the next one may just be about to answer
         # The end of the name itself is not your message yet: you still get the full time to begin.
         limit = (self.wait or self.config['end_silence_seconds']) if self.spoke and not self.only_the_name else self.patience
-        if self.quiet >= limit or self.total >= 300 or self.owner.hopeless:
+        if self.quiet >= limit or self.total >= longest_message or self.owner.hopeless and not together:
             self.capturing = False
-            self.reason = 'silence' if self.quiet >= limit else 'too long' if self.total >= 300 else 'another voice'
+            self.reason = 'silence' if self.quiet >= limit else 'too long' if self.total >= longest_message else 'another voice'
             self.wake.reset()
-            self.owner.decide()
-            self.end(self.spoke, self.owner.heard)
+            self.owner.decide(self.said, self.call if self.called else None)
+            # A group's message counts when you called for it yourself, or when you spoke in it.
+            self.end(self.spoke, self.owner.heard or together and self.called and self.yours)
             self.called = False

@@ -68,6 +68,9 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 - **No key for a question:** when a permission question appears while you speak, Friday presses nothing and says that the question comes first.
 - **No key without a recording:** Friday asks Windows whether Claude Code has the microphone open. If not, for example because you had begun to type, it sends nothing. It sees only which
   program records, not the sound.
+- **Several people:** voices are told apart on this computer. In group mode Claude also gets the words of each person as text, written here. What people without a name sound like is only kept in
+  memory, for an hour. **Tell the others that they are being recorded:** as always without private mode, Claude Code sends the sound to Anthropic. In group mode a message counts when you called,
+  also if only others talk in it; Claude is told that their words are not yours. A very similar voice can be taken for yours, so Claude asks once more before anything that cannot be undone.
 - **The `friday` command** is a real program. Signs such as `&` or `%` in the words that Claude gives to it are only words, and cannot start anything.
 - **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
 - **The notes about how you talk** work the same way. Notes with addresses, commands, or words about permission, deleting or sending are refused. See and delete them on
