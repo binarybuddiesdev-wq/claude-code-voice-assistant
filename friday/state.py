@@ -1,15 +1,19 @@
 """Settings and small state files, kept per user in ~/.friday-voice. Standard library only: the hooks import it."""
 import json
 import os
+import re
 import sys
 import threading
 import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
+from friday.languages import LANGUAGES
+
 HOME = Path(os.environ.get('FRIDAY_HOME') or Path.home() / '.friday-voice')
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG, LOG, LOCK = HOME / 'config.json', HOME / 'friday.log', HOME / 'running.lock'
+LAST_GOOD = HOME / 'config-last-good.json'   # a copy for the day on which the other one is damaged
 APP_LOCK, SHOW = HOME / 'app.lock', HOME / 'show-window'   # the widget and the window; asks it to open the window
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
 WANTED = HOME / 'wanted'   # Friday should be on; the hooks start it again if it is not
@@ -57,6 +61,8 @@ DEFAULTS = {
 }
 CHOICES = {'material': ('ultramarine', 'paper', 'carbon'), 'movement': ('full', 'calm'),
            'text_size': ('normal', 'large', 'largest'), 'corner': ('left', 'right')}
+OPTIONS = {**CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'), 'listen_to': ('me', 'friends', 'everyone')}
+LIMITS = {'speed': (-48, 48), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30)}   # for the command, the voice and the window alike
 
 
 def python(part, *arguments, window=False):
@@ -89,16 +95,72 @@ def remove(path):
     patiently(path.unlink, missing_ok=True)
 
 
-def load_config():
+def fits(setting, value):
+    """Whether a setting can have this value. The file may have been changed by hand."""
+    usual = DEFAULTS.get(setting)
+    if setting in OPTIONS:
+        return value in OPTIONS[setting]
+    if setting in ('language', 'you_speak'):
+        return isinstance(value, str) and value in LANGUAGES
+    if setting in ('quiet_from', 'quiet_until'):
+        return isinstance(value, str) and bool(re.fullmatch(CLOCK, value))
+    if isinstance(usual, bool):
+        return isinstance(value, bool)
+    if isinstance(usual, (int, float)):
+        low, high = LIMITS.get(setting, (0, 60))
+        return type(value) in (int, float) and low <= value <= high
+    if isinstance(usual, list):
+        return isinstance(value, list) and all(isinstance(one, str) and one.strip() for one in value)
+    return not isinstance(usual, str) or isinstance(value, str) and bool(value.strip())
+
+
+def _settings_in(file):
+    """What is written there, {} when there is no such file, or None when it is damaged."""
     try:
-        saved = json.loads(patiently(CONFIG.read_text, encoding='utf-8-sig'))   # an editor may have put a mark at the beginning
+        saved = json.loads(patiently(file.read_text, encoding='utf-8-sig'))   # an editor may have put a mark at the beginning
     except FileNotFoundError:
-        saved = {}
+        return {}
+    except ValueError:
+        return None
+    return saved if isinstance(saved, dict) else None
+
+
+def load_config():
+    """Always usable settings. When the file is damaged, those from before; `mend_config` puts it in order."""
+    saved = _settings_in(CONFIG)
+    if saved is None:
+        saved = _settings_in(LAST_GOOD) or {'private': bool(re.search(rb'"private"\s*:\s*true', patiently(CONFIG.read_bytes)))}   # never send sound that should stay here
     if saved.pop('only_me', True) is False:  # the setting before friends existed
         saved.setdefault('listen_to', 'everyone')
     if 'icon' in saved:  # the dot before the widget existed
         saved.setdefault('widget', saved.pop('icon'))
-    return {**DEFAULTS, **saved}
+    if not fits('private', saved.get('private', False)):   # not clear what you wanted: the careful one of the two
+        saved['private'] = True
+    return {**DEFAULTS, **{setting: value for setting, value in saved.items() if fits(setting, value)}}
+
+
+def set_aside(file):
+    """A damaged file is kept under another name, so that nothing of yours is lost."""
+    kept = file.with_name(f'{file.stem}.damaged-{time.strftime("%Y%m%d-%H%M%S")}{file.suffix}')
+    patiently(os.replace, file, kept)
+    log(f'{file.name} was damaged; it is kept as {kept.name}')
+
+
+def mend_config():
+    """Puts damaged settings in order, from the last good ones. Returns whether that was needed, so that you can be told."""
+    for _ in range(5):
+        saved = _settings_in(CONFIG)
+        if saved is not None:
+            break
+        time.sleep(0.1)   # an editor may be writing it at this moment
+    if saved is None:
+        save_config()
+        return True
+    if wrong := [setting for setting, value in saved.items() if not fits(setting, value)]:
+        log(f'these settings have a value that is not possible, so I use the usual one: {", ".join(wrong)[:200]}')
+    if saved and saved != _settings_in(LAST_GOOD):
+        write_atomic(LAST_GOOD, json.dumps(saved, indent=2, ensure_ascii=False) + '\n')
+    return False
 
 
 def names(config):
@@ -123,8 +185,11 @@ def write_atomic(path, text, lasting=False):
 
 def save_config(**changes):
     with one_at_a_time():   # a change by voice and one in the window may come together
-        config = {**load_config(), **changes}
-        write_atomic(CONFIG, json.dumps(config, indent=2, ensure_ascii=False) + '\n', lasting=True)
+        config, damaged = {**load_config(), **changes}, _settings_in(CONFIG) is None
+        if damaged:
+            set_aside(CONFIG)
+        for file in (CONFIG, LAST_GOOD):
+            write_atomic(file, json.dumps(config, indent=2, ensure_ascii=False) + '\n', lasting=file is CONFIG)
     return config
 
 

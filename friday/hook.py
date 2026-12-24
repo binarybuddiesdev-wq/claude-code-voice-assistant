@@ -8,8 +8,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from friday import diary, heard, permission, state, style, window  # noqa: E402
-from friday.languages import LANGUAGES, command_in  # noqa: E402
+from friday import diary, heard, permission, state, style, window
+from friday.languages import LANGUAGES, command_in
 
 VOICE_TURN_SECONDS = 20
 LONG_TASK_SECONDS = 120
@@ -44,14 +44,28 @@ UPDATES = ('When the work takes longer than a minute, also begin the text you wr
            'minute, to say what you found or do next. ')
 FRIEND = ('This message was spoken by {name}, a friend of the user, not by the user. Help them, but anything that deletes, '
           'publishes, pays, or changes settings needs the user\'s own word first.')
-PRIVATE = re.compile(r'https?://\S+|[A-Za-z]:[\\/]\S+|\\\\\S+|\S+@\S+|\b(?=\w*\d)(?=\w*[A-Za-z])\w{16,}\b|\b\d[\d -]{6,}\d\b|[`*_#]')
+PRIVATE = re.compile(
+    r'\w+://\S+|\bwww\.\S+|\b(?:[\w-]+\.)+(?:com|org|net|io|dev|app|in|co|ai|gov|edu|info|me|uk|us|cloud|xyz|tech|site|link|ly|to)[/:?]\S*|\S+@\S+'   # addresses
+    r'|\b[A-Za-z]:[\\/]\S*|\S*\\\S*|(?<![\w.])~?/[\w.-]+/\S*'   # folders and files
+    r'|\b(?=\w*\d)(?=\w*[A-Za-z])\w{16,}\b|\b(?:(?:sk|pk|rk)[-_]|gh[a-z]_|github_pat_|xox[a-z]-|AKIA|AIza)[\w-]{8,}'   # keys
+    r'|\b\d[\d -]{6,}\d\b|[`*_#]')   # long numbers, and signs that are only for the eye
+# In a line with one of these words every number may be the secret itself.
+ABOUT_SECRETS = re.compile(r'pass ?(?:word|code|phrase|key)|\b(?:otp|pin|cvv|token|secret|api key)\b|(?:verification|one[- ]time|security) code'
+                           r'|పాస్\u200c?వర్డ్|ఓటీపీ|పిన్|पासवर्ड|ओटीपी|पिन|கடவுச்சொல்|ಪಾಸ್\u200c?ವರ್ಡ್|ಒಟಿಪಿ', re.IGNORECASE)
+
+
+def without_private(text):
+    """What is spoken may go to an online service. Claude is asked to leave such things out; this is for the day on which it does not."""
+    if ABOUT_SECRETS.search(text):
+        text = re.sub(r'\S*\d\S*', ' ', text)
+    return PRIVATE.sub(' ', text)
 
 
 def spoken_line(message):
     lines = re.findall(r'^(?:[>*_]|[^\S\n])*🔊[^\S\n]*(\S.*?)[^\S\n]*$', message or '', flags=re.MULTILINE)
     if not lines:
         return None
-    return re.sub(r'\s+', ' ', PRIVATE.sub(' ', lines[-1])).strip()[:MAX_SPOKEN_CHARS] or None
+    return re.sub(r'\s+', ' ', without_private(lines[-1])).strip()[:MAX_SPOKEN_CHARS] or None
 
 
 def turn_file(data):

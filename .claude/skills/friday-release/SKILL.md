@@ -9,13 +9,14 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
 
 1. **See what goes along.** `git fetch`, `git status`, `git diff --stat`, and whether `origin/main` has moved. Something in it that you did not make: ask first.
 2. **Which branch?** When the user has not said it, recommend one with the reason and wait: `main` for a finished change, a new branch for a risky or half-finished one.
-3. **Tests:** `venv\Scripts\python tools\run_tests.py`. Every one has to pass. Never skip a hook or a test to get through.
+3. **Checks:** `venv\Scripts\python tools\check.py`: the code checker and every test. All has to be good. Never skip a hook (`--no-verify`) or a test to get through.
+   A larger change: `friday-review` first.
 4. **Guides.** Read, do not only search: `README.md`, `CLAUDE.md`, `docs/*.md`. The tests notice a missing command or file, but not a sentence that is no longer true.
    - `CHANGELOG.md`: a new part at the top, in plain words. Give the part below it the short number of its commit.
    - `docs/HISTORY.md`: only for a larger change, with the reason, and with what was tried and dropped.
 5. **Pictures.** Did a page in `docs/images` change its looks? Tell the user that a window will come to the front for half a minute, run
    `venv\Scripts\python tools\pictures.py`, and look at every picture.
-6. **Private data.** Look through the whole diff, new files included, for the user's name, mail address, folder names, keys, recordings, and anything from
+6. **Private data.** The checks find your user name, addresses and keys, but not other people's names or what somebody said. Look through the whole diff, new files included, for the user's name, mail address, folder names, keys, recordings, and anything from
    `%USERPROFILE%\.friday-voice`. Sample data only.
 7. **Commit and push.** The subject says what the user notices. Then compare `git rev-parse HEAD origin/<branch>`: they must be equal.
 8. **Afterwards.** The push starts the check "tests" on GitHub. Without `gh`, tell the user where it is: the Actions tab.

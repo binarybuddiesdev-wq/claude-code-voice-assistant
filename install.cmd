@@ -22,7 +22,10 @@ if not exist venv\Scripts\python.exe %PY% -m venv venv || goto :failed
 echo Installing, this takes a minute...
 venv\Scripts\python -m pip install --quiet --disable-pip-version-check --require-hashes -r requirements.txt || goto :failed
 set "PYTHONUTF8=1"
-if "%~1"=="--files-only" exit /b 0
+if "%~1"=="--files-only" (
+  venv\Scripts\python -I -X utf8 friday\run.py shim || goto :failed
+  exit /b 0
+)
 venv\Scripts\python -I -X utf8 friday\run.py command setup || goto :failed
 pause
 exit /b 0

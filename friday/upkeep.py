@@ -7,13 +7,11 @@ import time
 import zipfile
 from pathlib import Path
 
-from friday import claude_settings, identity, startup, state
+from friday import claude_settings, identity, shim, startup, state
 from friday.teaching import follow_name, listens_to, me, name
 from friday.window import system_program
 
-# A copy that is only for trying something out must not touch your real command.
-SHIM = (state.HOME if os.environ.get('FRIDAY_HOME') else Path.home() / '.local') / 'bin' / 'friday.cmd'
-NOT_EXPORTED, HIDDEN_BUT_NEEDED = {'venv', '__pycache__', 'export'}, {'.gitignore', '.gitattributes'}
+NOT_EXPORTED, HIDDEN_BUT_NEEDED = {'venv', '__pycache__', 'export'}, {'.gitignore', '.gitattributes', '.githooks', '.github'}
 
 
 def on():
@@ -83,27 +81,6 @@ def start_with_windows(mode):
     print(f'{identity.app_name()} starts ' + ('when you sign in to Windows, unless you turned it off.' if mode == 'on' else 'only with: friday on'))
 
 
-def add_shim():
-    marker = 'rem friday-voice'
-    if SHIM.exists() and marker not in SHIM.read_text(encoding='utf-8'):
-        sys.exit(f'{SHIM} belongs to another program; I left it alone.')
-    SHIM.parent.mkdir(parents=True, exist_ok=True)
-    SHIM.write_text(f'@echo off\n{marker}\n{subprocess.list2cmdline(state.python("command"))} %*\n', encoding='utf-8')
-    # Claude's Bash tool does not run .cmd files by bare name.
-    SHIM.with_suffix('').write_text(f'#!/bin/sh\n# {marker}\nexec "$(dirname "$0")/friday.cmd" "$@"\n', encoding='utf-8', newline='\n')
-    if os.environ.get('FRIDAY_HOME') or str(SHIM.parent).lower() in os.environ['PATH'].lower().split(os.pathsep):
-        return
-    import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment', 0, winreg.KEY_ALL_ACCESS) as key:
-        try:
-            current, kind = winreg.QueryValueEx(key, 'Path')
-        except FileNotFoundError:
-            current, kind = '', winreg.REG_EXPAND_SZ
-        if str(SHIM.parent).lower() not in current.lower().split(os.pathsep):
-            winreg.SetValueEx(key, 'Path', 0, kind, os.pathsep.join(filter(None, [current.rstrip(';'), str(SHIM.parent)])))
-    print('Open a new terminal before using the "friday" command.')
-
-
 def wanted(question):
     return input(f'{question} [Y/n] ').strip().lower() in ('', 'y', 'yes')
 
@@ -112,13 +89,13 @@ def protect():
     """Only you may change Friday's program files. Folders outside your user folder can be changed by every account on the computer."""
     user = f'{os.environ["USERDOMAIN"]}\\{os.environ["USERNAME"]}'
     done = subprocess.run([system_program('icacls.exe'), str(state.ROOT), '/inheritance:r', '/grant:r', f'{user}:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F',
-                           '*S-1-5-32-544:(OI)(CI)F', '/Q'], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                           '*S-1-5-32-544:(OI)(CI)F', '/Q'], capture_output=True, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
     print('Only you can change Friday\'s files now.' if done.returncode == 0 else 'Windows did not let me protect the Friday folder.')
 
 
 def setup():
     protect()
-    add_shim()
+    shim.add()
     name(input('Wake phrase [Hey Friday]: ').strip() or 'Hey Friday')
     claude_settings.install()
     print('\nClaude Code is connected for all projects. While I am on, use the wake phrase, or press Space once to start and once '
@@ -203,13 +180,17 @@ def restore_backup(file):
 
 
 def uninstall():
-    off()
+    try:
+        off()
+    except SystemExit as problem:   # the rest is taken out all the same
+        print(problem)
     startup.disable()
     claude_settings.uninstall()
-    SHIM.unlink(missing_ok=True)
-    SHIM.with_suffix('').unlink(missing_ok=True)
+    shim.remove()
     identity.forget_start_menu()
     print(f'Removed from Claude Code. You can delete {state.ROOT} and {state.HOME} yourself.')
+    if state.is_running():
+        sys.exit('But I still run in the background. Sign out of Windows once, that ends me for good.')
 
 
 def export(folder):
@@ -219,6 +200,6 @@ def export(folder):
             relative = file.relative_to(state.ROOT)
             ours = HIDDEN_BUT_NEEDED | ({'.claude'} if relative.parts[1:2] == ('skills',) else set())   # what Claude should know about Friday
             hidden = {part for part in relative.parts if part.startswith('.')} - ours   # .env, .claude, .git: yours, not the program's
-            if file.is_file() and not hidden and not NOT_EXPORTED & set(relative.parts) and file.suffix != '.zip':
+            if file.is_file() and not hidden and not NOT_EXPORTED & set(relative.parts) and file.suffix not in ('.zip', '.backup'):
                 archive.write(file, Path('friday-voice') / relative)
     print(f'{target} ({target.stat().st_size / 1e6:.0f} MB)\nOn the other computer: unzip it and double-click install.cmd')

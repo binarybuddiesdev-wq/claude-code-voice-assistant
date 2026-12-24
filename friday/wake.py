@@ -13,7 +13,7 @@ import numpy as np
 import onnxruntime
 import sherpa_onnx
 
-from friday.state import HOME, ROOT, log, patiently, write_atomic
+from friday.state import HOME, ROOT, log, patiently, set_aside, write_atomic
 
 RATE = 16000
 MODELS = ROOT / 'models'
@@ -206,9 +206,17 @@ def extra_name_file(phrase):
 
 def saved_names():
     try:
-        return json.loads(NAME_LIST.read_text(encoding='utf-8'))
+        known = json.loads(NAME_LIST.read_text(encoding='utf-8'))
     except FileNotFoundError:
         return {}
+    except ValueError:
+        known = None
+    if isinstance(known, dict) and all(isinstance(phrase, str) for phrase in known.values()):
+        return known
+    set_aside(NAME_LIST)   # the recordings are still there, and their files have the names in small letters
+    found = {file.name: file.stem.title() for file in NAMES.glob('*.npz')}
+    write_atomic(NAME_LIST, json.dumps(found, indent=2, ensure_ascii=False) + '\n', lasting=True)
+    return found
 
 
 def find_saved(phrase):
@@ -303,7 +311,7 @@ def _learn_for(file, heard, alike=SAME_WORD):
 
 
 def listen_for_names(leeway):
-    templates, limits = zip(*load_names())
+    templates, limits = zip(*load_names(), strict=True)
     return WakeWord(templates, limits[0] + leeway, limits)
 
 
@@ -327,7 +335,7 @@ class WakeWord:
             self.clock += STEP / RATE
             vector = _unit(vector, self.centre)
             self.recent.append(vector)
-            distances = [matcher.distance(vector) + extra for matcher, extra in zip(self.matchers, self.extra)]
+            distances = [matcher.distance(vector) + extra for matcher, extra in zip(self.matchers, self.extra, strict=True)]
             self.closest = min(distances)
             if self.closest >= self.threshold + NEAR_MISS:
                 continue
@@ -380,7 +388,7 @@ class Conversation:
     def __init__(self, wake, speech, owner, begin, end, config, turn=None):
         self.wake, self.speech, self.owner, self.config, self.turn = wake, speech, owner, config, turn
         self.begin, self.end = begin, end
-        self.capturing, self.called, self.yours = False, False, False
+        self.capturing, self.called, self.yours, self.spoke = False, False, False, False
         self.bar, self.call_voice, self.ignored_at, self.ignored = None, None, -TRY_AGAIN, False   # see tuning.voice_bar
         self.quiet = 0.0   # seconds since your last word
         self.slack = 1.0   # above 1 when you pause longer than most people; see tuning.slack
@@ -402,10 +410,16 @@ class Conversation:
                 self.call_voice = self.likeness(1.5) if self.owner.knows_voices else None
                 self.yours = self.call_voice is None or self.call_voice >= SURE_WHEN_TINY   # then it is worth telling you what went wrong
                 self.lately.clear()
-                self.called = True
+                self.called = True   # `begin` looks at it
                 self.start(self.begin, self.config['no_speech_seconds'])
+                self.called = self.capturing   # it could refuse, and then the next message is not about this call
             return
         self.listen(block)
+
+    def drop(self):
+        """Ends in the middle, without a message."""
+        self.capturing = self.called = False
+        self.wake.reset()
 
     @property
     def only_the_name(self):

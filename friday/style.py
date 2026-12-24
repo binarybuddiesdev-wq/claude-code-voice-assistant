@@ -3,7 +3,7 @@ import json
 import re
 
 from friday.heard import clean
-from friday.state import HOME, write_atomic
+from friday.state import HOME, one_at_a_time, write_atomic
 
 FILE = HOME / 'style.json'
 MOST, LONGEST = 25, 120
@@ -31,16 +31,18 @@ def _save(known):
 
 
 def note(text):
-    text, known = _good(text), notes()
+    text = _good(text)
     if not text:
         return False
-    _save([*(one for one in known if one.lower() != text.lower()), text])
+    with one_at_a_time():   # Claude and the window may both change the notes
+        _save([*(one for one in notes() if one.lower() != text.lower()), text])
     return True
 
 
 def forget(text):
     """One note by its words, or all of them with 'everything'."""
-    known = notes()
-    kept = [] if text == 'everything' else [one for one in known if one.lower() != clean(text, LONGEST).lower()]
-    _save(kept)
+    with one_at_a_time():
+        known = notes()
+        kept = [] if text == 'everything' else [one for one in known if one.lower() != clean(text, LONGEST).lower()]
+        _save(kept)
     return len(kept) < len(known)

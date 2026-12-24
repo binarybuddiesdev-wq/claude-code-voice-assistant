@@ -104,7 +104,7 @@ def icon(name):
         state.log(f'no icon for this name: {error!r}')
         return state.ROOT / 'friday' / 'ui' / 'friday.ico'
     head, place = struct.pack('<3H', 0, 1, len(SIZES)), 6 + 16 * len(SIZES)
-    for size, data in zip(SIZES, pictures):
+    for size, data in zip(SIZES, pictures, strict=False):
         head += struct.pack('<4B2H2I', size % 256, size % 256, 0, 0, 1, 32, len(data), place)
         place += len(data)
     ICONS.mkdir(parents=True, exist_ok=True)

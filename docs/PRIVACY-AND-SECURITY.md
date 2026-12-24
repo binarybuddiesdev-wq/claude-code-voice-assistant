@@ -32,7 +32,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   private mode only the finished text goes there, Claude Code's own voice input is switched off, and Friday sends nothing at
   all when its speech model is missing. Its text is plainer: English words in a Telugu sentence are written in
   Telugu letters, and Claude is told to read them by sound.
-- Only the one line marked 🔊 in a reply is sent to Microsoft's online speech service. `friday replies never` stops that.
+- Only the one line marked 🔊 in a reply is sent to Microsoft's online speech service. `friday replies never` stops that. Claude is asked to keep private things out of it. As a second net
+  Friday removes addresses, folders, keys and long numbers, and in a line about a password, PIN or OTP every number. A password that is an ordinary word cannot be recognised.
   `edge-tts` is an unofficial client for that service, so it can stop working. Then, or without internet, a plainer voice on
   this computer speaks (Telugu, English and Hindi).
 
@@ -60,10 +61,14 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 - **Libraries and the speech model** are installed only when they match the fingerprints published by their makers.
 - **Projects you work in** cannot run their own code inside Friday, even when Claude starts a `friday` command there. Windows' own programs are started by
   their full path, so a `powershell.exe` in a project is never used.
-- **Permissions by voice** refuse other computers' addresses, disguised file names, links to secrets, files with secrets, environment variables and
+- **Permissions by voice** are asked for one file, for a search that shows only names of files, for a change to a source or text file, and for the project's own tests. Lines out of a whole
+  folder, a search outside the project, hidden files, and settings such as `.yml`, `.toml` or `.json` need the keyboard. They also refuse other computers' addresses, disguised file names, links to secrets, files with secrets, environment variables and
   the registry, and files that set up what runs by itself. For a file outside the project, also through a link, the question says so.
   Friday's own files can be changed only with your yes on the keyboard, so that a spoken yes cannot loosen these rules.
 - **No key for a question:** when a permission question appears while you speak, Friday presses nothing and says that the question comes first.
+- **No key without a recording:** Friday asks Windows whether Claude Code has the microphone open. If not, for example because you had begun to type, it sends nothing. It sees only which
+  program records, not the sound.
+- **The `friday` command** is a real program. Signs such as `&` or `%` in the words that Claude gives to it are only words, and cannot start anything.
 - **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
 - **The notes about how you talk** work the same way. Notes with addresses, commands, or words about permission, deleting or sending are refused. See and delete them on
   the People page or with `friday style`.

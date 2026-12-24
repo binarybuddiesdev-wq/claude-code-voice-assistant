@@ -1,0 +1,397 @@
+"""One test for each fault that the review of 24 December 2026 found, so that none of them comes back."""
+import json
+import os
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+from test_friday import BLOCK, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
+
+from friday import hook, permission, reminders, state, style, tuning, wake
+from friday.languages import LANGUAGES, MEN, voice_for
+
+
+def forget(test, *files):
+    for file in files:
+        file.unlink(missing_ok=True)
+        test.addCleanup(file.unlink, missing_ok=True)
+
+
+def at_once(work, times=12):
+    threads = [threading.Thread(target=work, args=(number,)) for number in range(times)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+
+class WordsInTheBox(unittest.TestCase):
+    """With something in Claude Code's box, Space types a space and nothing is recorded. Then Friday may press no key."""
+
+    def setUp(self):
+        self.window, self.voice = replaced(self, 'window'), replaced(self, 'voice')
+        self.window.claude_window.return_value, self.window.press.return_value, self.window.touched.return_value = 7, True, False
+        for name in ('VK_RETURN', 'VK_ESCAPE', 'VK_SPACE'):
+            setattr(self.window, name, name)
+        for file in (*state.QUEUE.glob('*'), *state.ASKING.glob('*'), state.VOICE_TURN):
+            file.unlink(missing_ok=True)
+        patch = mock.patch.multiple('friday.sending', TRANSCRIPT_SECONDS=0, TAKEN_SECONDS=0.3, in_background=lambda work, *details: self.later.append((work, details)))
+        patch.start()
+        self.addCleanup(patch.stop)
+        from friday.listener import Listener
+        self.later, self.listener = [], Listener()
+        self.chat = self.listener.conversation
+        self.chat.owner = mock.Mock(knows_voices=True, heard=True, somebody_else=False, hopeless=False, best=0.9, who='me', seconds=2)
+        self.chat.called = self.chat.yours = self.chat.capturing = self.chat.spoke = True
+        self.chat.reason, self.chat.total, self.chat.talked_until, self.chat.recording = 'silence', 3.0, 3.0, [BLOCK] * 30
+        self.chat.called_again, self.chat.likeness = lambda: False, lambda _: 0.9
+        self.assertTrue(self.listener.begin())
+        self.window.press.reset_mock()
+
+    def records(self, answer):
+        programs = mock.patch('friday.sending.recording.programs', return_value=answer)
+        programs.start()
+        self.addCleanup(programs.stop)
+
+    def keys(self):
+        return [call.args for call in self.window.press.call_args_list]
+
+    def said(self):
+        return [json.loads(file.read_text(encoding='utf-8')).get('phrase') for file in state.QUEUE.glob('*')]
+
+    def test_you_hear_it_after_three_seconds_and_no_key_is_pressed(self):
+        self.records(set())
+        for _ in range(29):
+            self.listener.watch_recording(BLOCK)
+        self.assertTrue(self.chat.capturing)
+        while self.chat.capturing:
+            self.listener.watch_recording(BLOCK)
+        self.assertEqual((self.keys(), self.said(), self.chat.capturing, self.chat.called), ([], ['box_not_empty'], False, False))
+
+    def test_a_short_message_that_ends_before_that_is_not_sent_either(self):
+        self.records(set())
+        self.listener.end(True, True)
+        self.assertEqual((self.keys(), self.said(), self.later, state.VOICE_TURN.exists()), ([], ['box_not_empty'], [], False))
+
+    def test_a_real_recording_is_sent(self):
+        self.records({1})
+        self.listener.watch_recording(BLOCK)
+        self.listener.end(True, True)
+        self.assertEqual(self.keys(), [('VK_SPACE',)])
+        work, details = self.later[0]
+        work(*details)
+        self.assertEqual(self.keys(), [('VK_SPACE',), ('VK_RETURN',)])   # two seconds of speech: Claude Code does not send that by itself
+
+    def test_a_recording_that_claude_code_ended_itself_is_sent_with_enter(self):
+        self.records({1})
+        self.listener.watch_recording(BLOCK)
+        self.records(set())
+        self.listener.end(True, True)
+        self.assertEqual(self.keys(), [('VK_RETURN',)])   # Space would begin a second recording
+
+    def test_when_windows_does_not_tell_no_enter_is_added(self):
+        self.records(None)
+        for _ in range(50):
+            self.listener.watch_recording(BLOCK)
+        self.listener.end(True, True)
+        work, details = self.later[0]
+        work(*details)
+        self.assertEqual(self.keys(), [('VK_SPACE',)])
+
+    def test_escape_never_stops_claudes_work(self):
+        self.records(set())
+        self.listener.cancel_recording()
+        self.listener.let_go()
+        self.assertEqual(self.keys(), [])
+
+    def test_a_message_that_never_arrived_does_not_make_a_typed_one_spoken(self):
+        for typing in (False, True):   # nothing happens for a while; or you begin to type
+            number = self.listener.message_goes('me')
+            self.window.touched.return_value = typing
+            self.listener.follow_message(number, 7)
+            self.assertIsNone(hook.who_spoke())
+
+    def test_a_refused_call_is_over(self):
+        self.chat.capturing, self.chat.begin = False, lambda: False
+        self.chat.bar = None
+        self.chat.wake = mock.Mock(near_miss=None, weak=None, closest=0.1, threshold=0.3, clock=1.0, heard_in=lambda _: True)
+        self.chat.feed(BLOCK)
+        self.assertFalse(self.chat.called)
+
+
+class WhoRecords(unittest.TestCase):
+    def test_the_program_below_a_window_is_found(self):
+        from friday import window
+        found = {10: (1, 'windowsterminal.exe'), 11: (10, 'powershell.exe'), 12: (11, 'claude.exe'), 20: (1, 'zoom.exe')}
+        with mock.patch.object(window, 'processes', return_value=found), mock.patch.object(window, '_process_of', return_value=10):
+            self.assertEqual([window.belongs_to(7, program) for program in (12, 20, 99)], [True, False, False])
+        self.assertFalse(window.belongs_to(None, 12))
+
+    def test_windows_is_asked_without_an_error(self):
+        from friday import recording
+        programs = recording.programs()
+        self.assertTrue(programs is None or isinstance(programs, set))   # None on a computer without a sound system, such as GitHub's
+
+
+class TheCommand(unittest.TestCase):
+    """`friday` as a program: the words given to it are only words."""
+
+    @classmethod
+    def setUpClass(cls):
+        from friday import shim
+        cls.shim = shim
+        shim.FOLDER.mkdir(parents=True, exist_ok=True)
+        for file in shim.BEFORE:
+            file.write_text('rem friday-voice\n')
+        shim.add()
+
+    def test_signs_of_the_command_line_reach_friday_as_they_are(self):
+        from friday import heard
+        forget(self, heard.FILE)
+        words = ['R&echo.BAD', 'at %OS% now', 'a|b', 'x^y', 'టెస్ట్']
+        for word in words:
+            done = subprocess.run([str(self.shim.SHIM), 'heard', word, 'x'], capture_output=True, encoding='utf-8', check=True)
+            self.assertEqual(done.stdout.strip(), 'Remembered.', word)
+        self.assertEqual(list(heard.words()), words)
+
+    def test_from_a_real_powershell(self):
+        from friday import heard
+        from friday.window import system_program
+        forget(self, heard.FILE)
+        subprocess.run([system_program(r'WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile', '-Command', f"& '{self.shim.SHIM}' heard 'A&echo.BAD' 'y'"], capture_output=True, check=True)
+        self.assertEqual(heard.words(), {'A&echo.BAD': 'y'})
+
+    def test_a_project_cannot_put_its_own_files_before_ours(self):
+        with tempfile.TemporaryDirectory() as project:
+            Path(project, 'json.py').write_text('print("BAD")')
+            done = subprocess.run([str(self.shim.SHIM), 'names'], cwd=project, capture_output=True, encoding='utf-8', env={**os.environ, 'PYTHONPATH': project}, check=False)
+        self.assertNotIn('BAD', done.stdout + done.stderr)
+
+    def test_the_old_ones_are_gone_and_another_program_is_left_alone(self):
+        self.assertFalse(any(file.exists() for file in self.shim.BEFORE))
+        before = self.shim.SHIM.stat().st_mtime_ns
+        self.shim.add()   # nothing new, so it is not written again
+        self.assertEqual(self.shim.SHIM.stat().st_mtime_ns, before)
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder, 'friday.exe')
+            other.write_bytes(b'something else')
+            with mock.patch.multiple(self.shim, FOLDER=Path(folder), SHIM=other, BEFORE=()):
+                self.assertRaises(SystemExit, self.shim.add)
+                self.shim.remove()
+            self.assertEqual(other.read_bytes(), b'something else')
+
+    def test_the_path_is_changed_only_where_it_is_ours(self):
+        change, folder = self.shim.changed_path, r'C:\Users\x\.local\bin'
+        self.assertEqual(change(r'C:\a;C:\b;', folder, True), rf'C:\a;C:\b;{folder}')
+        self.assertEqual(change(rf'C:\a;{folder.upper()}\;C:\b', folder, False), r'C:\a;C:\b')
+        for same in (rf'C:\a;{folder}\;C:\b',):
+            self.assertEqual(change(same, folder, True), same)
+        self.assertEqual(change(r'C:\a;', folder, False), r'C:\a;')
+
+    def test_removing_goes_on_when_friday_does_not_stop(self):
+        from friday import upkeep
+        with mock.patch.object(upkeep, 'off', side_effect=SystemExit('not yet')), mock.patch.multiple(upkeep, startup=mock.DEFAULT, claude_settings=mock.DEFAULT, identity=mock.DEFAULT, shim=mock.DEFAULT) as parts, \
+                mock.patch.object(state, 'is_running', return_value=True), mock.patch('builtins.print'):
+            self.assertRaises(SystemExit, upkeep.uninstall)
+        parts['claude_settings'].uninstall.assert_called_once()
+        parts['shim'].remove.assert_called_once()
+
+
+class DamagedFiles(unittest.TestCase):
+    def setUp(self):
+        forget(self, state.CONFIG, state.LAST_GOOD, tuning.FILE)
+        self.addCleanup(lambda: [file.unlink() for file in state.HOME.glob('*.damaged-*')])
+
+    def test_the_last_good_settings_come_back_and_the_damaged_file_is_kept(self):
+        state.save_config(wake_phrase='Nova', language='hindi')
+        for bad in (b'{', b'[]', b'\xff\xfe\x00', b'null'):
+            state.CONFIG.write_bytes(bad)
+            self.assertEqual((state.load_config()['wake_phrase'], state.load_config()['language']), ('Nova', 'hindi'))
+            self.assertTrue(state.mend_config())
+            self.assertFalse(state.mend_config())
+            self.assertEqual(json.loads(state.CONFIG.read_text(encoding='utf-8'))['wake_phrase'], 'Nova')
+            self.assertIn(bad, [file.read_bytes() for file in state.HOME.glob('config.damaged-*')])
+
+    def test_private_mode_is_never_lost_with_the_file(self):
+        state.CONFIG.write_text('{"private": true, "voice": ', encoding='utf-8')
+        self.assertTrue(state.load_config()['private'])
+        state.CONFIG.write_text('{"private": "yes"}', encoding='utf-8')
+        self.assertTrue(state.load_config()['private'])
+
+    def test_a_value_that_is_not_possible_becomes_the_usual_one(self):
+        wrong = {'sensitivity': 'x', 'speed': 'fast', 'language': 'klingon', 'also_called': 'Nova', 'listen_to': None, 'quiet_from': '25:00', 'end_silence_seconds': 0, 'smart_end': 1, 'voice': '', 'follow_up_seconds': [5]}
+        state.CONFIG.write_text(json.dumps({**wrong, 'wake_phrase': 'Nova'}), encoding='utf-8')
+        config = state.load_config()
+        self.assertEqual({setting: config[setting] for setting in wrong}, {setting: state.DEFAULTS[setting] for setting in wrong})
+        self.assertEqual(config['wake_phrase'], 'Nova')
+        for setting, usual in state.DEFAULTS.items():
+            self.assertTrue(state.fits(setting, usual), setting)
+
+    def test_friday_starts_and_says_so(self):
+        from friday import listener
+        for file in state.QUEUE.glob('*'):
+            file.unlink()
+        for file, bad in ((state.CONFIG, '{'), (state.CONFIG, '{"sensitivity": "x"}'), (tuning.FILE, '[]'), (tuning.FILE, '{'), (tuning.FILE, '{"calls": 5, "manner": [1, {"speed": "x"}], "slack": "x"}'), (tuning.FILE, 'null')):
+            state.write_atomic(file, bad)
+            listener.Listener()
+            tuning.call_was_yours(0.5)
+            self.assertEqual(tuning.load()['calls'][-1], 0.5)
+        self.assertEqual([json.loads(file.read_text(encoding='utf-8')) for file in state.QUEUE.glob('*')], [{'phrase': 'settings_mended'}])
+        for file in state.QUEUE.glob('*'):
+            file.unlink()
+
+    def test_a_damaged_list_of_names_loses_no_name(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(wake, NAMES=Path(folder), NAME_LIST=Path(folder, 'list.json')):
+            for name in ('nova.npz', 'నక్షత్ర.npz'):
+                Path(folder, name).write_bytes(b'x')
+            for bad in ('{', '[]', '{"a": 1}'):
+                Path(folder, 'list.json').write_text(bad, encoding='utf-8')
+                self.assertEqual(wake.saved_names(), {'nova.npz': 'Nova', 'నక్షత్ర.npz': 'నక్షత్ర'})
+
+
+class NothingGetsLost(unittest.TestCase):
+    def setUp(self):
+        forget(self, reminders.FILE, reminders.LAST, style.FILE, tuning.FILE)
+
+    def test_notes_that_come_at_the_same_moment(self):
+        at_once(lambda number: style.note(f'short note {number}'))
+        self.assertEqual(len(style.notes()), 12)
+        at_once(lambda _: tuning.call_was_yours(0.5))
+        self.assertEqual(len(tuning.load()['calls']), 12)
+
+    def speaker(self):
+        from friday import listener
+        one = listener.Listener()
+        for file in state.QUEUE.glob('*'):
+            file.unlink()
+        return one
+
+    def round(self, one, voice):
+        """One turn of the speaking loop."""
+        voice.play.side_effect = lambda pieces, *_: [len(piece) for piece in pieces] or True
+        look, turns = one.next_item, []
+
+        def once():
+            turns.append(1)
+            if len(turns) > 1:
+                one.speaker = None   # ends the loop
+                return None
+            return look()
+        with mock.patch.object(one, 'next_item', once), mock.patch('friday.speaking.time.sleep'):
+            one.speak_forever()
+
+    def test_a_reminder_stays_until_it_was_really_said(self):
+        voice, one = replaced(self, 'voice'), self.speaker()
+        reminders._save([(time.time() - 5, 'tea', '')])
+
+        def silent(*_):
+            raise ValueError('no voice')
+            yield
+        voice.synthesize.side_effect = silent
+        self.round(one, voice)
+        self.assertEqual([text for _, text, _ in reminders.waiting()], ['tea'])
+        self.assertGreater(one.reminded, time.monotonic() + 50)   # not every second
+        one.reminded = 0
+        voice.synthesize.side_effect = lambda *_: iter([np.zeros(10)])
+        self.round(one, voice)
+        self.assertEqual((reminders.waiting(), reminders.last_said()), ([], 'tea'))
+
+    def test_forgetting_takes_one(self):
+        for minutes in ('10', '20', '30'):
+            reminders.add(minutes, 'tea')
+        first, second, third = reminders.waiting()
+        self.assertTrue(reminders.forget('tea', second[0]))
+        self.assertEqual(reminders.waiting(), [first, third])
+        self.assertTrue(reminders.forget('Tea'))
+        self.assertEqual(reminders.waiting(), [third])
+        self.assertFalse(reminders.forget('tea', 5))
+        self.assertTrue(reminders.forget('everything'))
+
+    def test_once_more_works_with_a_full_list(self):
+        for number in range(reminders.MOST):
+            self.assertTrue(reminders.add(str(number + 20), f'x{number}'))
+        self.assertIsNone(reminders.add('5', 'one too many'))
+        state.write_atomic(reminders.LAST, json.dumps([time.time(), 'tea']))
+        self.assertTrue(reminders.snooze())
+        self.assertEqual(len(reminders.waiting()), reminders.MOST + 1)
+
+
+class SmallPermissions(unittest.TestCase):
+    def setUp(self):
+        self.project = tempfile.mkdtemp()
+        Path(self.project, 'a.txt').write_text('x')
+
+    def ask(self, tool, **details):
+        return permission.question_for(tool, details, self.project)
+
+    def test_a_search_is_called_a_search_and_stays_in_the_project(self):
+        self.assertEqual(self.ask('Glob', pattern='**/*.md'), permission.SEARCH)
+        self.assertEqual(self.ask('Grep', pattern='x'), permission.SEARCH)                                      # names of files
+        self.assertEqual(self.ask('Grep', pattern='x', output_mode='content', path=f'{self.project}/a.txt'), permission.LOOK)
+        for tool, details in (('Grep', {'pattern': 'DB_', 'output_mode': 'content'}), ('Glob', {'pattern': '../../**/*.md'}), ('Glob', {'pattern': 'C:/Users/**/*.docx'}), ('Glob', {'pattern': '/x/*'}),
+                              ('Glob', {'pattern': '{src,/etc}/*'}), ('Glob', {'pattern': '*', 'path': 'C:/Users'}), ('Grep', {'pattern': 'x', 'glob': '../**'}), ('Grep', {'pattern': 'x', 'path': '..'}), ('Read', {})):
+            self.assertIsNone(self.ask(tool, **details), (tool, details))
+
+    def test_what_may_run_later_needs_the_keyboard(self):
+        for name in ('.zprofile', '.zshenv', '.bash_login', '.travis.yml', 'azure-pipelines.yml', 'lefthook.yml', 'turbo.json', 'deno.json', 'webpack.config.babel.js', 'Procfile', 'jest.setup.js',
+                     '.vs/tasks.vs.json', '.zed/x.md', '.codex/config.toml', 'AGENTS.override.md', 'skills/x/SKILL.md', 'manage.py', 'tasks.py', '.roo/x.md', 'copilot-instructions.md', 'environment.yml',
+                     'docker-bake.hcl', 'x.jar', '.gitignore', 'requirements.txt', 'requirements-dev.txt', 'sub/.hidden/a.py'):
+            self.assertIsNone(self.ask('Edit', file_path=f'{self.project}/{name}'), name)
+        for name in ('src/app.py', 'web/page.tsx', 'README.md', 'style.css', 'notes.txt', 'setup_guide.md', 'src/config.py'):
+            self.assertEqual(self.ask('Edit', file_path=f'{self.project}/{name}'), permission.EDIT, name)
+
+    def test_a_project_below_a_hidden_folder_still_works(self):
+        project = Path(self.project, '.worktrees', 'one')
+        project.mkdir(parents=True)
+        self.assertEqual(permission.question_for('Edit', {'file_path': 'src/a.py'}, str(project)), permission.EDIT)
+
+
+class SpokenLine(unittest.TestCase):
+    def test_private_details_are_taken_out(self):
+        for text, hidden in (('The password is hunter2 ok', 'hunter2'), ('Your OTP is 482913', '482913'), ('మీ ఓటీపీ 4829', '4829'), ('It is in /home/ravi/secret.txt', 'ravi'), ('see ~/notes/x.md', 'notes'),
+                             ('see example.com/x?token=abc', 'abc'), (r'in C:\Users\Ravi Kumar\a.txt', 'Kumar'), ('Call 98765 43210', '98765'), ('ftp://x.y/z', 'x.y'), ('key sk-abc123def456', 'abc')):
+            self.assertNotIn(hidden, hook.spoken_line(f'🔊 {text}') or '', text)
+
+    def test_ordinary_sentences_stay_as_they_are(self):
+        for text in ('All 172 tests pass, and the page loads in 2 seconds.', 'You can use Python 3.14 and/or 3.13, 24/7.', 'The meeting is at 18:30 on 24 December 2026.', 'Next.js is ready, app.py too.', 'పని అయిపోయింది, 3 files మార్చాను.'):
+            self.assertEqual(hook.spoken_line(f'🔊 {text}'), text)
+
+    def test_reminders_use_the_same_filter(self):
+        self.assertNotIn('482913', reminders._good('OTP 482913'))
+
+
+class Alike(unittest.TestCase):
+    def test_a_woman_stays_a_woman_in_every_language(self):
+        page = (state.ROOT / 'friday' / 'ui' / 'window.js').read_text(encoding='utf-8')
+        for language, entry in LANGUAGES.items():
+            for name, voice in entry['voices'].items():
+                if f"{name}: 'Man." in page or f"{name}: 'Woman." in page:
+                    self.assertEqual(f"{name}: 'Man." in page, name in MEN, name)
+                for other in LANGUAGES:
+                    chosen = voice_for(other, voice)
+                    self.assertEqual(next(n for n, v in LANGUAGES[other]['voices'].items() if v == chosen) in MEN, name in MEN, (language, name, other))
+
+    def test_the_window_the_command_and_the_voice_have_the_same_limits(self):
+        from friday import app, cli
+        forget(self, state.CONFIG, state.LAST_GOOD)
+        window = app.Asked(mock.Mock())
+        with mock.patch('builtins.print'):
+            for _ in range(5):
+                cli.speed('faster')
+            cli.follow_up(20)
+            self.assertRaises(SystemExit, cli.follow_up, 99)
+        fastest = state.load_config()['speed']
+        self.assertEqual(fastest, state.LIMITS['speed'][1])
+        self.assertIsNone(window.change('speed', fastest))
+        self.assertTrue(window.change('speed', fastest + 1))
+        self.assertEqual(app.picture()['limits'], state.LIMITS)
+        self.assertEqual((fastest - state.LIMITS['speed'][0]) % 4, 0)   # the steps of the slider in window.js meet both ends and 0
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,142 @@
+"""The sending part of the background program: the keys that start, send and throw away a recording, and what became of the message."""
+import threading
+import time
+
+import numpy as np
+
+from friday import recording, state, stt, voice, window
+from friday.state import open_questions
+from friday.wake import RATE
+
+SHORT_ANSWER = 4         # seconds of speech; Claude Code does not send fewer than three words by itself
+TRANSCRIPT_SECONDS = 2.5
+RECORDING_STARTS = 3     # seconds after the key in which Claude Code must have opened the microphone; Windows shows it after about 0.3
+TAKEN_SECONDS = 20       # a message that Claude Code has not taken by then will not come; hook.py waits as long
+LOAD_SECONDS = 60        # until speech-to-text is in memory
+
+
+def in_background(work, *details):
+    def run():
+        try:
+            work(*details)
+        except Exception as error:
+            state.log(f'{work.__name__} failed: {error!r}')
+    threading.Thread(target=run, daemon=True).start()
+
+
+class Sending:
+    """A part of `Listener`, which holds everything that is shared with the listening and the speaking half."""
+
+    def open_microphone(self):
+        """In private mode Friday records by itself, so Claude Code's voice input stays closed."""
+        self.recorded, self.since_key = None, 0.0
+        return self.private or window.press()
+
+    # Does Claude Code really record?
+
+    def records_now(self):
+        """Whether Claude Code in the window you talk to has a microphone open. None when Windows does not tell."""
+        programs = recording.programs()
+        return None if programs is None else any(window.belongs_to(self.target, program) for program in programs)
+
+    def watch_recording(self, block):
+        """With words already in Claude Code's box, Space types a space. Then nothing may be sent, and you should know it soon."""
+        if self.private or self.recorded:
+            return
+        self.since_key += len(block) / RATE
+        now = self.records_now()
+        if now:
+            self.recorded = True
+        elif now is False and self.since_key >= RECORDING_STARTS:
+            self.not_recording()
+
+    def not_recording(self):
+        """No key at all: Enter would send what you have written there, and Escape would stop Claude's work."""
+        state.log('Claude Code did not record; is there something in its input box? Nothing was sent')
+        chat, self.talking = self.conversation, False
+        if chat.called:
+            self.explain('box_not_empty', again=False)
+        elif chat.spoke:
+            state.queue_speech(phrase='box_not_empty')
+        else:
+            voice.tone(300)
+        chat.drop()
+
+    def cancel_recording(self):
+        """Claude Code records until a key ends it, for up to ten minutes and also behind another window, so it is not simply left alone."""
+        if self.records_now() is False:   # Escape would stop Claude's work instead
+            return
+        here = window.claude_window() == self.target
+        if not here and self.target and self.config['any_window'] and not window.touched(window.TYPING_KEYS):
+            here = window.go_to_claude(self.target) == self.target
+        if here:
+            window.press(window.VK_ESCAPE)
+        else:   # you are typing somewhere else: do not take the keyboard away
+            state.log('Claude Code may still be recording; look for its red REC')
+
+    # Your message
+
+    def message_goes(self, who):
+        """The next prompt in Claude Code is this message, see `hook.who_spoke`. Returns its number."""
+        self.message += 1
+        state.write_atomic(state.VOICE_TURN, who)
+        return self.message
+
+    def follow_message(self, number, target, short=False):
+        """Until Claude Code has taken your message. When it never does, a prompt that you type later must not count as spoken.
+        Presses Enter for a `short` one, such as a "yes", which Claude Code writes down but does not send."""
+        time.sleep(0.3)
+        window.touched(window.TYPING_KEYS)   # Friday's own keys
+        began = time.monotonic()
+        while state.VOICE_TURN.exists() and self.message == number:
+            waited = time.monotonic() - began
+            if window.touched(window.WRITING_KEYS) and window.claude_window() == target:
+                self.message_is_lost('you are typing in Claude Code')
+            elif waited >= TAKEN_SECONDS:
+                self.message_is_lost('Claude Code did not take it')
+            elif short and window.touched(window.SENDING_KEYS):   # you did it yourself
+                short = False
+            elif short and waited >= TRANSCRIPT_SECONDS:
+                short = False
+                if window.claude_window() == target and not open_questions():
+                    window.press(window.VK_RETURN)
+            time.sleep(0.05)
+
+    @staticmethod
+    def message_is_lost(why):
+        state.log(f'your message does not count as sent any more: {why}')
+        state.remove(state.VOICE_TURN)
+        state.remove(state.MANNER)
+
+    def send_private(self, audio, owner, who):
+        """Writes the words of known voices into Claude Code."""
+        until = time.monotonic() + LOAD_SECONDS
+        while self.transcriber is None:
+            if time.monotonic() > until:
+                state.log('nothing was written: speech-to-text on this computer did not start')
+                voice.tone(300)
+                return
+            time.sleep(0.1)
+        text = self.transcriber.text(stt.only_known(audio, owner))
+        why = 'not_caught' if not text else 'answer_first' if open_questions() else 'window_changed' if not self.back_to_target() else None
+        if why:
+            state.log('nothing was written: ' + ('no words were understood' if not text else 'another window or a question is open'))
+            state.queue_speech(phrase=why, again=why != 'answer_first')   # it was your voice, so you should know
+            return
+        number, target = self.message_goes(who), self.target
+        if not window.type_text(text):
+            self.message_is_lost('Windows refused the keys')
+            voice.tone(300)
+            return
+        time.sleep(0.15)  # a terminal takes an Enter that comes at once for part of a pasted text
+        window.press(window.VK_RETURN)
+        self.follow_message(number, target)
+
+    def send(self, chat, stopped):
+        """The key that ends the recording also sends it. `stopped`: it ended by itself, then your words wait in the box for Enter."""
+        if self.private:
+            in_background(self.send_private, np.concatenate(chat.recording), chat.owner, chat.owner.who)
+            return
+        number = self.message_goes(chat.owner.who)
+        window.press(window.VK_RETURN if stopped else window.VK_SPACE)
+        in_background(self.follow_message, number, self.target, chat.owner.seconds < SHORT_ANSWER and self.recorded is True and not stopped)

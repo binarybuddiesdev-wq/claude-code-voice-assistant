@@ -12,7 +12,9 @@ KEY_UP, UNICODE = 0x0002, 0x0004
 VK_RETURN = 0x0D
 SW_RESTORE = 9
 ANSWER_KEYS = (VK_RETURN, VK_ESCAPE, *range(0x31, 0x3A), *range(0x61, 0x6A))   # Enter, Esc, 1 to 9
-TYPING_KEYS = (0x08, VK_RETURN, VK_SPACE, *range(0x30, 0x5B), *range(0x60, 0x70), *range(0xBA, 0xE0))
+SENDING_KEYS = (VK_RETURN, VK_SPACE)
+WRITING_KEYS = (0x08, *range(0x30, 0x5B), *range(0x60, 0x70), *range(0xBA, 0xE0))
+TYPING_KEYS = (*SENDING_KEYS, *WRITING_KEYS)
 
 
 class _Process(ctypes.Structure):
@@ -104,6 +106,19 @@ def holds(window, claude):
             return True
         seen.add(claude)
         claude = found[claude][0]
+    return False
+
+
+def belongs_to(window, program):
+    """Whether this program was started, by whatever steps, from this window."""
+    if not window:
+        return False
+    found, seen, host = processes(), set(), _process_of(window)
+    while program in found and program not in seen:
+        if program == host:
+            return True
+        seen.add(program)
+        program = found[program][0]
     return False
 
 

@@ -1,0 +1,30 @@
+---
+name: friday-upgrade
+description: Use when updating, adding or removing one of Friday's Python libraries, when GitHub's Dependabot opened a pull request for Friday, or when a library has a known security hole. Covers what to read, the fingerprints, and what the tests cannot show.
+---
+
+# Newer libraries for Friday
+
+Friday works without them. A reason is a security hole, a fault that hurts the user, or a new Python version. "There is a newer one" is not enough by itself.
+
+1. **Start clean:** nothing uncommitted, `venv\Scripts\python tools\check.py` good. Note `git rev-parse --short HEAD` as the way back.
+2. **Read what changed** between the two versions, at the library's own page. No notes found means "unknown", not "safe". Ask the user before a new first number, and
+   for every one of these, because the tests use stand-ins for them:
+
+| Library | What only the user can try |
+|---|---|
+| `sounddevice` | Calling, talking, plugging in a headset, after sleep |
+| `onnxruntime`, `numpy` | Wake name and voice check: distances and likeness in the log must stay as they were |
+| `edge-tts`, `miniaudio`, `piper-tts` | Hearing an answer, also without internet |
+| `pywebview`, `pythonnet` | The window opens, and its buttons work |
+| `cryptography` | Restoring an **older** backup |
+| `sherpa-onnx` | Private mode |
+
+3. **Try it apart:** a new `venv` in a temporary folder, never the user's own first.
+4. **`requirements.txt`:** the exact version, and the SHA-256 fingerprints of the Windows files from `https://pypi.org/pypi/<name>/<version>/json`, never of a file you only
+   downloaded. Every library that it brings along needs its line, too. `--require-hashes` refuses the rest. Never leave out a fingerprint to get through.
+5. **`tools\check.py`** in the new `venv`.
+6. **Hand it over:** `friday off`, `install.cmd --files-only`, and `friday on` only if it was on before. Tell the user what to try from the table, and how to go back.
+
+Adding a library: first look whether Python itself or one that is already there can do it. Each one is more to trust. `hook.py` and all that it loads may use none.
+A pull request of Dependabot is a suggestion: the same steps, and the user decides.

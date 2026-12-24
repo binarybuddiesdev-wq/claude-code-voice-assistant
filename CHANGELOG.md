@@ -2,7 +2,31 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, evening
+## 24 December 2026, night
+
+**Fixed**
+- Words that were already in Claude Code's box could be sent, or your spoken message got lost without a word. Friday now knows whether Claude Code really records, and tells you when not.
+- Signs such as `&` or `%` in a `friday` command could start another program. The command is now a real program, `friday.exe`.
+- A damaged settings file, or damaged notes about your way of talking, kept Friday from starting or made it deaf. The last good settings come back, and the damaged file is kept.
+- Permission by voice: searching a whole folder for lines, looking outside the project, and changing settings files or hidden files now need the keyboard. A search is called a search.
+- A reminder that no voice could say was lost. It stays now and is tried again. Forgetting one removes only that one, and "remind me again" works with a full list.
+- A prompt that you typed soon after a lost spoken message counted as spoken.
+- More private details are kept from the speech service: OTPs and PINs, folders of other systems, links without `https://`, keys.
+- Notes that were saved at the same moment could get lost. A list of saved names that was damaged is made again from the recordings.
+- From Pooja to another language gave a man's voice.
+- The app, the command and the voice have the same limits for speed and pauses. New: `friday follow-up 20`.
+- Turning off is in the log. `friday uninstall` goes on when Friday does not stop in time, and tidies the PATH.
+- A backup is kept out of Git and out of the zip for another computer, which now has the settings for GitHub in it.
+
+**For whoever works on it**
+- `tools/check.py`: a code checker and all tests with one command, the same here and on GitHub. A quick part of it can run before each commit.
+- Tests for the rules that stood only in the guides: which part may load which, the size of the files, the skills, and no private data in the project.
+- Two more skills for Claude: review and upgrade.
+- Once a month GitHub suggests newer libraries in one pull request.
+- GitHub tests with Python 3.12, 3.13 and 3.14.
+- One new library, `distlib`, which makes `friday.exe`.
+
+## 24 December 2026, evening (`dc04694`)
 
 **New**
 - The app's Help page: "That was me" teaches Friday a call that it just missed, and "Is everything all right?" checks the microphone, the name, your voice, Claude Code and the

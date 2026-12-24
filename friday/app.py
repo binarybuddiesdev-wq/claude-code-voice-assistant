@@ -25,9 +25,6 @@ WIDGET = 344, 176
 EDGE = 20
 COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
 SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice', 'quiet'}
-OPTIONS = {**state.CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'),
-           'listen_to': ('me', 'friends', 'everyone')}
-NUMBERS = {'speed': (-30, 30), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30)}
 RECORDINGS = {'name', 'also', 'friend', 'me', 'answers'}
 LONGEST_NAME = 40
 user32 = ctypes.windll.user32
@@ -37,8 +34,8 @@ user32 = ctypes.windll.user32
 
 def _saved_names():
     try:
-        return list(json.loads((state.HOME / 'names' / 'list.json').read_text(encoding='utf-8')).values())
-    except (OSError, ValueError):
+        return [name for name in json.loads((state.HOME / 'names' / 'list.json').read_text(encoding='utf-8')).values() if isinstance(name, str)]
+    except (OSError, ValueError, AttributeError):
         return []
 
 
@@ -48,7 +45,7 @@ def picture():
     config, has_key = state.load_config(), sarvam.has_key()
     voices = {language: [[name, sarvam.is_one(voice) and not has_key] for name, voice in entry['voices'].items()] for language, entry in LANGUAGES.items()}
     config['voice'] = next((name for name, voice in LANGUAGES[config['language']]['voices'].items() if voice == config['voice']), '')
-    return {**config, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
+    return {**config, 'limits': state.LIMITS, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
             'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': style.notes(), 'heard': list(heard.words().items()),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
             'startup': startup.enabled(), 'has_key': has_key,
@@ -83,6 +80,8 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'the (online|Sarvam) voice did not answer', 'ignored', 'Another voice spoke', 'The chosen one did not answer.'),
     (r'something sounded like my name, but not in your voice', 'missed', 'Not your voice', 'It sounded like my name, so I stayed quiet.'),
     (r'you were still talking when I sent it', 'learned', 'Sent too early', 'I will wait a little longer for you from now on.'),
+    (r'Claude Code did not record', 'ignored', 'Not sent', 'Something may have been in the input box already. Send it or clear it first.'),
+    (r'your message does not count as sent', 'ignored', 'Not sent', 'Claude Code did not take the message.'),
     (r'you cancelled the work', 'sent', 'Cancelled', 'I stopped what Claude was doing.'),
     (r'a reminder was due', 'answered', 'Reminder', 'I said it aloud.'),
     (r'learned from a call that you said', 'learned', 'Learned your call', 'You told me that it was you.'),
@@ -140,11 +139,11 @@ class Asked:
         """Changes one setting. Returns the words to show when that was not possible."""
         if setting in SWITCHES and isinstance(value, bool):
             state.save_config(**{setting: value})
-        elif setting in OPTIONS and value in OPTIONS[setting]:
+        elif setting in state.OPTIONS and value in state.OPTIONS[setting]:
             if setting == 'listen_to' and value != 'everyone' and not (state.HOME / 'voiceprint.npy').exists():
                 return 'I need to learn your voice first.'
             state.save_config(**{setting: value}, **({'widget_place': None} if setting == 'corner' else {}))
-        elif setting in NUMBERS and type(value) in (int, float) and NUMBERS[setting][0] <= value <= NUMBERS[setting][1]:
+        elif setting in state.LIMITS and state.fits(setting, value):
             state.save_config(**{setting: round(value) if setting == 'speed' else value})   # the voices know only whole per cents
         elif setting in ('quiet_from', 'quiet_until') and re.fullmatch(state.CLOCK, str(value)):
             state.save_config(**{setting: value})
@@ -222,7 +221,7 @@ class Asked:
         return [[day, [list(line.groups()) for line in reversed(noted) if line]] for day, noted in reversed(lines)]
 
     def reminders(self):
-        return {'waiting': [[time.strftime('%a %d %b, %H:%M', time.localtime(at)), text, every] for at, text, every in reminders.waiting()], 'last': reminders.last_said()}
+        return {'waiting': [[time.strftime('%a %d %b, %H:%M', time.localtime(at)), text, every, at] for at, text, every in reminders.waiting()], 'last': reminders.last_said()}
 
     def remind(self, at, text, every):
         if not re.fullmatch(state.CLOCK, str(at)) or reminders.add(str(at), str(text), str(every)) is None:
@@ -231,8 +230,8 @@ class Asked:
     def snooze(self):
         return 'I will say it again in ten minutes.' if reminders.snooze() else 'There is nothing to repeat.'
 
-    def forget_reminder(self, text):
-        reminders.forget(str(text))
+    def forget_reminder(self, text, at):
+        reminders.forget(str(text), at if type(at) in (int, float) else 0)
 
     # Words
 
@@ -256,7 +255,7 @@ class Asked:
     def check(self):
         """In a program of its own, because it opens the microphone."""
         try:
-            done = subprocess.run(state.python('command', 'check', '--json'), stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+            done = subprocess.run(state.python('command', 'check', '--json'), stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', timeout=60, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
             return json.loads(done.stdout)
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             state.log(f'the check failed: {type(error).__name__}')

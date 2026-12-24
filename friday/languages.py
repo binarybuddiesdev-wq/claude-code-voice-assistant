@@ -3,7 +3,7 @@ import re
 
 LANGUAGES = {
     'telugu': {
-        'voices': {'shruti': 'te-IN-ShrutiNeural', 'mohan': 'te-IN-MohanNeural',  # female, male, female...
+        'voices': {'shruti': 'te-IN-ShrutiNeural', 'mohan': 'te-IN-MohanNeural',
                    'ava': 'en-US-AvaMultilingualNeural',  # an English speaker's voice: sounds robotic in Telugu
                    'tarun': 'sarvam:tarun_te_narration', 'kavitha': 'sarvam:kavitha_te_conversation',  # need a key, see sarvam.py
                    'pooja': 'sarvam:pooja_te_conversation'},
@@ -42,6 +42,8 @@ LANGUAGES = {
         'not_caught': 'మీ మాట వినిపించలేదు. Tone తర్వాత చెప్పండి.',
         'not_known': 'మీ voice గుర్తుపట్టలేకపోయాను. Tone తర్వాత ఇంకోసారి చెప్పండి.',
         'window_changed': 'మధ్యలో window మారిపోయింది. ఇంకోసారి చెప్పండి.',
+        'box_not_empty': 'Input box లో ఇప్పటికే ఏదో రాసి ఉన్నట్టుంది. దాన్ని send చేయండి లేదా తీసేయండి, తర్వాత మళ్ళీ పిలవండి.',
+        'settings_mended': 'నా settings file పాడైంది. ముందు ఉన్న మంచి settings తిరిగి పెట్టాను, ఒకసారి check చేయండి.',
         'open_claude': 'Claude Code open చేసి, మళ్ళీ పిలవండి.',
         'task_done': 'మీ పని అయిపోయింది. ఒకసారి చూడండి.',
         'task_failed': 'ఏదో problem వచ్చి మధ్యలో ఆగిపోయింది. Screen ఒకసారి చూడండి.',
@@ -56,6 +58,7 @@ LANGUAGES = {
         'nothing_to_snooze': 'మళ్ళీ గుర్తు చేయడానికి ఇప్పుడు reminder ఏదీ లేదు.',
         'may_look': 'ఒక file చూడడానికి permission కావాలి. ఇవ్వనా, వద్దా?',
         'may_look_outside': 'ఈ project బయట ఉన్న ఒక file చూడాలి. Permission ఇస్తారా, వద్దా?',
+        'may_search': 'ఈ project files లో వెతకాలి. Permission ఇస్తారా, వద్దా?',
         'may_edit': 'ఈ project లో ఒక file మార్చాలి. Permission ఇస్తారా, వద్దా?',
         'may_run': 'ఈ project tests run చేయాలి. Permission ఇస్తారా, వద్దా?',
         'learn_answer': 'ఇప్పుడు answers నేర్చుకుంటాను. ప్రతి tone తర్వాత {name} అని చెప్పండి, {times} సార్లు.',
@@ -103,6 +106,8 @@ LANGUAGES = {
         'not_caught': "I didn't hear a message. Go ahead after the tone.",
         'not_known': "I wasn't sure that was your voice. Say it again after the tone.",
         'window_changed': 'The window changed while you spoke. Say it once more.',
+        'box_not_empty': 'There may already be something in the input box. Send it or clear it, then call me again.',
+        'settings_mended': 'My settings file was damaged. I went back to the last good settings, please check them.',
         'open_claude': 'Open Claude Code first, then call me again.',
         'task_done': "Your task is finished. Have a look when you're ready.",
         'task_failed': 'Something went wrong, and I had to stop. Please check the screen.',
@@ -117,6 +122,7 @@ LANGUAGES = {
         'nothing_to_snooze': 'There is no reminder to repeat right now.',
         'may_look': "I need to look at a file. Can I go ahead?",
         'may_look_outside': 'I need to look at a file outside this project. Is that okay?',
+        'may_search': 'I need to search the files in this project. Can I go ahead?',
         'may_edit': "I need to change a file in this project. Can I go ahead?",
         'may_run': "I need to run this project's own checks. Can I go ahead?",
         'learn_answer': 'Let me learn your answers. After each tone, say {name}. {times} times in all.',
@@ -160,6 +166,8 @@ LANGUAGES = {
         'not_caught': 'आपकी बात सुनाई नहीं दी। Tone के बाद बोलिए।',
         'not_known': 'आपकी voice पहचान नहीं पाई। Tone के बाद फिर से बोलिए।',
         'window_changed': 'बीच में window बदल गई। एक बार फिर बोलिए।',
+        'box_not_empty': 'लगता है input box में पहले से कुछ लिखा है। उसे send कीजिए या हटाइए, फिर मुझे बुलाइए।',
+        'settings_mended': 'मेरी settings file खराब हो गई थी। पिछली ठीक settings वापस लगा दी हैं, एक बार देख लीजिए।',
         'open_claude': 'पहले Claude Code खोलिए, फिर बुलाइए।',
         'task_done': 'आपका काम हो गया। एक बार देख लीजिए।',
         'task_failed': 'कुछ गड़बड़ हो गई और काम रुक गया। Screen देख लीजिए।',
@@ -174,6 +182,7 @@ LANGUAGES = {
         'nothing_to_snooze': 'अभी दोहराने के लिए कोई reminder नहीं है।',
         'may_look': 'मुझे एक file देखनी है। Permission दें?',
         'may_look_outside': 'इस project के बाहर की एक file देखनी है। Permission दें?',
+        'may_search': 'इस project की files में कुछ ढूँढना है। Permission दें?',
         'may_edit': 'इस project की एक file बदलनी है। Permission दें?',
         'may_run': 'इस project के tests चलाने हैं। Permission दें?',
         'learn_answer': 'मैं आपके answers सीखूँगी। हर tone के बाद {name} बोलिए, कुल {times} बार।',
@@ -217,6 +226,8 @@ LANGUAGES = {
         'not_caught': 'நீங்க சொன்னது கேட்கலை. Tone-க்கு அப்புறம் சொல்லுங்க.',
         'not_known': 'உங்க voice தெரியலை. Tone-க்கு அப்புறம் மறுபடி சொல்லுங்க.',
         'window_changed': 'நடுவுல window மாறிடுச்சு. இன்னொரு தடவை சொல்லுங்க.',
+        'box_not_empty': 'Input box-ல ஏற்கனவே ஏதோ எழுதியிருக்கு போல. அதை send பண்ணுங்க, இல்லைன்னா அழிச்சுட்டு, மறுபடியும் கூப்பிடுங்க.',
+        'settings_mended': 'என் settings file கெட்டுப்போயிடுச்சு. முன்னாடி இருந்த நல்ல settings-ஐ திரும்ப வெச்சிருக்கேன், ஒரு தடவை பாருங்க.',
         'open_claude': 'முதல்ல Claude Code open பண்ணி, மறுபடி கூப்பிடுங்க.',
         'task_done': 'உங்க வேலை முடிஞ்சது. ஒரு முறை பாருங்க.',
         'task_failed': 'ஏதோ problem வந்து வேலை நின்னுடுச்சு. Screen-ஐ பாருங்க.',
@@ -231,6 +242,7 @@ LANGUAGES = {
         'nothing_to_snooze': 'மறுபடியும் சொல்ல இப்போ எந்த reminder-உம் இல்ல.',
         'may_look': 'ஒரு file பார்க்கணும். Permission தரலாமா?',
         'may_look_outside': 'இந்த project-க்கு வெளியே உள்ள ஒரு file பார்க்கணும். Permission தரீங்களா?',
+        'may_search': 'இந்த project files-ல தேடணும். Permission தரலாமா?',
         'may_edit': 'இந்த project-ல ஒரு file மாத்தணும். Permission தரலாமா?',
         'may_run': 'இந்த project tests run பண்ணணும். Permission தரலாமா?',
         'learn_answer': 'உங்க answers கத்துக்கிறேன். ஒவ்வொரு tone-க்கும் பிறகு {name} என்று சொல்லுங்க, {times} முறை.',
@@ -274,6 +286,8 @@ LANGUAGES = {
         'not_caught': 'ನಿಮ್ಮ ಮಾತು ಕೇಳಿಸಲಿಲ್ಲ. Tone ಆದ ಮೇಲೆ ಹೇಳಿ.',
         'not_known': 'ನಿಮ್ಮ voice ಗೊತ್ತಾಗಲಿಲ್ಲ. Tone ಆದ ಮೇಲೆ ಮತ್ತೆ ಹೇಳಿ.',
         'window_changed': 'ಮಧ್ಯದಲ್ಲಿ window ಬದಲಾಯಿತು. ಇನ್ನೊಂದು ಸಲ ಹೇಳಿ.',
+        'box_not_empty': 'Input box ನಲ್ಲಿ ಈಗಾಗಲೇ ಏನೋ ಬರೆದಿರೋ ಹಾಗಿದೆ. ಅದನ್ನ send ಮಾಡಿ ಇಲ್ಲಾ ಅಳಿಸಿ, ಆಮೇಲೆ ಮತ್ತೆ ಕರೆಯಿರಿ.',
+        'settings_mended': 'ನನ್ನ settings file ಹಾಳಾಗಿತ್ತು. ಮುಂಚೆ ಇದ್ದ ಸರಿಯಾದ settings ಮತ್ತೆ ಹಾಕಿದ್ದೀನಿ, ಒಂದು ಸಲ ನೋಡಿ.',
         'open_claude': 'ಮೊದಲು Claude Code open ಮಾಡಿ, ಮತ್ತೆ ಕರೆಯಿರಿ.',
         'task_done': 'ನಿಮ್ಮ ಕೆಲಸ ಮುಗಿಯಿತು. ಒಂದು ಸಲ ನೋಡಿ.',
         'task_failed': 'ಏನೋ problem ಬಂದು ಕೆಲಸ ನಿಂತುಹೋಯಿತು. Screen ನೋಡಿ.',
@@ -288,6 +302,7 @@ LANGUAGES = {
         'nothing_to_snooze': 'ಮತ್ತೆ ಹೇಳೋಕೆ ಈಗ ಯಾವ reminder ಕೂಡ ಇಲ್ಲ.',
         'may_look': 'ಒಂದು file ನೋಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
         'may_look_outside': 'ಈ project ಹೊರಗಿನ ಒಂದು file ನೋಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
+        'may_search': 'ಈ project files ನಲ್ಲಿ ಹುಡುಕಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
         'may_edit': 'ಈ project ನಲ್ಲಿ ಒಂದು file ಬದಲಾಯಿಸಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
         'may_run': 'ಈ project tests run ಮಾಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
         'learn_answer': 'ನಿಮ್ಮ answers ಕಲಿಯುತ್ತೇನೆ. ಪ್ರತಿ tone ಆದ ಮೇಲೆ {name} ಅಂತ ಹೇಳಿ, {times} ಸಲ.',
@@ -295,8 +310,9 @@ LANGUAGES = {
         'answers_alike': 'ಎರಡೂ answers ಒಂದೇ ತರ ಕೇಳಿಸಿತು. ಬೇರೆ ಪದಗಳಿಂದ ಮತ್ತೆ try ಮಾಡೋಣ.',
     },
 }
-FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'open_claude',
-         'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'cancelled', 'nothing_to_cancel', 'snoozed', 'nothing_to_snooze', 'may_look', 'may_look_outside', 'may_edit', 'may_run')
+MEN = {'mohan', 'tarun', 'andrew', 'brian', 'prabhat', 'madhur', 'valluvar', 'gagan'}   # the other voices are women
+FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'box_not_empty', 'settings_mended', 'open_claude',
+         'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'cancelled', 'nothing_to_cancel', 'snoozed', 'nothing_to_snooze', 'may_look', 'may_look_outside', 'may_search', 'may_edit', 'may_run')
 
 # What you can say to Friday itself. Only a message that is nothing but one of these counts; the rest goes to Claude.
 COMMANDS = {
@@ -338,12 +354,9 @@ def rate_for(voice, language, speed=0):
 
 def voice_for(language, current):
     """The new language's voice that matches the current one: female stays female, male stays male."""
-    wanted = list(LANGUAGES[language]['voices'].values())
-    for entry in LANGUAGES.values():
-        known = list(entry['voices'].values())
-        if current in known:
-            return wanted[known.index(current) % 2]
-    return wanted[0]
+    name = next((name for entry in LANGUAGES.values() for name, voice in entry['voices'].items() if voice == current), None)
+    voices = LANGUAGES[language]['voices']
+    return next(voice for other, voice in voices.items() if (other in MEN) == (name in MEN))
 
 
 def find_voice(name, language):

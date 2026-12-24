@@ -33,7 +33,7 @@ def download(report=print):
             break
         request = urllib.request.Request(SOURCE, headers={'Range': f'bytes={done}-'})
         try:
-            with urllib.request.urlopen(request, timeout=30) as answer:
+            with urllib.request.urlopen(request, timeout=30) as answer:   # noqa: S310  the address is fixed, above
                 done = done if answer.status == 206 else 0   # otherwise it sends everything again from the beginning
                 size = done + int(answer.headers['Content-Length'])
                 with archive.open('ab' if done else 'wb') as file:

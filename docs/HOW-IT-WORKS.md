@@ -8,11 +8,13 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 2. **wake.py** compares the sound with your three recordings of the name and with some of your real calls. Nothing is sent while it waits. Once **tuning.py**
    knows how your calls sound, a similar sound in another voice is ignored, however much it sounds like the name. A second call within ten seconds always counts.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
-   The red REC appears. Two tones tell you to speak.
+   The red REC appears. Two tones tell you to speak. **recording.py** asks Windows' sound system whether Claude Code really has the microphone open. It has not when there are
+   words in its box already, because Space then types a space: Friday says so and presses nothing more.
 4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. **turn.py** judges whether your sentence sounds finished.
    How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
    a message was sent, tuning.py makes these longer.
-5. When you stop, Friday presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead.
+5. When you stop, **sending.py** presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead. It then watches until Claude Code has taken the
+   message, so that a prompt which you type later is never taken for a spoken one.
 6. Claude Code runs **hook.py** for each prompt. It adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
    (**heard.py**), what is known about how you talk (**style.py**), and signs of the moment: you spoke differently from usual, had to say it again, called from
    another program, or it is late. Claude judges your mood from your words together with these signs. If Claude was still busy, the listener presses Claude Code's "send now" keys.
@@ -35,7 +37,8 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | File in `friday/` | What it does |
 |---|---|
 | `run.py` | The only way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener` and `app` |
-| `listener.py`, `speaking.py` | The background program: when to listen, send and recover; what to say next, and what a spoken command does |
+| `listener.py`, `sending.py`, `speaking.py` | The background program: when to listen and recover; the keys that start, send and throw away a recording; what to say next, and what a spoken command does |
+| `recording.py` | Which programs have a microphone open now, from Windows' sound system |
 | `wake.py` | The wake name, saved names, speech detection, the class `Conversation` |
 | `speaker.py` | Voiceprints: you, friends, everybody else |
 | `turn.py` | Did the sentence end? |
@@ -47,6 +50,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | `window.py` | Windows, keys, processes |
 | `app.py`, `live.py`, `ui/` | The app window and the optional widget; its live picture of the sound |
 | `cli.py`, `teaching.py`, `upkeep.py` | The `friday` command: its small settings; names, voices, yes and no; setup, on, off, backup, removal |
+| `shim.py` | Makes `friday.exe`, the command itself, with the same tool that pip uses |
 | `checkup.py`, `missed.py` | `friday check`; calls that just failed, for "That was me" |
 | `claude_settings.py` | Adds Friday to `~/.claude/settings.json` and takes it out again |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
@@ -59,26 +63,51 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 
 `models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB model of private mode.
 
+## Who may use whom
+
+```mermaid
+flowchart TD
+  hook["hook.py: called by Claude Code"] --> small
+  app["app.py: the window"] --> small
+  cli["cli.py: the friday command"] --> small
+  listener["listener.py: the background program"] --> sound
+  app -. only when needed .-> sound
+  cli -. only when needed .-> sound
+  sound["sound and models: wake, speaker, turn, voice, stt"] --> small
+  small["small parts: settings, languages, notes, permission, window"] --> state["state.py"]
+```
+
+`tests/test_rules.py` checks this, so it cannot slip:
+
+- The hook runs on every prompt, so all that it loads is Python's own library.
+- The window and the command load sound and models only inside the function that needs them. Otherwise they would start slowly.
+- No two files load each other, and nobody uses `app.py`, `cli.py` or `run.py` as a library.
+- The programs talk to each other through small files in your data folder (`state.py`), not directly. So one can stop or crash without the others.
+- No program file is longer than 600 lines.
+
 ## What the installer changes outside this folder
 
 | Where | What |
 |---|---|
 | `%USERPROFILE%\.friday-voice` | Voice data, settings, log, backups |
 | `%USERPROFILE%\.claude\settings.json` | Hooks. While Friday is on, also voice input in "tap" mode; your own voice setting comes back when it goes off |
-| `%USERPROFILE%\.local\bin` | The `friday` command; the folder is added to your PATH |
+| `%USERPROFILE%\.local\bin` | The `friday` command (`friday.exe`); the folder is added to your PATH. `friday uninstall` takes the folder out again only when nothing else is in it |
 | Start menu, and the start list of your Windows account if you agreed | An entry with the name you gave |
 
 ## Working on it
 
-- Tests: `venv\Scripts\python tools\run_tests.py` runs them all in four groups at the same time (or one after the other: `venv\Scripts\python -m unittest discover tests`). They use their own temporary folder and never your voice data.
+- **Before a commit:** `venv\Scripts\python tools\check.py` runs the code checker (rules in `ruff.toml`) and all tests. It needs one more library:
+  `venv\Scripts\python -m pip install --require-hashes -r tools\requirements.txt`. With `--quick` it takes a few seconds. `git config core.hooksPath .githooks`, once in
+  this folder, makes git do that before each commit.
+- Only the tests: `venv\Scripts\python tools\run_tests.py` runs them all in four groups at the same time (or one after the other: `venv\Scripts\python -m unittest discover tests`). They use their own temporary folder and never your voice data.
 - To try a change by hand without touching your own data, set the environment variable `FRIDAY_HOME` to an empty folder first. Then Claude Code's settings, the Start
   menu, the `friday` command and the start list stay as they are, too. `friday protect` still changes who may write to the folder it is run from.
 - One test presses a real key (F24, which no program uses). It is skipped unless you ask for it: set `FRIDAY_REAL_KEYS` to 1 first.
-- After every push GitHub runs the same tests on a fresh Windows computer (`.github/workflows/tests.yml`, the Actions tab). It gets no voice data and no keys.
+- After every push GitHub runs the same check on fresh Windows computers with Python 3.12, 3.13 and 3.14 (`.github/workflows/tests.yml`, the Actions tab). It gets no voice data and no keys.
 - `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data. The window is in front for half a minute.
-- Claude finds four skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-release`.
+- Claude finds six skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-review`, `friday-upgrade`, `friday-release`.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
   `npm install three@0.188 esbuild`, copy `src/wall.js` there, then
   `npx esbuild wall.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline`, and copy `out.js` over `friday/ui/wall.js`.
-- A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`.
+- A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.

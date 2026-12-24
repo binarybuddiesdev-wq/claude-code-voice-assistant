@@ -19,6 +19,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Friday" |
 | Your words appear in the input box but are not sent, and the log says `that was not a voice I know` | Friday was not sure that it was you. It says so and listens again. Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
 | Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
+| "There may already be something in the input box", and the log says `Claude Code did not record` | Send or clear what is written there, then call again. The box is empty? Press Space in it: the red REC must appear. If not, see the row above |
+| `your message does not count as sent any more` | Claude Code did not take the words, or you began to type. Look into its input box: press Enter if they are there |
 | `the active window changed while you were speaking` | Stay in the Claude Code window until you finish |
 | `Claude Code may still be recording` | You were typing in another window, so Friday did not take the keyboard away. Go to Claude Code and press Escape if you see the red REC |
 | `a permission question came while you were speaking` | Answer it on the screen, then say your message again |
@@ -30,6 +32,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | It cuts you off | Go on talking: it notices and waits longer from then on. If that is not enough: `friday silence 5`, or `friday smart-end off` |
 | It answers in writing but not aloud | `friday replies voice`; it speaks only when *you* spoke. `friday test` checks the wake name, `friday say "hello"` the voice |
 | `is damaged and was left out` | Something Friday had learned by itself could not be read; it learns it again. For a friend's name: `friday friend "Ravi"` once more |
+| "My settings file was damaged" | The last good settings are back. The damaged file is kept beside them in `%USERPROFILE%\.friday-voice`, with `damaged` in its name |
+| `these settings have a value that is not possible` | A setting was changed by hand to something that does not exist. Friday uses the usual value; choose again in the app |
 | Its voice suddenly sounds plain | No internet, or Microsoft's voice service did not answer. The voice on this computer takes over |
 
 ## Microphone
@@ -50,6 +54,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | No matching version of a library | Python is too new for it. Install Python 3.13 or 3.14, delete the `venv` folder, run `install.cmd` again |
 | `DLL load failed` | Install "Microsoft Visual C++ Redistributable" (x64) from Microsoft and try again |
 | `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
+| `friday uninstall` says that it still runs in the background | Everything else is removed. Sign out of Windows once |
 | Friday did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
 | "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it. The button on the Home page always works |
 | It cannot be turned on by voice | It cannot hear while it is off. Use the app or `friday on` |

@@ -106,10 +106,11 @@ In any new terminal, or ask Claude to do it for you.
 | `friday protect` | Let no other account on this computer change Friday's program files (done by the installer) |
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
+| `friday follow-up 20` | How many seconds it listens for you after an answer (5 to 30) |
 | `friday replies voice` / `always` / `never` | When to speak |
 | `friday heard` | Words that speech-to-text gets wrong for you |
 | `friday style` | What is known about how you talk and like your answers |
-| `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` (or `everything`) removes. `--every day`, `weekday` or `week` repeats it, `--snooze 10` says the last one again |
+| `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` removes the next one with these words, `--forget everything` all. `--every day`, `weekday` or `week` repeats it, `--snooze 10` says the last one again |
 | `friday quiet 22:00-07:00` / `on` / `off` | Hours in which Friday speaks only to answer you, and for reminders |
 | `friday check` | Look for problems, with what to do about each |
 | `friday finished today` / `yesterday` / `week` | What the spoken answers reported; `friday finished --forget` deletes it |

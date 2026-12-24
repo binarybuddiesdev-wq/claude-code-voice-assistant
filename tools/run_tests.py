@@ -11,8 +11,9 @@ FOLDER = Path(__file__).resolve().parent.parent / 'tests'
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    names = re.findall(r'^class (\w+)\(unittest\.TestCase\)', (FOLDER / 'test_friday.py').read_text(encoding='utf-8'), flags=re.MULTILINE)
-    running = [subprocess.Popen([sys.executable, '-m', 'unittest', *(f'test_friday.{name}' for name in names[group::GROUPS])], cwd=FOLDER, encoding='utf-8', errors='replace',
+    names = [f'{file.stem}.{name}' for file in sorted(FOLDER.glob('test_*.py'))
+             for name in re.findall(r'^class (\w+)\(unittest\.TestCase\)', file.read_text(encoding='utf-8'), flags=re.MULTILINE)]
+    running = [subprocess.Popen([sys.executable, '-m', 'unittest', *names[group::GROUPS]], cwd=FOLDER, encoding='utf-8', errors='replace',
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env={**os.environ, 'PYTHONUTF8': '1'}) for group in range(GROUPS)]
     good, count = True, 0
     for group in running:

@@ -119,7 +119,7 @@ Even locked, do not put the file in Git or a chat.
 ```powershell
 friday off
 git -C C:\friday-voice pull
-C:\friday-voice\install.cmd --files-only     # new libraries, no questions
+C:\friday-voice\install.cmd --files-only     # new libraries and a new friday command, no questions
 friday on
 ```
 

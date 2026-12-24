@@ -1,10 +1,11 @@
 """What Friday finds out about your way of speaking, from messages that were certainly yours. Numbers and words only, no sound,
 and only on this computer: how your calls sound to the voice check, how you usually talk, and which words are often misheard."""
 import json
+import math
 
 import numpy as np
 
-from friday.state import HOME, write_atomic
+from friday.state import HOME, one_at_a_time, set_aside, write_atomic
 
 FILE = HOME / 'your-way.json'
 KEEP, ENOUGH = 40, 8          # messages remembered; how many it takes before anything is concluded from them
@@ -16,17 +17,41 @@ LEAST = {'speed': 0.22, 'loudness': 5.0, 'pitch': 2.5}   # share, decibels, semi
 WORDS = {'speed': ('faster', 'slower'), 'loudness': ('louder', 'softer'), 'pitch': ('in a higher voice', 'in a lower voice')}
 
 
-def load():
+def _number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _saved():
+    """What is written there, {} when there is nothing yet, or None when it is damaged."""
     try:
         saved = json.loads(FILE.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        saved = {}
-    return {'calls': [], 'manner': [], 'slack': 1.0, **saved}
+    except OSError:
+        return {}
+    except ValueError:
+        return None
+    return saved if isinstance(saved, dict) else None
+
+
+def load():
+    """Only what can be used: a damaged file must not keep Friday from starting."""
+    saved = _saved() or {}
+    calls, manner, slack = (saved.get(part) for part in ('calls', 'manner', 'slack'))
+    return {'calls': [one for one in calls if _number(one)] if isinstance(calls, list) else [],
+            'manner': [one for one in manner if isinstance(one, dict) and all(_number(one.get(part)) for part in LEAST)] if isinstance(manner, list) else [],
+            'slack': slack if _number(slack) else 1.0}
+
+
+def _change(change):
+    """`change` gets what is known and returns what is new in it. The listener learns several things at the same moment."""
+    with one_at_a_time():
+        if _saved() is None:
+            set_aside(FILE)
+        known = load()
+        write_atomic(FILE, json.dumps({**known, **change(known)}))
 
 
 def _keep(kind, value):
-    known = load()
-    write_atomic(FILE, json.dumps({**known, kind: [*known[kind], value][-KEEP:]}))
+    _change(lambda known: {kind: [*known[kind], value][-KEEP:]})
 
 
 # Your calls
@@ -54,9 +79,8 @@ def slack():
 def sent_too_early(too_early):
     """You were still talking, or you were not: how much longer than usual to wait for you."""
     now = slack()
-    new = min(MOST_SLACK, now * MORE_SLACK) if too_early else max(1.0, now * LESS_SLACK)
-    if new != now:
-        write_atomic(FILE, json.dumps({**load(), 'slack': round(new, 3)}))
+    if too_early and now < MOST_SLACK or not too_early and now > 1:
+        _change(lambda _: {'slack': round(min(MOST_SLACK, slack() * MORE_SLACK) if too_early else max(1.0, slack() * LESS_SLACK), 3)})
 
 
 # Your manner
@@ -87,7 +111,7 @@ def measure(audio, rate=16000):
         if talking[i] and smooth[i - 1] < smooth[i] >= smooth[i + 1] and smooth[i] - valley > 2 and i - last > 8:
             peaks, last, valley = peaks + 1, i, smooth[i]
     long = np.lib.stride_tricks.sliding_window_view(audio, 640)[::HOP * 4]
-    pitches = [found for frame, on in zip(long, talking[::4]) if on and (found := _pitch(frame, rate))]
+    pitches = [found for frame, on in zip(long, talking[::4], strict=False) if on and (found := _pitch(frame, rate))]
     if not peaks or len(pitches) < 10:
         return None
     return {'speed': round(peaks / (talking.sum() * HOP / rate), 2), 'loudness': round(float(np.median(level[talking])), 1),

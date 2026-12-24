@@ -4,16 +4,21 @@ from pathlib import Path
 
 from friday.state import ROOT
 
-LOOK, OUTSIDE, EDIT, RUN = 'may_look', 'may_look_outside', 'may_edit', 'may_run'   # names of the spoken questions, see languages.py
+LOOK, OUTSIDE, SEARCH, EDIT, RUN = 'may_look', 'may_look_outside', 'may_search', 'may_edit', 'may_run'   # names of the spoken questions, see languages.py
 SECRET = re.compile(r'(^|[\s\\/._-])(env|secrets?|credentials?|passwords?|passwd|tokens?|(api|secret|private|access)?keys?|key4|logins|id_[a-z0-9]+|npmrc|pypirc|netrc|pgpass|htpasswd|tfstate|tfvars|'
                     r'[a-z]*_history|service[_-]?account|cookies|wallet|login data)([\s\\/.:_-]|$)'
                     r'|\.(pem|pfx|p12|key|kdbx|jks|keystore|ppk|ovpn|gpg|asc)$|[\\/](\.(ssh|aws|azure|gnupg|kube|docker|claude|friday-voice)|gcloud|\.config[\\/]gh)([\\/]|$)', re.IGNORECASE)
 # A change to one of these changes what later runs by itself.
 SETS_UP = re.compile(r'(^|[\\/])(\.git|\.gitattributes|\.gitmodules|\.gitconfig|\.claude|\.cursor|\.windsurf|\.[a-z]+rules|\.[a-z]+rc(\.\w+)*|\.(bash_)?profile|pyproject\.toml|setup\.(py|cfg)|tox\.ini|pytest\.ini|'
-                     r'noxfile\.py|(site|user)customize\.py|conftest\.py|build\.rs|cargo\.toml|\.cargo|(agents|gemini|claude(\.local)?)\.md|\.github|\.circleci|\.gitlab-ci\.yml|jenkinsfile|\.husky|'
+                     r'noxfile\.py|(site|user)customize\.py|conftest\.py|build\.rs|cargo\.toml|\.cargo|(agents|gemini|claude|skill)(\.\w+)?\.md|copilot-instructions\.md|[^\\/]*\.instructions\.md|(manage|tasks|fabfile|dodo|build|wsgi|asgi)\.py|(requirements|constraints)[^\\/]*\.txt|package\.swift|mix\.exs|(knexfile|webpack[^\\/]*)\.\w+|\.github|\.circleci|\.gitlab-ci\.yml|jenkinsfile|\.husky|'
                      r'\.pre-commit-config\.ya?ml|\.vscode|\.idea|\.devcontainer|\.mcp\.json|package\.json|\.pnpmfile\.cjs|pnpm-workspace\.yaml|(gnu)?makefile|justfile|taskfile\.ya?ml|rakefile|gemfile|'
                      r'(gulp|grunt)file\.\w+|vagrantfile|dockerfile(\.\w+)?|(docker-)?compose(\.\w+)*\.ya?ml|gradlew|pom\.xml|cmakelists\.txt)([\\/]|$)'
-                     r'|\.(cmd|bat|ps1|psm1|vbs|vbe|jse|wsf|wsh|hta|sh|exe|com|msi|dll|pyd|pyw|pth|reg|lnk|url|scr|[a-z]*proj|props|targets|gradle(\.kts)?|mk|cmake)$|\.config\.\w+$', re.IGNORECASE)
+                     r'|\.(cmd|bat|ps1|psm1|vbs|vbe|jse|wsf|wsh|hta|sh|exe|com|msi|dll|pyd|pyw|pth|reg|lnk|url|scr|[a-z]*proj|props|targets|gradle(\.kts)?|mk|cmake)$|\.(config|conf|setup)(\.\w+)+$', re.IGNORECASE)
+# Only what is written to be read or worked on. Everything else, such as .yml, .toml, .json, .jar or no ending at all, may be a setting of a tool or a program.
+SOURCE = re.compile(r'\.(py|[cm]?[jt]sx?|css|s[ac]ss|less|html?|vue|svelte|astro|mdx?|rst|txt|tex|csv|tsv|sql|graphql|proto|java|kt|scala|groovy|go|rs|c|h|cc|cpp|hpp|cs|fs|vb|swift|m|mm|rb|php|pl|lua|r|jl|'
+                    r'dart|exs?|erl|hs|clj|elm|zig|nim|sol)$', re.IGNORECASE)
+HIDDEN = re.compile(r'(^|[\\/])\.')   # settings of tools: .vscode, .travis.yml, .zshenv
+ELSEWHERE = re.compile(r'\.\.|(^|[{,])[\\/~]|[A-Za-z]:')   # a search pattern that leaves the project
 # Other ways to write a path, which could hide one of the above: PACKAG~1.JSO, package.json::$DATA, 'package.json.'
 DISGUISED = re.compile(r'~\d|:.*:|^..+:|[. ]([\\/]|$)')
 NETWORK = re.compile(r'(^|[\s=:])[\\/]{2}')   # another computer; opening it hands over your Windows login
@@ -48,6 +53,23 @@ def _inside(path, folder, itself=False):
     return (itself and target == home or home in target.parents) and home != yours and home not in yours.parents and home.parent != home
 
 
+def _search(tool, details, path, folder):
+    """Names of files, or lines of one file. Lines out of a whole folder could show anything in it, so they stay on the keyboard, and so does every place outside."""
+    if not folder or not _inside(path or '.', folder, itself=True) or ELSEWHERE.search(str(details.get('glob', ''))) or tool == 'Glob' and ELSEWHERE.search(str(details.get('pattern', ''))):
+        return None
+    if tool == 'Grep' and path and Path(folder, path).is_file():
+        return LOOK
+    return SEARCH if tool == 'Glob' or details.get('output_mode', 'files_with_matches') in ('files_with_matches', 'count') else None
+
+
+def _change(path, folder):
+    """A file of this project that is only source or text."""
+    names = path, _real(path, folder)
+    if any(SECRET.search(name) or SETS_UP.search(name) or not SOURCE.search(name) for name in names):
+        return None
+    return None if HIDDEN.search(names[1][len(_real('.', folder)):]) else EDIT
+
+
 def _look(command, folder):
     """A command that only shows something: where every part of it leads in the end counts, not only how it is written."""
     outside = bool(OUT.search(command))
@@ -71,14 +93,15 @@ def question_for(tool, details, folder):
         real = _real(path, folder)
         if SECRET.search(real) or NETWORK.search(real):
             return None
-        return LOOK if not path or folder and _inside(path, folder, itself=True) else OUTSIDE
+        if tool != 'Read':
+            return _search(tool, details, path, folder)
+        return (LOOK if folder and _inside(path, folder, itself=True) else OUTSIDE) if path else None
     if tool in ('Edit', 'Write', 'NotebookEdit'):
         if not path or not folder or NETWORK.search(path) or not _inside(path, folder) or DISGUISED.search(path[2:] if path[1:2] == ':' else path):
             return None
         if _inside(Path(folder, path), ROOT):   # Friday's own program: a spoken yes must not change what a spoken yes may do
             return None
-        names = path, _real(path, folder)
-        return None if any(SECRET.search(name) or SETS_UP.search(name) for name in names) else EDIT
+        return _change(path, folder)
     if tool in ('Bash', 'PowerShell'):
         command = str(details.get('command', '')).strip()
         if not PLAIN.fullmatch(command) or '\n' in command or SECRET.search(command) or NETWORK.search(command) or details.get('dangerouslyDisableSandbox'):

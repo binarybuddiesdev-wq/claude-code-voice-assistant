@@ -42,7 +42,8 @@ def language(choice):
 
 def speed(change):
     now = state.load_config()['speed'] + SPEEDS[change] if change in SPEEDS else 0
-    state.save_config(speed=max(-48, min(48, now)))
+    slowest, fastest = state.LIMITS['speed']
+    state.save_config(speed=max(slowest, min(fastest, now)))
     print(f'Speed: {state.load_config()["speed"]:+d}%')
 
 
@@ -75,11 +76,20 @@ def sensitivity(level):
     print('Sensitivity:', level)
 
 
+def _seconds(setting, seconds):
+    if not state.fits(setting, seconds):
+        sys.exit('Choose between {} and {} seconds.'.format(*state.LIMITS[setting]))
+    state.save_config(**{setting: seconds})
+
+
 def silence(seconds):
-    if not 1 <= seconds <= 15:
-        sys.exit('Choose between 1 and 15 seconds.')
-    state.save_config(end_silence_seconds=seconds)
+    _seconds('end_silence_seconds', seconds)
     print(f'Your message is sent after at most {seconds:g} seconds of silence.')
+
+
+def follow_up(seconds):
+    _seconds('follow_up_seconds', seconds)
+    print(f'After an answer I listen {seconds:g} seconds for you.')
 
 
 def look(setting, choice):
@@ -189,6 +199,7 @@ def main():
         commands.add_parser(setting.replace('_', '-'), help='how the window looks').add_argument('choice', choices=choices)
     commands.add_parser('sensitivity', help='how easily it wakes up').add_argument('level', choices=['easy', 'normal', 'strict'])
     commands.add_parser('silence', help='seconds of silence before sending').add_argument('seconds', type=float)
+    commands.add_parser('follow-up', help='seconds in which I listen for you after an answer').add_argument('seconds', type=float)
     hearing = commands.add_parser('heard', help='words that speech-to-text gets wrong for you: what it writes, and what you say')
     hearing.add_argument('wrong', nargs='?')
     hearing.add_argument('right', nargs='?')
@@ -235,7 +246,7 @@ def main():
         simple[options.command]()
     else:
         {'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export, 'restore': restore_backup,
-         'silence': silence, 'quiet': quiet, 'sensitivity': sensitivity, 'friend': friend, 'forget': forget, 'listen': listen, 'speed': speed,
+         'silence': silence, 'follow-up': follow_up, 'quiet': quiet, 'sensitivity': sensitivity, 'friend': friend, 'forget': forget, 'listen': listen, 'speed': speed,
          'startup': start_with_windows, 'private': private,
          **{setting.replace('_', '-'): partial(look, setting) for setting in state.CHOICES},
          **{setting.replace('_', '-'): partial(switch, setting) for setting in SWITCHES if setting not in ('startup', 'private')}

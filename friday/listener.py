@@ -1,4 +1,4 @@
-"""The background program: listens for the wake phrase and to you. Its speaking half is in speaking.py."""
+"""The background program: listens for the wake phrase and to you. Its speaking half is in speaking.py, the keys that send your message in sending.py."""
 import queue
 import subprocess
 import sys
@@ -10,8 +10,9 @@ import sounddevice
 
 from friday import answers, claude_settings, live, missed, state, stt, tuning, voice, window
 from friday.progress import Progress
+from friday.sending import Sending, in_background
 from friday.speaker import CLEARLY_OTHER, STILL_YOU, TalkingOver, learn_from, load_owner, tones_known
-from friday.speaking import FORGOTTEN, STILL_WORKING, Speaking, Varied
+from friday.speaking import FORGOTTEN, REMINDER_AGAIN, STILL_WORKING, Speaking, Varied
 from friday.state import open_questions, question_times
 from friday.turn import Turn
 from friday.wake import RATE, SURE_WHEN_TINY, Conversation, Speech, learn_confirmed, learn_template, listen_for_names
@@ -19,10 +20,7 @@ from friday.wake import RATE, SURE_WHEN_TINY, Conversation, Speech, learn_confir
 BLOCK = RATE // 10
 SENSITIVITY = {'easy': 0.04, 'normal': 0.0, 'strict': -0.06}
 ECHO_AFTER_COMMAND = 0.6   # the same for speech from a command, whose end is noticed a little later
-SHORT_ANSWER = 4        # seconds of speech; Claude Code does not send fewer than three words by itself
-TRANSCRIPT_SECONDS = 2.5
 LEARN_SECONDS, LEARN_AGAIN = 8, 180
-LOAD_SECONDS = 60       # until speech-to-text is in memory
 OPEN_TRIES = 3          # the widget is not opened again and again when it cannot start
 ASLEEP = 5              # seconds without the clock and the sound moving together: the laptop slept
 SILENT, SILENT_AGAIN = 10, 60   # seconds of digital silence, which no working microphone gives, until it is opened again
@@ -36,29 +34,21 @@ def microphone(blocks):
     return sounddevice.RawInputStream(samplerate=RATE, channels=1, dtype='float32', blocksize=BLOCK, callback=on_audio)
 
 
-def in_background(work, *details):
-    def run():
-        try:
-            work(*details)
-        except Exception as error:
-            state.log(f'{work.__name__} failed: {error!r}')
-    threading.Thread(target=run, daemon=True).start()
-
-
 TRIED_LATELY = 120   # seconds in which a message that was not taken counts as a first try of the next one
 CARRIED_ON = 25       # pieces of sound after a message was sent in which going on means that it was sent too early
 
 
-class Listener(Speaking):
+class Listener(Sending, Speaking):
     def __init__(self):
         self.missed, self.from_elsewhere = [], False   # when your messages were not taken; whether you called from another program
+        self.recorded, self.since_key, self.message = None, 0.0, 0   # did Claude Code really record; seconds since the key; the number of your message
         self.target, self.interrupted, self.speaking = None, threading.Event(), threading.Event()
         self.talking, self.reply_finished, self.learned_at = False, threading.Event(), -LEARN_AGAIN
         self.turn, self.transcriber, self.progress = Turn(), None, Progress()
         self.live, self.sent_at = live.Writer(), None
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
-        self.varied, self.reminded = Varied(), 0.0
+        self.varied, self.reminded, self.reminding, self.reminder_pause = Varied(), 0.0, None, REMINDER_AGAIN   # when reminders were looked at; the one being said
         self.just_missed = missed.JustMissed()
         self.after_sending = None   # the sound just after a message was sent, see watch_for_more
         self.widget, self.opened, self.look_at = None, 0, 0.0   # its program, how often it was opened, the next check_up
@@ -68,6 +58,8 @@ class Listener(Speaking):
         self.load()
 
     def load(self):
+        if state.mend_config():
+            state.queue_speech(phrase='settings_mended')
         self.config, self.loaded = state.load_config(), self.config_time()
         wake = listen_for_names(SENSITIVITY[self.config['sensitivity']])
         owner = load_owner(self.config['listen_to'])
@@ -92,10 +84,6 @@ class Listener(Speaking):
         return state.CONFIG.stat().st_mtime if state.CONFIG.exists() else 0
 
     # Listening to you
-
-    def open_microphone(self):
-        """In private mode Friday records by itself, so Claude Code's voice input stays closed."""
-        return self.private or window.press()
 
     def begin(self):
         if self.config['private'] and not self.private:   # never fall back to sending the sound somewhere
@@ -147,16 +135,6 @@ class Listener(Speaking):
         """A permission question came in this window while you spoke. Claude Code stops recording then, and a key would answer the question."""
         return any(self.asked_before.get(file) != at and window.holds(self.target, state.question_owner(file)) for file, at in question_times().items())
 
-    def cancel_recording(self):
-        """Claude Code records until a key ends it, for up to ten minutes and also behind another window, so it is not simply left alone."""
-        here = window.claude_window() == self.target
-        if not here and self.target and self.config['any_window'] and not window.touched(window.TYPING_KEYS):
-            here = window.go_to_claude(self.target) == self.target
-        if here:
-            window.press(window.VK_ESCAPE)
-        else:   # you are typing somewhere else: do not take the keyboard away
-            state.log('Claude Code may still be recording; look for its red REC')
-
     def explain(self, phrase, again=True):
         """Says why nothing happened, and listens once more. When it was not you who called, a tone is enough."""
         if self.conversation.called and self.conversation.yours:
@@ -173,6 +151,11 @@ class Listener(Speaking):
             if spoke and mine:
                 state.queue_speech(phrase='answer_first')
             return
+        now = None if self.private else self.records_now()
+        if now is False and not self.recorded:
+            self.not_recording()
+            return
+        self.recorded, stopped = self.recorded or now, now is False   # stopped: Claude Code ended the recording by itself
         again = chat.called and chat.called_again()
         if again or chat.called and not mine and (not spoke or chat.only_the_name):
             state.log(f'{"you called again" if again else "you called, but I heard no message"}; {self.details()}')
@@ -190,7 +173,7 @@ class Listener(Speaking):
             return
         if spoke and not mine:
             state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}); nothing was sent; {self.details()}')
-            if not self.private:
+            if not self.private and not stopped:
                 window.press(window.VK_ESCAPE)
             if chat.called and (chat.yours or chat.owner.best >= CLEARLY_OTHER):   # it may well have been you: say so, and listen again
                 chat.yours = True
@@ -202,17 +185,12 @@ class Listener(Speaking):
         if spoke:
             state.log(f'sent (likeness {chat.owner.best:.2f}{", " + chat.owner.who if chat.owner.who else ""}); {self.details()}')
             self.notice_manner(chat)
-            if self.private:
-                in_background(self.send_private, np.concatenate(chat.recording), chat.owner, chat.owner.who)
-            else:
-                state.write_atomic(state.VOICE_TURN, chat.owner.who)
+            self.send(chat, stopped)
             self.learn(chat)
             self.sent_at = time.monotonic()
             self.after_sending = [] if self.config['learn'] and chat.turn and chat.reason == 'silence' and chat.owner.who == 'me' else None
-        if not self.private:
-            window.press()
-            if spoke and chat.owner.seconds < SHORT_ANSWER:
-                in_background(self.finish_short_answer, self.target)
+        elif not self.private and not stopped:
+            window.press()   # nothing was said, so this only ends the recording
         voice.tone(660)
 
     def notice_manner(self, chat):
@@ -255,35 +233,6 @@ class Listener(Speaking):
         if too_early:
             state.log(f'you were still talking when I sent it; from now on I wait {tuning.slack():.2f} times as long')
             self.loaded = None
-
-    def finish_short_answer(self, target):
-        """Presses Enter for a "yes" that Claude Code wrote down but did not send."""
-        time.sleep(0.3)
-        window.touched(window.TYPING_KEYS)
-        time.sleep(TRANSCRIPT_SECONDS)
-        waiting = state.VOICE_TURN.exists()
-        if waiting and window.claude_window() == target and not open_questions() and not window.touched(window.TYPING_KEYS):
-            window.press(window.VK_RETURN)
-
-    def send_private(self, audio, owner, who):
-        """Writes the words of known voices into Claude Code."""
-        until = time.monotonic() + LOAD_SECONDS
-        while self.transcriber is None:
-            if time.monotonic() > until:
-                state.log('nothing was written: speech-to-text on this computer did not start')
-                voice.tone(300)
-                return
-            time.sleep(0.1)
-        text = self.transcriber.text(stt.only_known(audio, owner))
-        why = 'not_caught' if not text else 'answer_first' if open_questions() else 'window_changed' if not self.back_to_target() else None
-        if why:
-            state.log('nothing was written: ' + ('no words were understood' if not text else 'another window or a question is open'))
-            state.queue_speech(phrase=why, again=why != 'answer_first')   # it was your voice, so you should know
-            return
-        state.write_atomic(state.VOICE_TURN, who)
-        if window.type_text(text):
-            time.sleep(0.15)  # a terminal takes an Enter that comes at once for part of a pasted text
-            window.press(window.VK_RETURN)
 
     def learn(self, chat):
         """A message that was certainly yours teaches Friday your voice and your way of calling it."""
@@ -472,7 +421,7 @@ class Listener(Speaking):
     def let_go(self, by_you=False):
         """Stopped in the middle of your message: it is thrown away. When you paused or switched off, Claude Code's own recording must
         end too, even though the click brought another window to the front."""
-        if self.conversation.capturing and not self.private and self.target and not self.asked_meanwhile():
+        if self.conversation.capturing and not self.private and self.target and not self.asked_meanwhile() and self.records_now() is not False:
             if window.claude_window() == self.target or by_you and window.go_to_claude(self.target) == self.target:
                 window.press(window.VK_ESCAPE)
         self.conversation.capturing = self.talking = False
@@ -483,6 +432,7 @@ class Listener(Speaking):
             self.after_sending = None
         self.watch_for_more(block)
         if self.conversation.capturing:
+            self.watch_recording(block)
             self.live.show('listening', live.loudness(block))
         else:
             # Friday's own voice can say the wake phrase and would wake it up again.
@@ -564,6 +514,7 @@ def main():
     try:
         listener = Listener()
         listener.run()
+        state.log('turned off; the microphone is closed')
     except Exception as error:
         state.log(f'stopped because of an error: {error!r}')
         raise

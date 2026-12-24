@@ -62,7 +62,7 @@ def take(window, name):
     ctypes.windll.dwmapi.DwmGetWindowAttribute(handle, 9, ctypes.byref(box), 16)   # without the invisible border
     place = {'X': box.left + 2, 'Y': box.top + 2, 'W': box.right - box.left - 4, 'H': box.bottom - box.top - 4, 'OUT': OUT / f'{name}.jpg'}
     script = base64.b64encode(CAMERA.encode('utf-16-le')).decode()   # so that no quotation mark gets lost on the way
-    done = subprocess.run([system_program(r'WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', script], capture_output=True,
+    done = subprocess.run([system_program(r'WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', script], capture_output=True, check=False,
                           env={**os.environ, **{key: str(value) for key, value in place.items()}}, creationflags=subprocess.CREATE_NO_WINDOW)
     print(name, 'taken' if place['OUT'].exists() and not done.returncode else 'FAILED')
 

@@ -27,7 +27,7 @@ def bands(audio, rate):
     size = len(audio)
     strength = 20 * np.log10(np.abs(np.fft.rfft(audio * np.hanning(size))) * 2 / size + 1e-7)
     edges = (np.linspace(LOWEST, HIGHEST, BANDS + 1) * size / rate).astype(int)
-    return [float(np.clip((strength[low:max(high, low + 1)].max(initial=-120) + 85) / 65, 0, 1) ** 1.6) for low, high in zip(edges, edges[1:])]
+    return [float(np.clip((strength[low:max(high, low + 1)].max(initial=-120) + 85) / 65, 0, 1) ** 1.6) for low, high in zip(edges, edges[1:], strict=False)]
 
 
 class Writer:

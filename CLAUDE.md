@@ -9,7 +9,7 @@ Follow `docs/INSTALL.md` in order and check each step before the next. What you 
 
 1. Check, without changing anything: `claude --version`, `py -3 --version` (3.12 or newer), `git --version`, that the folder is in its final place,
    and that it is not in OneDrive.
-2. You may run `.\install.cmd --files-only` in PowerShell. It only creates `venv` and installs the libraries. Allow it several minutes. Then run the tests.
+2. You may run `.\install.cmd --files-only` in PowerShell. It only creates `venv`, installs the libraries and renews an older `friday` command. Allow it several minutes. Then run the tests.
 3. **The user must double-click `install.cmd` themselves.** It asks questions and records their voice, so it hangs when you run it. Tell them the
    questions beforehand: the wake name, 20 seconds of speech, start with Windows.
 4. The user must also allow the microphone in Windows and sign in to Claude Code with a claude.ai account.
@@ -24,6 +24,8 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - `friday-setup`: install, move, update or remove it
 - `friday-diagnose`: something does not work; find the cause before changing anything
 - `friday-change`: add or change a setting, a command, a page, a language, or fix a fault
+- `friday-review`: look over a change, or the whole program, without changing it
+- `friday-upgrade`: newer versions of the libraries
 - `friday-release`: everything before a commit or push
 
 ## Rules
@@ -45,7 +47,9 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 ## Changing it
 
 - Set `FRIDAY_HOME` to an empty temporary folder for every experiment, so that the user's own data is not touched.
-- Run `venv\Scripts\python tools\run_tests.py` before and after. Add a test for each fixed fault.
+- Run `venv\Scripts\python tools\check.py` before and after: the code checker (`ruff.toml`) and all tests. Add a test for each fixed fault.
+- A rule that a program can check belongs in `tests/test_rules.py` or `ruff.toml`, not only in a guide. The same mistake twice is a rule.
+- When a rule stops you, change the code. An exception needs its reason beside it (`# noqa: S310  the address is fixed`). Never loosen a limit to get through.
 - Mocked tests cannot show that a microphone, a window or a key press really works. Say what you could not check.
 - `friday off` and `friday on` load a change. It interrupts the user, so tell them.
 - A new setting goes into `DEFAULTS` in `state.py`, `SWITCHES` or a command in `cli.py`, the list in `app.py`, and the page in `ui/window.js`.

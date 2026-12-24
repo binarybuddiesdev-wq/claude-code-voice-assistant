@@ -36,6 +36,12 @@
 18. **Help, Today, skills.** The log showed 305 "almost woke up" in two days, but only 21 of them within ten seconds before a real call, so most were noise and
     a looser wake word would have been wrong. Instead you can say "that was me". The voice check was looked at in the same way and left alone: of 37 messages refused, the five close to your
     voice were all from before the noon change of 24 December. The two refused after it had 0.36 and 0.22, and your own usually have 0.67 or more.
+19. **Rules that check themselves.** The rules for changing Friday stood only in the guides, so keeping them depended on whoever read them. The ones that a program can check
+    are now tests, together with a code checker, and one command runs the same check here, before each commit and on GitHub. Not taken over: layout rules (they find no faults),
+    a fixed share of tested lines (the microphone and window parts can only be imitated there), and a separate file per decision (this page does that).
+20. **A review of everything, with the real programs.** 14 faults, each reproduced first and now with a test in `tests/test_faults.py`. The three that mattered: with words already in Claude
+    Code's box, Friday's Enter could send them; signs such as `&` in a `friday` command could start another program, because it was a `.cmd` file; one damaged file kept Friday from
+    starting. Friday now asks Windows' sound system who records. The list of microphone use in Windows' settings (registry) was tried first and is no good: Claude Code is not in it.
 
 ## Tried and dropped
 

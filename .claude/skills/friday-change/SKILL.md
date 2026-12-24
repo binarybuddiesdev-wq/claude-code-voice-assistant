@@ -19,7 +19,7 @@ The hook runs from this folder on every prompt. **While Friday is on, a mistake 
 
 | New | Places |
 |---|---|
-| Setting | `DEFAULTS` in `state.py`; `SWITCHES` or a command in `cli.py`; `SWITCHES`, `OPTIONS` or `NUMBERS` in `app.py`; its page in `ui/window.js`; `docs/USAGE.md` |
+| Setting | `DEFAULTS` in `state.py`; `SWITCHES` or a command in `cli.py`; `OPTIONS` or `LIMITS` in `state.py` for a choice or a number, `SWITCHES` in `app.py` for a switch; its page in `ui/window.js`; `docs/USAGE.md` |
 | Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`. Then `docs/USAGE.md`, and `INSTRUCTION` in `hook.py` if Claude should offer it |
 | Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `hook.py` |
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
@@ -29,7 +29,7 @@ The hook runs from this folder on every prompt. **While Friday is on, a mistake 
 
 ## Order
 
-1. `venv\Scripts\python tools\run_tests.py` before you begin.
+1. `venv\Scripts\python tools\check.py` before you begin.
 2. For a fault: a test that fails because of it. Then the change, then all tests.
 3. Try the real thing: the command in a copy, the page in a browser without a window. Mocked tests cannot show that a microphone, a key press or a window works, so say
    what you could not check.

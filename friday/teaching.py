@@ -150,7 +150,7 @@ def learn_answers():
         sys.exit('I need to know your own voice first: friday me')
     if answers.known():
         answers.forget()
-    for kind, words in zip(answers.KINDS, ('Yes, allow it', 'No, stop there')):
+    for kind, words in zip(answers.KINDS, ('Yes, allow it', 'No, stop there'), strict=True):
         if not answers.files()[kind].exists():   # after a failed "no" the "yes" is not asked for again
             answers.save({kind: learn_name(words, 'learn_answer')[1]})
     if answers.too_similar(*answers.load()):

@@ -1,4 +1,4 @@
-# Runs all tests on a fresh Windows computer after every push. It holds no voice data and no keys: the tests use made-up sounds.
+# Runs the code checker and all tests on a fresh Windows computer after every push. It holds no voice data and no keys: the tests use made-up sounds.
 name: tests
 on:
   push:
@@ -11,6 +11,10 @@ concurrency:
 jobs:
   tests:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13', '3.14']   # every version that docs/INSTALL.md promises
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
@@ -18,8 +22,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1   # v6.3.0
         with:
-          python-version: '3.14'
+          python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: requirements.txt
-      - run: python -m pip install --require-hashes --disable-pip-version-check -r requirements.txt
-      - run: python tools/run_tests.py
+          cache-dependency-path: '**/requirements.txt'
+      - run: python -m pip install --require-hashes --disable-pip-version-check -r requirements.txt -r tools/requirements.txt
+      - run: python tools/check.py

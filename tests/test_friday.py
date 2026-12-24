@@ -15,12 +15,12 @@ from unittest import mock
 
 os.environ['FRIDAY_HOME'] = tempfile.mkdtemp(prefix='friday-test-')
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import numpy as np  # noqa: E402
+import numpy as np
 
-from friday import claude_settings, hook, state, window  # noqa: E402
-from friday import wake  # noqa: E402
-from friday.speaker import Anyone  # noqa: E402
-from friday.wake import Conversation  # noqa: E402
+from friday import claude_settings, hook, state, window
+from friday import wake
+from friday.speaker import Anyone
+from friday.wake import Conversation
 
 BLOCK = np.zeros(1600, dtype=np.float32)
 
@@ -39,8 +39,12 @@ wake.save_templates([wake.make_template(word(200, 900, 400))])
 def replaced(test, name):
     """One stand-in for `window` or `voice` in both halves of the background program."""
     fake = mock.MagicMock()
-    for half in ('listener', 'speaking'):
+    for half in ('listener', 'speaking', 'sending'):
         patch = mock.patch(f'friday.{half}.{name}', fake)
+        patch.start()
+        test.addCleanup(patch.stop)
+    if name == 'window':   # and Claude Code records as soon as its key is pressed
+        patch = mock.patch('friday.sending.recording.programs', return_value={1})
         patch.start()
         test.addCleanup(patch.stop)
     return fake
@@ -248,7 +252,7 @@ class Talking(unittest.TestCase):
         chat = Conversation(wake, speech, owner or Anyone(), lambda: events.append('begin') or begins, lambda spoke, mine: events.append(('end', spoke, mine)),
                             state.DEFAULTS, turn)
         next(talk, None)
-        for index in range(len(script)):
+        for _ in script:
             chat.feed(BLOCK)
         return events
 
@@ -304,7 +308,9 @@ class OwnVoice(unittest.TestCase):
 class FollowUp(unittest.TestCase):
     def after_reply(self, spoke=True, same_window=True, mine=True, **settings):
         from friday.listener import Listener
-        with mock.patch('friday.listener.window') as screen, mock.patch('friday.listener.voice'), mock.patch('friday.listener.in_background'):
+        screen = mock.MagicMock()
+        with mock.patch('friday.listener.window', screen), mock.patch('friday.sending.window', screen), mock.patch('friday.listener.voice'), mock.patch('friday.sending.voice'), \
+                mock.patch('friday.listener.in_background'), mock.patch('friday.sending.in_background'), mock.patch('friday.sending.recording.programs', return_value={1}):
             screen.claude_window.return_value, screen.press.return_value = 7, True
             listener = Listener()
             listener.config.update(settings)
@@ -789,7 +795,13 @@ class Reminders(unittest.TestCase):
         self.assertEqual([text for _, text, _ in self.reminders.waiting()], ['టీ తాగు, see', 'check the tests'])
         self.assertIsNone(self.reminders.due())
         with mock.patch('friday.reminders.time.time', return_value=time.time() + 3600):
-            self.assertEqual([self.reminders.due() for _ in range(3)], ['టీ తాగు, see', 'check the tests', None])
+            self.assertEqual([self.said() for _ in range(3)], ['టీ తాగు, see', 'check the tests', None])
+
+    def said(self):
+        one = self.reminders.due()
+        if one:
+            self.reminders.said(one)
+        return one and one[1]
 
     def test_forgetting_and_a_damaged_file(self):
         self.reminders.add('20', 'Check the tests')
@@ -804,7 +816,7 @@ class Reminders(unittest.TestCase):
         from friday.listener import Listener
         listener = Listener()
         self.addCleanup(state.PAUSED.unlink, missing_ok=True)
-        with mock.patch('friday.speaking.reminders.due', return_value='tea') as due, mock.patch('friday.speaking.voice.synthesize') as spoken:
+        with mock.patch('friday.speaking.reminders.due', return_value=(1, 'tea', '')) as due, mock.patch('friday.speaking.voice.synthesize') as spoken:
             state.write_atomic(state.PAUSED, '')
             listener.next_item()
             due.assert_not_called()
@@ -835,7 +847,7 @@ class RemindersAgain(unittest.TestCase):
         self.assertTrue(self.reminders.add('20', 'drink water', 'day'))
         later = time.time() + 3 * 86400 + 3600
         with mock.patch('friday.reminders.time.time', return_value=later):
-            self.assertEqual([self.reminders.due(), self.reminders.due()], ['drink water', None])
+            self.assertEqual([Reminders.said(self), Reminders.said(self)], ['drink water', None])
         [(at, text, every)] = self.reminders.waiting()
         self.assertEqual((text, every, later < at <= later + 86400), ('drink water', 'day', True))
 
@@ -843,7 +855,7 @@ class RemindersAgain(unittest.TestCase):
         self.assertIsNone(self.reminders.snooze())
         self.reminders.add('20', 'tea')
         with mock.patch('friday.reminders.time.time', return_value=time.time() + 1300):
-            self.assertEqual(self.reminders.due(), 'tea')
+            self.assertEqual(Reminders.said(self), 'tea')
         self.assertTrue(self.reminders.snooze(5))
         self.assertEqual([(text, round((at - time.time()) / 60)) for at, text, _ in self.reminders.waiting()], [('tea', 5)])
         with mock.patch('friday.reminders.time.time', return_value=time.time() + 86400):
@@ -1006,7 +1018,7 @@ class NewPages(unittest.TestCase):
         self.assertIsNone(asked.remind('09:00', 'tea', 'day'))
         for bad in (('20', 'tea', ''), ('09:00', '', ''), ('09:00', 'tea', 'x'), (None, None, None)):
             self.assertTrue(asked.remind(*bad), bad)
-        self.assertEqual([row[1:] for row in asked.reminders()['waiting']], [['tea', 'day']])
+        self.assertEqual([row[1:3] for row in asked.reminders()['waiting']], [['tea', 'day']])
         self.assertIsNone(asked.remember_word('jason', 'JSON'))
         self.assertTrue(asked.remember_word('same', 'Same'))
         self.assertIn(['jason', 'JSON'], [list(pair) for pair in app.picture()['heard']])
@@ -1403,7 +1415,7 @@ class YourWay(unittest.TestCase):
                 it = listener.Listener.__new__(listener.Listener)
                 it.conversation, it.private = chat, False
                 it.target = listener.window.claude_window.return_value
-                it.missed = []
+                it.missed, it.recorded, it.records_now = [], True, lambda: True
                 it.details = lambda: ''
                 it.end(True, False)
                 self.assertEqual(queue.called, said)
@@ -1599,7 +1611,7 @@ class Safety(unittest.TestCase):
         self.window.claude_window.return_value, self.window.press.return_value, self.window.touched.return_value = 7, True, False
         for name in ('VK_RETURN', 'VK_ESCAPE'):
             setattr(self.window, name, name)
-        patch = mock.patch('friday.listener.TRANSCRIPT_SECONDS', 0)
+        patch = mock.patch.multiple('friday.sending', TRANSCRIPT_SECONDS=0, TAKEN_SECONDS=0.2)
         patch.start()
         self.addCleanup(patch.stop)
         from friday.listener import Listener
@@ -1622,16 +1634,19 @@ class Safety(unittest.TestCase):
     def test_enter_is_pressed_only_for_a_short_answer_that_was_not_sent(self):
         def finish():
             self.window.press.reset_mock()
-            self.listener.finish_short_answer(7)
+            self.listener.follow_message(self.listener.message, 7, short=True)
             return self.keys()
         self.assertEqual(finish(), [])            # Claude Code sent it by itself
-        state.write_atomic(state.VOICE_TURN, 'me')
+        self.listener.message_goes('me')
         self.assertEqual(finish(), [('VK_RETURN',)])
+        self.listener.message_goes('me')
         state.write_atomic(state.ASKING / 's', 'asked')
         self.assertEqual(finish(), [])
         (state.ASKING / 's').unlink()
+        self.listener.message_goes('me')
         self.window.touched.return_value = True   # you are typing
         self.assertEqual(finish(), [])
+        self.listener.message_goes('me')
         self.window.touched.return_value, self.window.claude_window.return_value = False, 8
         self.assertEqual(finish(), [])
 
@@ -1815,7 +1830,7 @@ class Audit(unittest.TestCase):
             self.addCleanup(file.unlink, missing_ok=True)
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(b'half a file')
-        with self.assertRaises(Exception):           # your own voice: never "then everybody may talk"
+        with self.assertRaises(Exception):   # noqa: B017  any error will do. Your own voice: never "then everybody may talk"
             speaker.load_owner('me')
         np.save(speaker.VOICEPRINT, np.ones((2, 4)))
         with mock.patch.object(speaker, 'Voices'):
@@ -1867,7 +1882,7 @@ class Audit(unittest.TestCase):
         self.assertEqual(started.call_args.kwargs['cwd'], state.ROOT)   # and does not sit in your project's folder
         looks = iter([True, False])                                   # turned off between its first look and its start
         with mock.patch.object(listener, 'Listener') as begun, mock.patch.object(listener.sys, 'argv', ['x', 'signin']), \
-                mock.patch.object(state, 'WANTED', mock.Mock(exists=lambda: next(looks))) as wanted:
+                mock.patch.object(state, 'WANTED', mock.Mock(exists=lambda: next(looks))):
             listener.main()
         begun.assert_not_called()
 
@@ -1882,24 +1897,24 @@ class Audit(unittest.TestCase):
             self.assertTrue(program.is_absolute() and program.exists(), program)
 
     def test_trying_something_out_leaves_the_command_and_the_start_list_alone(self):
-        from friday import startup, upkeep
-        self.assertTrue(upkeep.SHIM.is_relative_to(state.HOME))
+        from friday import shim, startup
+        self.assertTrue(shim.SHIM.is_relative_to(state.HOME))
         self.assertNotIn('Run', startup.KEY)
         with mock.patch('winreg.SetValueEx') as changed:
-            upkeep.add_shim()
+            shim.add()
         changed.assert_not_called()
 
     def test_the_zip_has_only_the_program(self):
         import zipfile
         from friday import cli
         root, out = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
-        for name in ('friday/hook.py', '.gitignore', '.env', '.claude/settings.local.json', 'venv/x.py', '.git/config', '.claude/skills/friday-setup/SKILL.md'):
+        for name in ('friday/hook.py', '.gitignore', '.env', '.claude/settings.local.json', 'venv/x.py', '.git/config', '.claude/skills/friday-setup/SKILL.md', '.githooks/pre-commit', '.github/dependabot.yml', 'mine.backup'):
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text('x')
         with mock.patch.object(state, 'ROOT', root), mock.patch('builtins.print'):
             cli.export(str(out))
         with zipfile.ZipFile(out / 'friday-voice.zip') as made:
-            self.assertEqual(sorted(made.namelist()), ['friday-voice/.claude/skills/friday-setup/SKILL.md', 'friday-voice/.gitignore', 'friday-voice/friday/hook.py'])
+            self.assertEqual(sorted(made.namelist()), ['friday-voice/.claude/skills/friday-setup/SKILL.md', 'friday-voice/.githooks/pre-commit', 'friday-voice/.github/dependabot.yml', 'friday-voice/.gitignore', 'friday-voice/friday/hook.py'])
 
     # What goes to Claude, and what is spoken
 

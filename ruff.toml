@@ -1,0 +1,19 @@
+# What the code checker looks for: venv\Scripts\python tools\check.py. Only rules that find real mistakes; how a line is laid out is up to the writer.
+target-version = "py312"
+extend-exclude = ["venv"]
+
+[lint]
+# E, F, W: errors and leftovers. B: likely bugs. S: security. C90: functions that do too much. PLE: sure errors. PLW1510: a failed program that nobody notices.
+select = ["E", "F", "W", "B", "S", "C90", "PLE", "PLW1510", "RUF100"]
+ignore = [
+    "E501",     # the sentences for Claude and the user are long
+    "E731",     # short helpers as a lambda
+    "S105",     # takes every name with "token" or "password" for a secret; tests/test_rules.py looks for real ones
+    "S603",     # every call of another program; S602 (through a shell) stays forbidden
+]
+
+[lint.mccabe]
+max-complexity = 14   # the most today. Lower it when the largest get smaller, never raise it
+
+[lint.per-file-ignores]
+"tests/*" = ["B023", "PLW1510"]   # a loop's function is called before the loop goes on

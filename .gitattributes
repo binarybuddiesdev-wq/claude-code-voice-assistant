@@ -8,3 +8,4 @@ friday/ui/*.html text eol=lf
 *.woff2 binary
 *.onnx binary
 *.npz binary
+.githooks/* text eol=lf

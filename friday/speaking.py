@@ -16,11 +16,12 @@ ECHO_SECONDS = 0.2      # the speakers and the room are still sounding just afte
 SEND_NOW_AFTER, SEND_NOW_UNTIL = 0.5, 10   # seconds after your message: Claude Code must have taken it in first
 STILL_WORKING = 60, 120, 180, 240, 300, 300, 300, 300   # seconds without a word from Claude until Friday says that it goes on, each time
 ON_IT_SECONDS = 3       # a quick answer needs no "I'm on it"
-SPEED_STEP, FASTEST = 12, 48
+SPEED_STEP = 12
 QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
 ANSWER_SECONDS = 9      # to say yes or no to a permission question
 CLAUDE_TAKES_IT_BACK = 0.6   # seconds until Claude Code has dropped the words "cancel that" themselves
 REMINDERS_EVERY = 1     # seconds
+REMINDER_AGAIN, REMINDER_RARELY = 60, 600   # seconds until a reminder that no voice could say is tried again: twice as long each time, up to the second
 SOFTER = 0.6            # how loud Friday speaks late in the evening and at night
 FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
 
@@ -81,7 +82,8 @@ class Speaking:
             self.reminded = time.monotonic()
             if reminder := reminders.due():
                 state.log('a reminder was due')
-                return voice.synthesize(entry['reminder'].format(text=reminder), self.config), False
+                self.reminding = reminder
+                return voice.synthesize(entry['reminder'].format(text=reminder[1]), self.config), False
         chatty = self.config['updates'] and not state.is_quiet(self.config)
         news = self.progress.news() if chatty else None
         if news:
@@ -171,7 +173,8 @@ class Speaking:
             answer, listen, self.leaving = 'switched_off', False, True
         elif command in ('slower', 'faster', 'normal_speed'):
             change = {'slower': -SPEED_STEP, 'faster': SPEED_STEP, 'normal_speed': -self.config['speed']}[command]
-            self.config = state.save_config(speed=max(-FASTEST, min(FASTEST, self.config['speed'] + change)))
+            slowest, fastest = state.LIMITS['speed']
+            self.config = state.save_config(speed=max(slowest, min(fastest, self.config['speed'] + change)))
         elif command in ('me', 'friends', 'everyone'):
             state.save_config(listen_to=command)
         return iter([voice.phrase(entry[answer], self.config)]), listen
@@ -198,11 +201,17 @@ class Speaking:
                 softer = SOFTER if state.is_late() else 1
                 to_the_end = voice.play((piece * softer for piece in itertools.chain([first], pieces)), self.interrupted,
                                         self.sounded)
+                if self.reminding:
+                    reminders.said(self.reminding)
+                    self.reminding, self.reminder_pause = None, REMINDER_AGAIN
                 time.sleep(ECHO_SECONDS)
                 if listen or not to_the_end:
                     self.reply_finished.set()
             except Exception as error:
                 state.log(f'could not speak: {error!r}')
+                if self.reminding:   # it is still in the list
+                    self.reminding, self.reminded = None, time.monotonic() + self.reminder_pause
+                    self.reminder_pause = min(REMINDER_RARELY, 2 * self.reminder_pause)
                 voice.tone(300, 300)
             finally:
                 if self.speaker is me:
