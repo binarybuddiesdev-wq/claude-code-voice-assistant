@@ -1173,7 +1173,7 @@ class Audit(unittest.TestCase):
         self.assertTrue((state.ASKING / 'new').exists())
 
     def test_which_window_a_claude_belongs_to(self):
-        found = {1: (0, 'terminal.exe'), 2: (1, 'claude.exe'), 3: (0, 'code.exe'), 4: (3, 'claude.exe')}
+        found = {0: (0, '[system process]'), 1: (0, 'terminal.exe'), 2: (1, 'claude.exe'), 3: (0, 'code.exe'), 4: (3, 'claude.exe')}
         with mock.patch.object(window, 'processes', return_value=found), mock.patch.object(window, '_process_of', return_value=1):
             self.assertEqual([window.holds(9, claude) for claude in (2, 4, 0, 99)], [True, False, True, True])   # unknown or gone: it may be here
 

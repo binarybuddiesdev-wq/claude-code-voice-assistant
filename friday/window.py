@@ -97,7 +97,7 @@ def claude_window():
 def holds(window, claude):
     """Whether this Claude Code program runs in this window. When that cannot be told, it may."""
     found, seen, program = processes(), set(), _process_of(window)
-    if claude not in found:
+    if not claude or claude not in found:   # 0 = unknown, but Windows has a process with that number, too
         return True
     while claude in found and claude not in seen:
         if claude == program:
