@@ -166,8 +166,10 @@ async function play(v) {
   const same = playing == v;
   hush();
   if (same) return draw();
-  const raw = await ask('sample', P.language, v);
-  if (!raw) return say('There is no example of this voice.');
+  const wait = setTimeout(() => say('Getting the example…'), 600), raw = await ask('sample', P.language, v);
+  clearTimeout(wait);
+  if (!/^[\w+/]+=*$/.test(raw)) return say(P.local_voice ? 'With “Speak without internet” on, I get no examples.' : 'I could not get the example. Is there internet?');
+  if (playing) hush();   // another one was pressed meanwhile
   const mine = audio = new Audio(URL.createObjectURL(new Blob([Uint8Array.from(atob(raw), c => c.charCodeAt(0))], {type: 'audio/mpeg'})));
   if (!sound) { sound = new AudioContext(); meter = sound.createAnalyser(); meter.fftSize = 512; meter.smoothingTimeConstant = .55; bins = new Uint8Array(256); meter.connect(sound.destination); }
   sound.resume(); sound.createMediaElementSource(mine).connect(meter);

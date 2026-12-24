@@ -1,7 +1,9 @@
 """One test for each fault that the review of 24 December 2026 found, so that none of them comes back."""
+import base64
 import ctypes
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -228,6 +230,47 @@ class Installer(unittest.TestCase):
             upkeep.setup()
         name.assert_called_once_with('Hey Nova')
         self.assertEqual(asked.call_count, 3)
+
+
+class Examples(unittest.TestCase):
+    """The examples of the voices are not in the project, because they belong to those who make the voices."""
+
+    def setUp(self):
+        from friday import app, voice
+        self.asked, self.voice = app.Asked(mock.Mock()), voice
+        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(shutil.rmtree, state.HOME / 'examples', ignore_errors=True)
+
+    def get(self, sound, error=None):
+        def download(_text, attempts, received):
+            self.assertEqual({way[0] for way in attempts}, {'en-US-AvaNeural'})
+            for part in sound:
+                received.put(part)
+            received.put(error)
+        return mock.patch.object(self.voice, '_download', side_effect=download)
+
+    def test_an_example_is_fetched_once_and_then_kept(self):
+        with self.get([b'so', b'und']) as download:
+            for _ in range(2):
+                self.assertEqual(self.asked.sample('english', 'ava'), base64.b64encode(b'sound').decode())
+            download.assert_called_once()
+
+    def test_half_an_example_is_not_kept(self):
+        for sound, error in (([], None), ([], OSError('no internet')), ([b'so'], OSError('gone'))):
+            with self.get(sound, error):
+                self.assertEqual(self.asked.sample('english', 'ava'), '')
+            self.assertFalse(list(state.HOME.glob('examples/*')))
+
+    def test_nothing_is_fetched_when_nothing_may_go_online(self):
+        state.save_config(local_voice=True)
+        with self.get([b'sound']) as download:
+            self.assertEqual(self.asked.sample('english', 'ava'), '')
+        download.assert_not_called()
+
+    def test_a_voice_with_a_key_costs_nothing_by_accident(self):
+        with self.get([b'sound']) as download:
+            self.assertEqual(self.asked.sample('telugu', 'kavitha'), '')
+        download.assert_not_called()
 
 
 class WhoRecords(unittest.TestCase):

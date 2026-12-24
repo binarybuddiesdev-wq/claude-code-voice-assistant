@@ -142,6 +142,10 @@ class Skills(unittest.TestCase):
 
 
 class NothingPrivate(unittest.TestCase):
+    def test_no_sound_is_in_the_project(self):
+        """Somebody's voice, or one that belongs to its maker. The models and the made-up data of tests/old are no sound."""
+        self.assertEqual([file.name for folder in ('friday', 'docs', 'tests', 'models', 'tools') for file in (ROOT / folder).rglob('*') if file.suffix.lower() in ('.mp3', '.wav', '.ogg', '.flac', '.m4a', '.opus')], [])
+
     def test_no_name_address_or_key_is_in_the_project(self):
         def git(*words):
             return subprocess.run(['git', *words], cwd=ROOT, capture_output=True, encoding='utf-8').stdout.strip()   # noqa: S607  git has no fixed place
@@ -152,7 +156,7 @@ class NothingPrivate(unittest.TestCase):
             files = []
         if not files:
             self.skipTest('this copy is not under git')
-        mine = {word.lower() for word in (git('config', 'user.email'), git('config', 'user.name'), os.environ.get('USERNAME', '')) if len(word) > 3}
+        mine = {word.lower() for word in (git('config', 'user.email'), git('config', '--global', 'user.email'), git('config', 'user.name'), os.environ.get('USERNAME', '')) if len(word) > 3}
         for name in files:
             try:
                 text = (ROOT / name).read_text(encoding='utf-8')

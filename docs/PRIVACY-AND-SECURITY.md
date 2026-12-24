@@ -33,7 +33,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   all when its speech model is missing. Its text is plainer: English words in a Telugu sentence are written in
   Telugu letters, and Claude is told to read them by sound.
 - Of a reply only the lines marked 🔊 are sent to Microsoft's online speech service. `friday replies never` stops that. The other things that the assistant says go there, too: its own fixed sentences, reminders,
-  what you give to `friday say`, and a wake name or a friend's name in the moment in which you teach it. `friday local-voice on` stops all of it. Claude is asked to keep private things out of it. As a second net
+  what you give to `friday say`, and a wake name or a friend's name in the moment in which you teach it. When you first press play beside a voice in the app, a fixed sentence goes there, and the example stays in
+  the folder `examples` of your data. `friday local-voice on` stops all of it. Claude is asked to keep private things out of it. As a second net
   the assistant removes addresses, folders, keys and long numbers, and in a line about a password, PIN or OTP every number. A password that is an ordinary word cannot be recognised.
   `edge-tts` is an unofficial client for that service, so it can stop working. Then, or without internet, a plainer voice on
   this computer speaks (Telugu, English and Hindi).

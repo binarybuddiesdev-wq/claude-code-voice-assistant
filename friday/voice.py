@@ -205,6 +205,26 @@ def phrase(text, config):
     return audio
 
 
+def example(language, name):
+    """How a voice sounds, as an mp3, or nothing. Fetched when somebody first wants to hear it and then kept on this computer: the project itself has no recordings of voices that belong to others."""
+    file, voice = state.HOME / 'examples' / f'{language}-{name}.mp3', LANGUAGES[language]['voices'][name]
+    if file.exists():
+        return file.read_bytes()
+    if sarvam.is_one(voice) or state.load_config()['local_voice']:   # one costs money, the other lets nothing go online
+        return b''
+    received, entry = queue.Queue(), LANGUAGES[language]
+    _download(f'{entry["go_ahead"]} {entry["task_done"]}', [(voice, rate_for(voice, language))] * 2, received)
+    *parts, error = [received.get() for _ in range(received.qsize())]
+    if error or not parts:
+        state.log(f'could not get an example of a voice: {type(error).__name__}')
+        return b''
+    file.parent.mkdir(parents=True, exist_ok=True)
+    part = file.with_suffix(f'.{threading.get_ident()}.tmp')
+    part.write_bytes(b''.join(parts))
+    state.patiently(part.replace, file)
+    return b''.join(parts)
+
+
 def prepare_phrases(config):
     """Downloads the fixed sentences of the current voice in the background and forgets those not used for a month."""
     entry = LANGUAGES[config['language']]

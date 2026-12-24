@@ -2,7 +2,16 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, night: ready for others
+## 24 December 2026, night: no recorded voices in the project
+
+**Changed**
+- The examples of the voices are no longer part of the project, because the voices belong to Microsoft. The app gets an example when you first press play, and keeps it on your computer.
+  With "Speak without internet" on it gets none.
+
+**For whoever works on it**
+- A test makes sure that no sound file gets into the project.
+
+## 24 December 2026, night: ready for others (`1d38a23`)
 
 **New**
 - A licence for the program (GPL 3 or later), and a table of everything in it that others made, with their licence texts in `licenses`. The Hindi voice without internet is not for commercial use.

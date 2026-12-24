@@ -191,11 +191,10 @@ class Asked:
         state.queue_speech(command='repeat')
 
     def sample(self, language, voice):
-        """A recorded example of a voice, as text that the page can play."""
+        """An example of a voice, as text that the page can play."""
         if language in LANGUAGES and voice in LANGUAGES[language]['voices']:
-            file = UI / 'voices' / f'{language}-{voice}.mp3'
-            if file.exists():
-                return base64.b64encode(file.read_bytes()).decode('ascii')
+            from friday.voice import example
+            return base64.b64encode(example(language, voice)).decode('ascii')
         return ''
 
     def sounding(self):

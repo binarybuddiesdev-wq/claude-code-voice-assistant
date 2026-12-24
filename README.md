@@ -101,7 +101,7 @@ These parts in this folder were made by others and keep their own terms. The tex
 | The wall in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
 | Icons | [Lucide](https://lucide.dev) | ISC |
 | Fonts | Host Grotesk, Anek Telugu | OFL 1.1 |
-| Example voices in `friday/ui/voices` | Made with Microsoft's online voices | Microsoft's terms |
 
 The installer loads the libraries in `requirements.txt` from their makers, each with its own licence. Private mode, group mode and a short "turn off" load Meta's Omnilingual ASR, through sherpa-onnx, when you first use them.
-For commercial use take out the Hindi voice and the example voices, and check the rest yourself.
+No sound of the online voices is in this folder: the app gets an example from Microsoft when you press play. Microsoft's and Sarvam's own terms hold for what their voices say.
+For commercial use take out the Hindi voice, and check the rest yourself.
