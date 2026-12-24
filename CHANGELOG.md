@@ -2,7 +2,22 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, mid-afternoon
+## 24 December 2026, late afternoon
+
+**New**
+- "Cancel that" stops what Claude is doing.
+- Reminders: "remind me in 20 minutes to ...", or `friday remind`. They are listed on the History page.
+- "What did we finish today?", or `friday finished`: the spoken answers of the last seven days.
+- `friday backup` and `friday restore`: names, voices, notes and settings in one file, locked with a password. Needs the new library `cryptography`: run `install.cmd` again.
+- The History page counts today's wake-ups, the wrong ones, and the sounds in other voices that were kept out.
+
+**Quicker**
+- A message is sent about 1.2 seconds after a finished sentence instead of 1.6, and about 1.9 instead of 2.6 after one that is probably finished. If you go on talking, Friday notices and waits longer.
+
+**Fixed**
+- A sound very much like the name woke Friday in any voice. Now it has to resemble yours, too.
+
+## 24 December 2026, mid-afternoon (`b81c35e`)
 
 **New**
 - `friday style`: Claude notes your slang and how you like your answers. The notes are on the People page, where you can delete them.

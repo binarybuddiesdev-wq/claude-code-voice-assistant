@@ -6,10 +6,12 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 
 1. **listener.py** runs in the background and reads the microphone in pieces of 0.1 second.
 2. **wake.py** compares the sound with your three recordings of the name and with some of your real calls. Nothing is sent while it waits. Once **tuning.py**
-   knows how your calls sound, a similar sound in another voice is ignored.
+   knows how your calls sound, a similar sound in another voice is ignored, however much it sounds like the name. A second call within ten seconds always counts.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
    The red REC appears. Two tones tell you to speak.
 4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. **turn.py** judges whether your sentence sounds finished.
+   How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
+   a message was sent, tuning.py makes these longer.
 5. When you stop, Friday presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead.
 6. Claude Code runs **hook.py** for each prompt. It adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
    (**heard.py**), what is known about how you talk (**style.py**), and signs of the moment: you spoke differently from usual, had to say it again, called from
@@ -47,6 +49,8 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | `cli.py` | The `friday` command and the first setup |
 | `claude_settings.py` | Adds Friday to `~/.claude/settings.json` and takes it out again |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
+| `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
+| `backup.py` | Everything personal in one locked file, and back |
 | `identity.py` | The name you gave: icon, title, task bar, Start menu |
 | `startup.py`, `secret.py` | Start with Windows; encryption of the Sarvam key |
 | `state.py` | Settings with their defaults, and the small files the parts use to talk to each other |

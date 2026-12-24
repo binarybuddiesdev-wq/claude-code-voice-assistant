@@ -367,11 +367,16 @@ def set_voice(choice):
     print(f'Voice: {found[1]} ({found[0].title()})')
 
 
+def _your_terminal():
+    """Not one that Claude opened: it would wait for ever for something to be typed. An empty input counts as a terminal on Windows, so the output is looked at, too."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
 def sarvam_key():
     """Typed by you in your own terminal, unseen, so that it is in no chat and no command history."""
     import getpass
     from friday import sarvam
-    if not sys.stdin.isatty():
+    if not _your_terminal():
         sys.exit('Run this yourself in a terminal window, so that the key stays private: friday sarvam-key')
     key = getpass.getpass('Paste your Sarvam key (it stays invisible) and press Enter: ')
     if not key.strip():
@@ -520,6 +525,69 @@ def your_style(note, unwanted):
         print('\n'.join(style.notes()) or 'Nothing yet.')
 
 
+def remind(when, text, unwanted):
+    from friday import reminders
+    if unwanted:
+        print('Forgotten.' if reminders.forget(unwanted) else 'I do not know that one.')
+    elif when and text:
+        at = reminders.add(when, text)
+        if at is None:
+            sys.exit(f'Say when and what: friday remind 20 "check the tests", friday remind 18:30 "...", or friday remind "2027-01-05 09:00" "...". At most {reminders.MOST}, up to a year ahead.')
+        print(f'I will say it on {at:%Y-%m-%d at %H:%M}{"" if state.is_running() else ", or when you turn me on again after that; I am off now"}.')
+    elif when:
+        sys.exit('What should I remind you of?')
+    else:
+        print('\n'.join(f'{time.strftime("%Y-%m-%d %H:%M", time.localtime(at))}  {what}' for at, what in reminders.waiting()) or 'Nothing is waiting.')
+
+
+def finished(which, unwanted):
+    from friday import diary
+    if unwanted:
+        diary.forget()
+        print('Forgotten.')
+        return
+    days = diary.finished(which)
+    print('\n'.join(line for day, lines in days for line in (day, *lines)) or 'Nothing was noted.')
+
+
+def _password(*questions):
+    """Typed by you in your own terminal, unseen, so that it is in no chat and no command history."""
+    import getpass
+    if not _your_terminal():
+        sys.exit(f'Run this yourself in a terminal window, so that the password stays private: friday {" ".join(sys.argv[1:])}')
+    typed = [getpass.getpass(question) for question in questions]
+    if len(set(typed)) > 1:
+        sys.exit('These were not the same. Nothing was saved.')
+    return typed[0]
+
+
+def save_backup(folder):
+    from friday import backup
+    folder = Path(folder).expanduser().resolve()
+    if not folder.is_dir():
+        sys.exit(f'There is no folder {folder}')
+    try:
+        target, count = backup.save(folder, _password('A password for the file (stays invisible): ', 'Once more: '))
+    except backup.Wrong as error:
+        sys.exit(str(error))
+    print(f'{target}\n{count} files, locked. Without the password nobody can open it, not even you, so write it down somewhere safe.\nOn the other computer: friday restore "<this file>"')
+
+
+def restore_backup(file):
+    from friday import backup
+    path = Path(file).expanduser().resolve()
+    if not path.is_file():
+        sys.exit(f'There is no file {path}')
+    if state.is_running():
+        sys.exit('Turn me off first: friday off')
+    try:
+        count, safe = backup.restore(path, _password('The password of the file: '))
+    except backup.Wrong as error:
+        sys.exit(str(error))
+    follow_name()
+    print(f'{count} files are back.' + (f' What was here before is in {safe}' if safe else '') + '\nTurn me on with: friday on')
+
+
 def uninstall():
     off()
     startup.disable()
@@ -591,6 +659,15 @@ def main():
     styling = commands.add_parser('style', help='what is known about how you talk and like your answers')
     styling.add_argument('note', nargs='?')
     styling.add_argument('--forget', metavar='NOTE', help='remove one note, or: everything')
+    reminding = commands.add_parser('remind', help='say something aloud at a time: minutes from now, HH:MM or "YYYY-MM-DD HH:MM"')
+    reminding.add_argument('when', nargs='?')
+    reminding.add_argument('text', nargs='?')
+    reminding.add_argument('--forget', metavar='TEXT', help='remove one reminder, or: everything')
+    done = commands.add_parser('finished', help='what the spoken answers reported')
+    done.add_argument('which', nargs='?', default='today', choices=['today', 'yesterday', 'week'])
+    done.add_argument('--forget', action='store_true', help='delete these notes')
+    commands.add_parser('backup', help='your names, voices and notes in one locked file').add_argument('folder', nargs='?', default='.')
+    commands.add_parser('restore', help='bring them back from such a file').add_argument('file')
     commands.add_parser('say', help='speak a sentence').add_argument('text')
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
     options = parser.parse_args()
@@ -602,12 +679,16 @@ def main():
         misheard(options.wrong, options.right)
     elif options.command == 'style':
         your_style(options.note, options.forget)
+    elif options.command == 'remind':
+        remind(options.when, options.text, options.forget)
+    elif options.command == 'finished':
+        finished(options.which, options.forget)
     elif options.command in ('name', 'also'):
         {'name': name, 'also': also}[options.command](options.phrase, options.again)
     elif options.command in simple:
         simple[options.command]()
     else:
-        {'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export,
+        {'not': not_called, 'language': language, 'voice': set_voice, 'replies': replies, 'say': say, 'export': export, 'backup': save_backup, 'restore': restore_backup,
          'silence': silence, 'sensitivity': sensitivity, 'friend': friend, 'forget': forget, 'listen': listen, 'speed': speed,
          'startup': start_with_windows, 'private': private,
          **{setting.replace('_', '-'): partial(look, setting) for setting in state.CHOICES},

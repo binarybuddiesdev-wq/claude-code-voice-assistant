@@ -11,12 +11,12 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import answers, claude_settings, live, state, stt, tuning, voice, window
+from friday import answers, claude_settings, live, reminders, state, stt, tuning, voice, window
 from friday.languages import LANGUAGES
 from friday.progress import Progress
 from friday.speaker import CLEARLY_OTHER, STILL_YOU, TalkingOver, learn_from, load_owner, tones_known
 from friday.turn import Turn
-from friday.wake import RATE, Conversation, Speech, learn_template, listen_for_names
+from friday.wake import RATE, SURE_WHEN_TINY, Conversation, Speech, learn_template, listen_for_names
 
 BLOCK = RATE // 10
 SENSITIVITY = {'easy': 0.04, 'normal': 0.0, 'strict': -0.06}
@@ -55,7 +55,10 @@ def in_background(work, *details):
     threading.Thread(target=run, daemon=True).start()
 
 
+CLAUDE_TAKES_IT_BACK = 0.6   # seconds until Claude Code has dropped the words "cancel that" themselves
 TRIED_LATELY = 120   # seconds in which a message that was not taken counts as a first try of the next one
+CARRIED_ON = 25       # pieces of sound after a message was sent in which going on means that it was sent too early
+REMINDERS_EVERY = 1  # seconds
 SOFTER = 0.6         # how loud Friday speaks late in the evening and at night
 
 
@@ -104,7 +107,8 @@ class Listener:
         self.live, self.sent_at = live.Writer(), None
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
-        self.varied = Varied()
+        self.varied, self.reminded = Varied(), 0.0
+        self.after_sending = None   # the sound just after a message was sent, see watch_for_more
         self.widget, self.opened, self.look_at = None, 0, 0.0   # its program, how often it was opened, the next check_up
         self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
@@ -118,6 +122,7 @@ class Listener:
         self.conversation = Conversation(wake, Speech(), owner, self.begin,
                                          self.end, self.config, self.turn if self.config['smart_end'] else None)
         self.conversation.bar = tuning.voice_bar() if self.config['learn'] else None
+        self.conversation.slack = tuning.slack() if self.config['learn'] else 1.0
         self.talking_over = TalkingOver(owner, Speech())
         self.answers = answers.Answers(owner) if owner.knows_voices and answers.known() else None
         self.private = self.config['private'] and stt.ready()
@@ -251,6 +256,7 @@ class Listener:
                 state.write_atomic(state.VOICE_TURN, chat.owner.who)
             self.learn(chat)
             self.sent_at = time.monotonic()
+            self.after_sending = [] if self.config['learn'] and chat.turn and chat.reason == 'silence' and chat.owner.who == 'me' else None
         if not self.private:
             window.press()
             if spoke and chat.owner.seconds < SHORT_ANSWER:
@@ -278,7 +284,25 @@ class Listener:
 
     def details(self):
         chat = self.conversation
-        return f'ended by {chat.reason} after {chat.total:.0f} s, {chat.owner.seconds:.0f} s of speech'
+        return f'ended by {chat.reason} after {chat.total:.0f} s, {chat.owner.seconds:.0f} s of speech; {chat.quiet:.1f} s after the last word'
+
+    def watch_for_more(self, block):
+        """When you simply go on after your message was sent, it was sent too early: wait a little longer from now on."""
+        if self.after_sending is None:
+            return
+        self.after_sending.append(block)
+        if len(self.after_sending) >= CARRIED_ON:
+            sound, self.after_sending = self.after_sending, None
+            in_background(self.was_it_too_early, sound, self.conversation.owner)
+
+    def was_it_too_early(self, sound, owner):
+        speech = Speech()
+        spoken = [index for index, block in enumerate(sound) if speech.active(block)]
+        too_early = len(spoken) >= 8 and spoken[0] <= 12 and owner.likeness(np.concatenate([sound[index] for index in spoken])) >= SURE_WHEN_TINY
+        tuning.sent_too_early(too_early)
+        if too_early:
+            state.log(f'you were still talking when I sent it; from now on I wait {tuning.slack():.2f} times as long')
+            self.loaded = None
 
     def finish_short_answer(self, target):
         """Presses Enter for a "yes" that Claude Code wrote down but did not send."""
@@ -347,7 +371,7 @@ class Listener:
             state.remove(waiting[0])   # first of all: a damaged one must not come again and again
             item = json.loads(text)
             if 'command' in item:
-                return self.obey(item['command'])
+                return self.obey(item['command'], bool(item.get('working')))
             if 'question' in item:
                 too_late = str(item['reply']).isdigit() and time.time_ns() - int(item['reply']) > (QUESTION_SECONDS * 10 ** 9)
                 if not str(item['reply']).isdigit():
@@ -371,6 +395,11 @@ class Listener:
         if due:
             state.remove(state.ON_IT)
             return iter([voice.phrase(self.varied.pick(entry['on_it']), self.config)]), False
+        if time.monotonic() - self.reminded >= REMINDERS_EVERY and not state.PAUSED.exists():
+            self.reminded = time.monotonic()
+            if reminder := reminders.due():
+                state.log('a reminder was due')
+                return voice.synthesize(entry['reminder'].format(text=reminder), self.config), False
         news = self.progress.news() if self.config['updates'] else None
         if news:
             return voice.synthesize(news, self.config), False
@@ -431,12 +460,23 @@ class Listener:
             self.question = None
             self.conversation.wake.reset()
 
-    def obey(self, command):
+    def cancel_work(self, working):
+        """Escape stops Claude, as if you had pressed it. Only in the window you just spoke to, and never into a question."""
+        time.sleep(CLAUDE_TAKES_IT_BACK)
+        if not working or open_questions() or window.claude_window() != self.target:
+            return False
+        state.log('you cancelled the work')
+        self.sent_at = None
+        return window.press(window.VK_ESCAPE)
+
+    def obey(self, command, working=False):
         entry, answer, listen = LANGUAGES[self.config['language']], 'okay', True
         if command == 'repeat':
             if state.LAST.exists():
                 return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
             answer = 'nothing_to_repeat'
+        elif command == 'cancel':
+            answer = 'cancelled' if self.cancel_work(working) else 'nothing_to_cancel'
         elif command == 'settings':
             subprocess.Popen(state.python('app', 'open', window=True), cwd=state.ROOT, close_fds=True)
             listen = False
@@ -648,6 +688,9 @@ class Listener:
 
     def hear(self, block):
         self.watch_questions()
+        if self.conversation.capturing or self.speaking.is_set():
+            self.after_sending = None
+        self.watch_for_more(block)
         if self.conversation.capturing:
             self.live.show('listening', live.loudness(block))
         else:

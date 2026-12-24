@@ -28,7 +28,7 @@ NEAR_MISS = 0.08
 WEAK = 0.03          # a call that misses by this much counts when it is your voice
 CALLED_AGAIN = 1, 10   # two calls that just fail, this many seconds apart, in your voice: you are calling and I am not hearing it
 REST_OF_THE_NAME = 0.8   # seconds after waking up in which a sound may still be the end of the name
-CLEAR_CALL = 0.10        # a call this much better than needed counts in any voice
+CLEAR_CALL = 0.10        # for a call this much better than needed, half a likeness is enough
 TRY_AGAIN = 10           # seconds in which a second call counts after one was ignored
 GAP_INSIDE = 0.3     # seconds of silence that can still be inside one name
 WELL_KNOWN = 0.2     # an example this close to a known one teaches nothing new
@@ -371,6 +371,8 @@ class Conversation:
         self.begin, self.end = begin, end
         self.capturing, self.called, self.yours = False, False, False
         self.bar, self.call_voice, self.ignored_at, self.ignored = None, None, -TRY_AGAIN, False   # see tuning.voice_bar
+        self.quiet = 0.0   # seconds since your last word
+        self.slack = 1.0   # above 1 when you pause longer than most people; see tuning.slack
         self.lately = deque(maxlen=3 * RATE // 1600)
 
     def start(self, begin, patience):
@@ -402,9 +404,9 @@ class Conversation:
 
     def may_be_you(self):
         """A television or another person can say something that sounds like the name. A second try always counts, so you are never locked out."""
-        if self.bar is None or not self.owner.knows_voices or self.wake.closest <= self.wake.threshold - CLEAR_CALL:
+        if self.bar is None or not self.owner.knows_voices:
             return True
-        if self.wake.clock - self.ignored_at <= TRY_AGAIN or self.likeness(1.5) >= self.bar:
+        if self.wake.clock - self.ignored_at <= TRY_AGAIN or self.likeness(1.5) >= self.bar / (1 + (self.wake.closest <= self.wake.threshold - CLEAR_CALL)):
             return True
         self.ignored_at, self.ignored = self.wake.clock, True
         return False
@@ -436,7 +438,7 @@ class Conversation:
             self.quiet += seconds
             if self.wait is None and self.spoke and not talking:
                 longest = self.config['end_silence_seconds']
-                self.wait = self.turn.silence_needed(np.concatenate(self.recording[-80:]), longest) if self.turn else longest
+                self.wait = min(longest, self.slack * self.turn.silence_needed(np.concatenate(self.recording[-80:]), longest)) if self.turn else longest
         # The end of the name itself is not your message yet: you still get the full time to begin.
         limit = (self.wait or self.config['end_silence_seconds']) if self.spoke and not self.only_the_name else self.patience
         if self.quiet >= limit or self.total >= 300 or self.owner.hopeless:

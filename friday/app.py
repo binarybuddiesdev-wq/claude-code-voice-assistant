@@ -13,7 +13,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from friday import identity, live, state, style
+from friday import identity, live, reminders, state, style
 from friday.languages import LANGUAGES
 
 UI = state.ROOT / 'friday' / 'ui'
@@ -81,17 +81,31 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'microphone problem', 'ignored', 'Microphone problem', 'I tried again after three seconds.'),
     (r'could not speak', 'ignored', 'Could not speak', 'No voice answered.'),
     (r'the (online|Sarvam) voice did not answer', 'ignored', 'Another voice spoke', 'The chosen one did not answer.'),
+    (r'something sounded like my name, but not in your voice', 'missed', 'Not your voice', 'It sounded like my name, so I stayed quiet.'),
+    (r'you were still talking when I sent it', 'learned', 'Sent too early', 'I will wait a little longer for you from now on.'),
+    (r'you cancelled the work', 'sent', 'Cancelled', 'I stopped what Claude was doing.'),
+    (r'a reminder was due', 'answered', 'Reminder', 'I said it aloud.'),
     (r'learned (a little more|from the way)', 'learned', 'Learned a little', 'From a message that was certainly yours.'),
 )
 
 
-def history(most=150):
-    """Read from the log, which says what was done with each sound, but never the words."""
+def today_counts(lines):
+    """How well the name works: [wake-ups, those for nothing, sounds in other voices that were kept out]."""
+    today = [line[20:] for line in lines if line.startswith(time.strftime('%Y-%m-%d'))]
+    return [sum(line.startswith(start) for line in today) for start in ('woke up (', ('that was not a voice I know', 'you called, but I heard no message'), 'something sounded like my name, but not')]
+
+
+def _log():
     lines = []
     for file in (state.LOG.with_suffix('.old.log'), state.LOG):
         if file.exists():
             lines += file.read_text(encoding='utf-8', errors='replace').splitlines()
-    found = []
+    return lines
+
+
+def history(most=150):
+    """Read from the log, which says what was done with each sound, but never the words."""
+    found, lines = [], _log()
     for line in reversed(lines):
         for pattern, kind, title, words in EVENTS:
             if match := re.match(pattern, line[20:]):
@@ -184,6 +198,12 @@ class Asked:
             return 'That does not look like a key.'
         sarvam.save_key(str(key))
         self._app._look_again()
+
+    def today(self):
+        return {'counts': today_counts(_log()), 'reminders': [[time.strftime('%d %b, %H:%M', time.localtime(at)), text] for at, text in reminders.waiting()]}
+
+    def forget_reminder(self, text):
+        reminders.forget(str(text))
 
     def forget_note(self, note):
         style.forget(str(note))

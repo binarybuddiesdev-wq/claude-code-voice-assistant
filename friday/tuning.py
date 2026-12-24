@@ -8,6 +8,7 @@ from friday.state import HOME, write_atomic
 
 FILE = HOME / 'your-way.json'
 KEEP, ENOUGH = 40, 8          # messages remembered; how many it takes before anything is concluded from them
+MOST_SLACK, MORE_SLACK, LESS_SLACK = 2.0, 1.25, 0.98   # after a message was sent too early, and after each one that was not
 ROOM, HIGHEST_BAR, LOWEST_BAR = 0.05, 0.42, 0.10
 FRAME, HOP = 400, 160         # 25 and 10 milliseconds
 PITCHES = 70, 400
@@ -20,7 +21,7 @@ def load():
         saved = json.loads(FILE.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         saved = {}
-    return {'calls': [], 'manner': [], **saved}
+    return {'calls': [], 'manner': [], 'slack': 1.0, **saved}
 
 
 def _keep(kind, value):
@@ -42,6 +43,20 @@ def voice_bar():
         return None
     bar = min(calls[len(calls) // ENOUGH] - ROOM, HIGHEST_BAR)
     return bar if bar >= LOWEST_BAR else None
+
+
+# Your pauses
+
+def slack():
+    return min(MOST_SLACK, max(1.0, float(load()['slack'])))
+
+
+def sent_too_early(too_early):
+    """You were still talking, or you were not: how much longer than usual to wait for you."""
+    now = slack()
+    new = min(MOST_SLACK, now * MORE_SLACK) if too_early else max(1.0, now * LESS_SLACK)
+    if new != now:
+        write_atomic(FILE, json.dumps({**load(), 'slack': round(new, 3)}))
 
 
 # Your manner

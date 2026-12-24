@@ -2,8 +2,8 @@
 
 ## Talking
 
-Say your wake name, wait for the two rising tones, then speak. Friday sends your message about 1.6 seconds after a sentence
-that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. After each spoken reply it listens again for
+Say your wake name, wait for the two rising tones, then speak. Friday sends your message about 1.2 seconds after a sentence
+that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If it sends too early and you simply go on talking, it notices and waits longer from then on. After each spoken reply it listens again for
 12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too.
 
 - **Interrupt:** start talking while Friday speaks (about a second is enough), or press stop on the widget. This needs your voiceprint,
@@ -43,6 +43,15 @@ All three close the microphone at once, and Friday stays off, also after a resta
 
 It cannot hear you while it is off, so it cannot be turned on by voice. For a short break use Pause.
 
+## Stop, remind, look back
+
+- **"Cancel that"** (or "క్యాన్సిల్ చెయ్యి", "పని ఆపు"): call Friday, then say only this. It presses Escape for you, so Claude stops. What Claude had already changed stays changed.
+  Only your own voice can do it, only in the window you are talking to, and not while a permission question is open.
+- **"Remind me in 20 minutes to check the tests"**: Claude notes it and Friday says it aloud once, at that time. If Friday is off or paused then, it says it when it is on again.
+  See and delete reminders on the History page or with `friday remind`.
+- **"What did we finish today?"**: Claude looks at what the spoken answers of all your Claude Code windows reported, kept for a week. Work you only typed is not in it, unless Friday spoke the answer.
+- **Wrong wake-ups**: the History page says how often Friday woke up today, how often for nothing, and how often it kept quiet for another voice.
+
 ## It gets used to you
 
 With "Keep learning my voice and my way of talking" on (People page; it is on unless you switch it off), every message that was certainly yours teaches Friday something:
@@ -50,6 +59,7 @@ With "Keep learning my voice and my way of talking" on (People page; it is on un
 - **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, which keeps other people out.
 - **Your calls:** after eight real calls it knows how your voice sounds when you say the name (a single weak one does not matter), and ignores a similar sound in another voice. If it ever ignores
   you, just call again within ten seconds: the second call always counts.
+- **Your pauses:** if you often go on talking after a message was sent, it waits longer, up to twice as long, and slowly gets quicker again when that stops.
 - **Your words:** when speech-to-text writes a word wrong, correct Claude once ("not X, I said Y") and it is remembered. `friday heard` lists these words,
   `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it.
 - **Your style:** Claude notes your slang, favourite words and how you like answers, for example short or detailed. You can say it, too: "remember that I like short answers".
@@ -88,6 +98,9 @@ In any new terminal, or ask Claude to do it for you.
 | `friday replies voice` / `always` / `never` | When to speak |
 | `friday heard` | Words that speech-to-text gets wrong for you |
 | `friday style` | What is known about how you talk and like your answers |
+| `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` (or `everything`) removes |
+| `friday finished today` / `yesterday` / `week` | What the spoken answers reported; `friday finished --forget` deletes it |
+| `friday backup D:\` / `friday restore "D:\friday-....backup"` | Your names, voices, notes and settings in one file locked with a password; and back, on this or another computer |
 | `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |

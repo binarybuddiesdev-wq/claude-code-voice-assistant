@@ -7,7 +7,7 @@ SECONDS, FRAME, HOP, BANDS = 8, 400, 160, 80
 # Measured on 120 Telugu sentences: at SURE half of the endings are noticed and one pause in seven is mistaken for one.
 # So a high score only shortens the silence that is needed; it never ends a message by itself.
 SURE, LIKELY = 0.95, 0.5
-WAIT_WHEN_SURE, WAIT_WHEN_LIKELY = 1.2, 2.2
+WAIT_WHEN_SURE, WAIT_WHEN_LIKELY = 0.8, 1.5   # when this cuts you off, tuning.py makes it longer for you
 
 
 def _mel_filters():

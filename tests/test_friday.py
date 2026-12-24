@@ -1,4 +1,5 @@
 """Run with: venv\\Scripts\\python -m unittest discover tests"""
+import io
 import json
 import os
 import re
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -602,7 +604,7 @@ class OffMeansOff(unittest.TestCase):
         self.assertEqual(command_in('Jarvis, turn off.', ['Jarvis']), 'off')
         self.assertEqual(command_in('నక్షత్ర, ఆఫ్ అయిపో', ['నక్షత్ర']), 'off')
         self.assertIsNone(command_in('turn off the dark mode in settings', ['Jarvis']))
-        self.assertFalse(hook.obey('off', 'Ravi'))
+        self.assertFalse(hook.obey('off', 'Ravi', {}))
 
     def test_an_old_start_entry_is_renewed_but_never_added(self):
         from friday import startup
@@ -661,6 +663,247 @@ class Identity(unittest.TestCase):
     def test_a_name_works_without_an_icon(self):
         with mock.patch.object(self.identity, '_powershell', side_effect=OSError), mock.patch.object(state, 'log'):
             self.assertEqual(self.identity.icon('Zebra').name, 'friday.ico')
+
+
+class TooEarly(unittest.TestCase):
+    """Messages are sent soon, and later for somebody who pauses longer."""
+
+    def setUp(self):
+        from friday import listener, tuning
+        self.tuning = tuning
+        tuning.FILE.unlink(missing_ok=True)
+        self.addCleanup(tuning.FILE.unlink, missing_ok=True)
+        self.listener = listener.Listener()
+
+    def after(self, talking, likeness):
+        """What it makes of the 2.5 seconds after a message, with speech in the pieces `talking`."""
+        pieces = iter(range(25))
+        speech = mock.Mock(active=lambda block: next(pieces) in talking)
+        with mock.patch('friday.listener.Speech', return_value=speech):
+            self.listener.was_it_too_early([BLOCK] * 25, mock.Mock(likeness=lambda sound: likeness))
+        return self.tuning.slack()
+
+    def test_going_on_after_it_was_sent_makes_it_wait_longer(self):
+        self.assertEqual(self.after(range(5, 20), 0.2), 1.0)         # somebody else, or its own tone
+        self.assertEqual(self.after(range(18, 25), 0.7), 1.0)        # too short and too late
+        self.assertEqual(self.after(range(5, 20), 0.7), 1.25)
+        for _ in range(9):
+            self.after(range(5, 20), 0.7)
+        self.assertEqual(self.tuning.slack(), 2.0)                   # never more than twice as long
+        self.assertLess(self.after((), 0), 2.0)                      # and slowly back
+
+    def test_only_the_quiet_time_after_your_own_message_is_looked_at(self):
+        with mock.patch('friday.listener.in_background') as judged:
+            self.listener.after_sending = []
+            for _ in range(24):
+                self.listener.watch_for_more(BLOCK)
+            judged.assert_not_called()
+            self.listener.watch_for_more(BLOCK)
+            judged.assert_called_once()
+            self.listener.watch_for_more(BLOCK)
+            judged.assert_called_once()
+
+    def test_the_wait_grows_but_never_beyond_your_setting(self):
+        turn = mock.Mock(silence_needed=lambda sound, longest: 1.5)
+        for slack, wanted in ((1.0, 1.5), (2.0, 3.0), (9.0, state.DEFAULTS['end_silence_seconds'])):
+            talk = iter([True, False])
+            chat = Conversation(mock.Mock(), mock.Mock(active=lambda block: next(talk)), Anyone(), lambda: True, None, state.DEFAULTS, turn)
+            chat.slack = slack
+            chat.start(chat.begin, 5)
+            chat.listen(BLOCK)
+            chat.listen(BLOCK)
+            self.assertAlmostEqual(chat.wait, wanted)
+
+
+class CancelThat(unittest.TestCase):
+    def setUp(self):
+        self.empty()
+        self.addCleanup(self.empty)
+
+    @staticmethod
+    def empty():
+        for folder in (state.QUEUE, state.BUSY, state.TURNS, state.ASKING):
+            for file in folder.glob('*'):
+                file.unlink()
+
+    def say(self, words, who='me', working=True):
+        if working:
+            state.write_atomic(state.BUSY / 's', 'yours')
+            state.write_atomic(state.TURNS / 's', '{}')
+        state.write_atomic(state.VOICE_TURN, who)
+        with mock.patch('builtins.print') as printed:
+            hook.on_prompt({'prompt': words, 'session_id': 's'})
+        items = [json.loads(file.read_text(encoding='utf-8')) for file in state.QUEUE.glob('*.json')]
+        [file.unlink() for file in state.QUEUE.glob('*')]
+        return items, any('"block"' in str(call) for call in printed.call_args_list)
+
+    def test_only_these_words_alone_and_only_from_you(self):
+        self.assertEqual(self.say('Friday, cancel that.'), ([{'command': 'cancel', 'working': True}], True))
+        self.assertFalse((state.TURNS / 's').exists())               # nobody waits for an answer any more
+        self.assertEqual(self.say('క్యాన్సిల్ చెయ్యి', working=False), ([{'command': 'cancel', 'working': False}], True))
+        self.assertEqual(self.say('cancel that order in the test'), ([], False))
+        self.assertEqual(self.say('cancel that', who='Ravi'), ([], False))
+
+    def test_escape_goes_only_to_the_window_you_spoke_to(self):
+        from friday.listener import Listener
+        with mock.patch('friday.listener.window') as screen, mock.patch('friday.listener.time.sleep'):
+            screen.claude_window.return_value, screen.press.return_value = 7, True
+            listener = Listener()
+            listener.target = 7
+            self.assertFalse(listener.cancel_work(False))
+            state.mark_question(state.ASKING / 's', 'shown', 1)
+            self.assertFalse(listener.cancel_work(True))             # Escape would answer the question
+            state.remove(state.ASKING / 's')
+            screen.claude_window.return_value = 8
+            self.assertFalse(listener.cancel_work(True))
+            screen.press.assert_not_called()
+            screen.claude_window.return_value = 7
+            self.assertTrue(listener.cancel_work(True))
+            screen.press.assert_called_once_with(screen.VK_ESCAPE)
+
+
+class Reminders(unittest.TestCase):
+    def setUp(self):
+        from friday import reminders
+        self.reminders = reminders
+        self.addCleanup(reminders.FILE.unlink, missing_ok=True)
+
+    def test_when(self):
+        from datetime import datetime
+        now = datetime(2026, 12, 31, 18, 0)
+        for when, wanted in (('20', '2026-12-31 18:20'), ('18:30', '2026-12-31 18:30'), ('9:05', '2027-01-01 09:05'), ('2027-01-05 09:00', '2027-01-05 09:00'),
+                             ('0', None), ('25:00', None), ('soon', None), ('2026-12-01 09:00', None), ('999999', None)):
+            found = self.reminders.moment(when, now)
+            self.assertEqual(found and f'{found:%Y-%m-%d %H:%M}', wanted, when)
+
+    def test_said_once_and_in_order(self):
+        self.assertTrue(self.reminders.add('20', 'check the tests'))
+        self.assertTrue(self.reminders.add('10', 'టీ తాగు, see https://a.b/c'))
+        self.assertFalse(self.reminders.add('10', '  '))
+        self.assertEqual([text for _, text in self.reminders.waiting()], ['టీ తాగు, see', 'check the tests'])
+        self.assertIsNone(self.reminders.due())
+        with mock.patch('friday.reminders.time.time', return_value=time.time() + 3600):
+            self.assertEqual([self.reminders.due() for _ in range(3)], ['టీ తాగు, see', 'check the tests', None])
+
+    def test_forgetting_and_a_damaged_file(self):
+        self.reminders.add('20', 'Check the tests')
+        self.assertFalse(self.reminders.forget('something else'))
+        self.assertTrue(self.reminders.forget('check the tests'))
+        for bad in ('{', '{"a": 1}', '[1, ["x", "y"], [true, "y"], [5]]'):
+            state.write_atomic(self.reminders.FILE, bad)
+            self.assertEqual(self.reminders.waiting(), [])
+            self.assertIsNone(self.reminders.due())
+
+    def test_the_listener_says_it_but_not_during_a_pause(self):
+        from friday.listener import Listener
+        listener = Listener()
+        self.addCleanup(state.PAUSED.unlink, missing_ok=True)
+        with mock.patch('friday.listener.reminders.due', return_value='tea') as due, mock.patch('friday.listener.voice.synthesize') as spoken:
+            state.write_atomic(state.PAUSED, '')
+            listener.next_item()
+            due.assert_not_called()
+            state.remove(state.PAUSED)
+            self.assertIs(listener.next_item()[1], False)
+            self.assertIn('tea', spoken.call_args.args[0])
+
+
+class Diary(unittest.TestCase):
+    def test_a_week_is_kept_and_can_be_forgotten(self):
+        from datetime import date
+        from friday import diary
+        self.addCleanup(diary.forget)
+        diary.forget()
+        for day in (1, 7, 8, 9):
+            diary.note(f'done {day}', r'C:\code\shop', time.strptime(f'2026-12-{day:02} 09:30', '%Y-%m-%d %H:%M'))
+        today = date(2026, 12, 9)
+        self.assertEqual(diary.finished('today', today), [('2026-12-09', ['09:30 [shop] done 9'])])
+        self.assertEqual([day for day, _ in diary.finished('yesterday', today)], ['2026-12-08'])
+        self.assertEqual([day for day, _ in diary.finished('week', today)], ['2026-12-07', '2026-12-08', '2026-12-09'])
+        diary.forget()
+        self.assertEqual(diary.finished('week', today), [])
+
+    def test_only_spoken_answers_are_noted(self):
+        from friday import diary
+        diary.forget()
+        self.addCleanup(diary.forget)
+        self.addCleanup(lambda: [file.unlink() for file in state.QUEUE.glob('*')])
+        for spoken in (True, False):
+            if spoken:
+                state.write_atomic(state.TURNS / 'd', '{}')
+            hook.on_stop({'session_id': 'd', 'last_assistant_message': 'x\n🔊 Login works.', 'cwd': r'C:\code\shop'})
+        self.assertEqual([len(lines) for _, lines in diary.finished()], [1])
+
+
+class Backup(unittest.TestCase):
+    PASSWORD = 'a long password'
+
+    def setUp(self):
+        from friday import backup
+        self.backup, self.folder = backup, Path(tempfile.mkdtemp())
+        self.home = mock.patch.object(state, 'HOME', self.folder / 'home')
+        self.config = mock.patch.object(state, 'CONFIG', self.folder / 'home' / 'config.json')
+        for patch in (self.home, self.config, mock.patch.object(backup, '_lock', self.quick(backup._lock))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.fill('jarvis', 0.5)
+
+    @staticmethod
+    def quick(real):
+        """The real lock, made once for each password and salt: it is slow on purpose."""
+        made = {}
+        return lambda password, salt: made.get((password, salt)) or made.setdefault((password, salt), real(password, salt))
+
+    def fill(self, name, number):
+        home = state.HOME
+        (home / 'names').mkdir(parents=True, exist_ok=True)
+        np.save(home / 'voiceprint.npy', np.full(4, number))
+        np.savez(home / 'names' / f'{name}.npz', a=np.full(3, number))
+        state.write_atomic(home / 'names' / 'list.json', json.dumps({name: name.title()}))
+        state.save_config(wake_phrase=name.title(), widget_place=[1, 2])
+        for private in ('friday.log', 'sarvam.key', 'last-reply.txt'):
+            state.write_atomic(home / private, 'private words')
+
+    def test_there_and_back_again(self):
+        saved, count = self.backup.save(self.folder, self.PASSWORD)
+        self.assertEqual(count, 4)
+        for word in (b'jarvis', b'Jarvis', b'private words', b'PK\x03\x04'):
+            self.assertNotIn(word, saved.read_bytes())
+        shutil.rmtree(state.HOME)
+        self.fill('nova', 0.1)
+        with self.assertRaises(self.backup.Wrong):
+            self.backup.restore(saved, 'not the password')
+        self.assertEqual(state.load_config()['wake_phrase'], 'Nova')
+        count, safe = self.backup.restore(saved, self.PASSWORD)
+        self.assertEqual(state.load_config()['wake_phrase'], 'Jarvis')
+        self.assertEqual(np.load(state.HOME / 'voiceprint.npy')[0], 0.5)
+        self.assertEqual(json.loads((state.HOME / 'names' / 'list.json').read_text(encoding='utf-8')), {'nova': 'Nova', 'jarvis': 'Jarvis'})
+        self.assertTrue((state.HOME / 'names' / 'nova.npz').exists())
+        self.assertEqual(np.load(safe / 'voiceprint.npy')[0], 0.1)   # nothing is lost
+
+    def test_a_password_is_never_waited_for_where_nobody_can_type(self):
+        for command in (['backup', str(self.folder)], ['sarvam-key']):
+            done = subprocess.run(state.python('command', *command), stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+            self.assertIn(b'yourself in a terminal', done.stderr)
+
+    def test_a_changed_or_strange_file_changes_nothing(self):
+        saved, _ = self.backup.save(self.folder, self.PASSWORD)
+        data = bytearray(saved.read_bytes())
+        data[-1] ^= 1
+        changed = self.folder / 'changed'
+        changed.write_bytes(data)
+        with self.assertRaises(self.backup.Wrong):
+            self.backup.restore(changed, self.PASSWORD)
+        changed.write_bytes(b'hello')
+        with self.assertRaises(self.backup.Wrong):
+            self.backup.restore(changed, self.PASSWORD)
+        with self.assertRaises(self.backup.Wrong):
+            self.backup.save(self.folder, 'short')
+        for name, content in (('../evil.json', b'{}'), ('names/../../evil.npz', b''), ('run.cmd', b''), ('C:/x.json', b'{}'), ('voiceprint.npy', b'no numbers'), ('config.json', b'{')):
+            packed = io.BytesIO()
+            with zipfile.ZipFile(packed, 'w') as archive:
+                archive.writestr(name, content)
+            with self.assertRaises(self.backup.Wrong, msg=name):
+                self.backup._checked(packed.getvalue())
 
 
 class Guides(unittest.TestCase):
@@ -1074,7 +1317,11 @@ class YourWay(unittest.TestCase):
         chat.feed(BLOCK)                                            # called again
         self.assertEqual(len(begun), 2)
         ear.clock, ear.closest = 200.0, 0.2
-        chat.feed(BLOCK)                                            # a very clear call
+        chat.feed(BLOCK)                                            # a very clear call, but a voice far from yours
+        self.assertEqual(len(begun), 2)
+        ear.clock, chat.bar = 300.0, 0.12
+        chat.likeness = lambda seconds: 0.07
+        chat.feed(BLOCK)                                            # for a very clear call half the likeness is enough
         self.assertEqual(len(begun), 3)
 
     def test_only_a_clearly_different_manner_is_noticed(self):

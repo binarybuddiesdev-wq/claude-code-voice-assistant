@@ -103,11 +103,16 @@ Optional: `friday answers` teaches it your spoken "yes" and "no" for small permi
 ## Moving your voice data (optional)
 
 Recording again on the new computer is better, because each microphone sounds different. If you still want to move it: run `friday off` on both,
-copy these from `%USERPROFILE%\.friday-voice` on a USB stick that you keep to yourself, then run `friday on`.
+then, in your own terminal, because you type a password:
 
-`voiceprint.npy`, `voiceprint-learned.npy`, `wake.npz`, `wake-learned.npz`, `your-way.json`, `misheard.json`, `style.json`, `config.json` and the folders `names`, `wake-also`, `friends`, `answers`
+```powershell
+friday backup D:\                        # on the old computer; D: is a USB stick
+friday restore "D:\friday-....backup"    # on the new one, then: friday on
+```
 
-Some may not exist, which is fine. Never send them by mail or chat, and never put them in Git. A saved Sarvam key cannot be moved; enter it again.
+The file is locked. Without the password nobody can open it, not even you. Restoring first copies what was there to `before-restore` in Friday's own folder, and names
+taught on the new computer stay in the list. Not in the file: the Sarvam key (enter it again), the log, reminders and the notes of what was finished.
+Even locked, do not put the file in Git or a chat.
 
 ## Update
 

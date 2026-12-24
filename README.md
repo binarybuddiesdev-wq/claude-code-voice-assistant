@@ -47,6 +47,8 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Talk while Claude is working:** you need not wait. Friday asks Claude to read your message at once, and says so when an answer takes long.
 - **It learns:** your tones, how you call it, and words that were written wrongly. Say "not X, I said Y" once and it is remembered.
 - **Interrupt:** just start talking while it speaks.
+- **Stop, remind, look back:** "cancel that" stops Claude, "remind me in 20 minutes to check the tests" is said aloud at that time, and "what did we finish today?" sums up the day.
+- **Back up:** `friday backup D:\` puts your names, voices, notes and settings in one file, locked with a password. `friday restore` brings them back.
 - **Take a break:** Pause and Resume on the app's Home page, or `friday pause` and `friday resume`.
 - **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
   Friday stays off, also after a restart, until you press **Turn on** or run `friday on`.

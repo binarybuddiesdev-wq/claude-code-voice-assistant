@@ -29,6 +29,10 @@
     folder, and small file clashes that could stop a part of Friday for good.
 16. **It fits itself to you.** Notes about your slang and how you like answers, your mood from words and voice together, and the moment (busy, late).
     The filter for calls in other voices never came on in daily use, because one weak call was enough to block it; now one in eight does not count.
+17. **Fewer wrong wake-ups, quicker sending, four new things.** In the log only 48 of 105 wake-ups led to a message. On 15 minutes of other people's Telugu a sound like the name came
+    10 times and the voice check stopped 7. Two of the others passed because a second call within ten seconds always counts, which stays, so that you are
+    never locked out. Very clear calls no longer pass in any voice. The wait after your last word went from about 1.6 to 1.2 seconds, and
+    grows by itself when it cuts you off. New: "cancel that", reminders, what was finished today, and a locked backup.
 
 ## Tried and dropped
 

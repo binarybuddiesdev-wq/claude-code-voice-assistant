@@ -112,14 +112,14 @@ def write_atomic(path, text, lasting=False):
 
 
 def save_config(**changes):
-    with _one_at_a_time():   # a change by voice and one in the window may come together
+    with one_at_a_time():   # a change by voice and one in the window may come together
         config = {**load_config(), **changes}
         write_atomic(CONFIG, json.dumps(config, indent=2, ensure_ascii=False) + '\n', lasting=True)
     return config
 
 
 @contextmanager
-def _one_at_a_time():
+def one_at_a_time():
     until, handle = time.monotonic() + 3, None
     while handle is None and time.monotonic() < until:
         handle = hold_lock(HOME / 'config.lock')
