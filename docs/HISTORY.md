@@ -57,7 +57,7 @@
 | Idea | Why it was dropped |
 |---|---|
 | Private mode as the normal way | English words inside Telugu came out misspelled, and Claude Code's REC sign was missing. It is still there as a switch |
-| A REC strip of the assistant's own, with a button "It was me, send" | Claude Code's own REC in the input box is clearer. Commit `63e7eaa`, taken back in `081302a` |
+| A REC strip of the assistant's own, with a button "It was me, send" | Claude Code's own REC in the input box is clearer. Commit `be7cb2e`, taken back in `5cbcbd6` |
 | A widget that is always there | One window is enough. It is still there as a switch, off by default |
 | A looser voice check for messages under 2 seconds | Strangers score in the same range as very short messages of your own, so it would let them in |
 | Judging a message together with the call before it | When you call and somebody else speaks, your call carries their message through (5 %). What is done for a word or two is different: both are compared, and the average has a limit of its own (under 2 % of the strangers after your call, as without it) |

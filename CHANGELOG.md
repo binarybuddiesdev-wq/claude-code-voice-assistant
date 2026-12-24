@@ -10,8 +10,9 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 
 **For whoever works on it**
 - A test makes sure that no sound file gets into the project.
+- The history was written anew without the recordings and without a private mail address. Every commit has a new number since then; the numbers in the guides are the new ones. Whoever has an older copy gets it afresh.
 
-## 24 December 2026, night: ready for others (`1d38a23`)
+## 24 December 2026, night: ready for others (`567c53a`)
 
 **New**
 - A licence for the program (GPL 3 or later), and a table of everything in it that others made, with their licence texts in `licenses`. The Hindi voice without internet is not for commercial use.
@@ -28,7 +29,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - Behind that stood a second fault: without a microphone the tests came through too little of `recording.py`. Now they bring a sound system of their own.
 - The skill for releasing now asks to look at the result on GitHub after each push.
 
-## 24 December 2026, late evening (`2063e67`)
+## 24 December 2026, late evening (`ffaa819`)
 
 **Fixed**
 - A spoken yes could allow `git diff` and `git show`, which print lines out of any file in git, although the assistant only asked to look at "a file". They need the keyboard now; lists such as `git diff --stat` do not.
@@ -38,7 +39,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - All guides were compared with the program, sentence by sentence, and 15 places corrected: among them what goes to the voice service (also a name while you teach it), who can say "turn off" and "no", and two
   tones that were not explained. The Privacy and People pages of the app say it, too, and three skills ask for it.
 
-## 24 December 2026, after that (`da0a162`)
+## 24 December 2026, after that (`628b9b3`)
 
 **Fixed**
 - Group mode: a word or two of a friend whose voice the assistant knows could count as yours. Claude is now told that it is not known who spoke.
@@ -53,7 +54,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - A backup of today, with made-up data, is opened by a test after every change.
 - The privacy guide has a table of all dangers: what stands against each, which test watches over it, and what remains.
 
-## 24 December 2026, night, last (`78135d9`)
+## 24 December 2026, night, last (`7f8efc8`)
 
 **Fixed**
 - Group mode: when the voices could not be told apart, or somebody else said only a word or two, Claude was not told, and the message could count as yours alone. Now it hears that this is not known.
@@ -66,7 +67,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - A rule for whoever works on it: before every push of code all guides, all skills and the app are checked and brought up to date.
 - All guides and skills read again and brought up to date: group mode, short words, and what the speech-to-text model on this computer is used for.
 
-## 24 December 2026, late (`d9421d4`)
+## 24 December 2026, late (`eea09a1`)
 
 **New**
 - Several people can talk to the assistant together: "group mode on", `friday group on`, or the People page. You call, everybody talks, and Claude is told who said what: friends by name, others as person 1, 2, 3.
@@ -77,7 +78,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
   word itself, and the call just before it helps when it was in the same voice. More of your short words pass (59 instead of 48 % in 300 tries), and other people's as rarely as before (under 2 %).
 - When it is still not certain, but you called, a short "turn off" or "go to sleep" is obeyed anyway, if the speech-to-text model is on this computer.
 
-## 24 December 2026, night (`dfaf958` and after)
+## 24 December 2026, night (`6b30333` and after)
 
 **Fixed**
 - Words that were already in Claude Code's box could be sent, or your spoken message got lost without a word. The assistant now knows whether Claude Code really records, and tells you when not.
@@ -103,7 +104,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - GitHub tests with Python 3.12, 3.13 and 3.14.
 - One new library, `distlib`, which makes `friday.exe`.
 
-## 24 December 2026, evening (`dc04694`)
+## 24 December 2026, evening (`c44c8d9`)
 
 **New**
 - The app's Help page: "That was me" teaches the assistant a call that it just missed, and "Is everything all right?" checks the microphone, the name, your voice, Claude Code and the
@@ -121,7 +122,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 **Tidier**
 - The two largest program files are split: `speaking.py`, `teaching.py` and `upkeep.py` are new. Two tools: `tools/run_tests.py` and `tools/pictures.py`.
 
-## 24 December 2026, late afternoon (`18ab179`)
+## 24 December 2026, late afternoon (`10fb233`)
 
 **New**
 - "Cancel that" stops what Claude is doing.
@@ -136,7 +137,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 **Fixed**
 - A sound very much like the name woke the assistant in any voice. Now it has to resemble yours, too.
 
-## 24 December 2026, mid-afternoon (`b81c35e`)
+## 24 December 2026, mid-afternoon (`c07e38b`)
 
 **New**
 - `friday style`: Claude notes your slang and how you like your answers. The notes are on the People page, where you can delete them.
@@ -147,13 +148,13 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 **Fixed**
 - Calls in other voices are now really ignored after eight calls of yours. One weak call could keep this switched off.
 
-## 24 December 2026, later in the afternoon (`8a6c10a`)
+## 24 December 2026, later in the afternoon (`939f94e`)
 
 **Safer**
 - Changes to the assistant's own files always need the keyboard. A spoken yes cannot change what a spoken yes may do.
 - The test that presses a real key runs only when asked for, with `FRIDAY_REAL_KEYS`.
 
-## 24 December 2026, afternoon (`b5ba583`)
+## 24 December 2026, afternoon (`02df968`)
 
 **Safer**
 - A key press in one Claude Code window no longer counts as the answer to a question in another, and the assistant presses no key when a question appears while you speak.
@@ -176,7 +177,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - Short sentences in your own voice were often written but not sent. A message of 2 to 5 seconds is now also judged as a whole.
 - When the assistant is not sure that it was you, it says so and listens again. Before, there was often only a low tone.
 
-## 24 December 2026, late morning (`86c7872`)
+## 24 December 2026, late morning (`6e81df1`)
 
 **New**
 - The assistant gets used to you: up to eight of your tones, how your calls sound, and whether you speak differently from usual.
@@ -187,7 +188,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - A sound like the name in another voice no longer wakes it up, once it has heard eight real calls.
 - Eight different sentences during long work instead of one, each used once before any comes again, and less often as time goes by.
 
-## 24 December 2026, morning (`033cdae`)
+## 24 December 2026, morning (`c40d79b`)
 
 **New**
 - A new wake name also changes the title, the icon, the task bar, the Start menu and the messages.
@@ -198,7 +199,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 **Fixed**
 - Turn on took 2.5 seconds without a sign, and a second press hit Pause. Now it shows at once, and "on" means that it really hears you.
 
-## 24 December 2026, early morning (`5c9cdff`, `96f4281`)
+## 24 December 2026, early morning (`c87ac0a`, `69fbce2`)
 
 **New**
 - Off means off: a button on the Home page, by voice, and it stays off after a restart.
