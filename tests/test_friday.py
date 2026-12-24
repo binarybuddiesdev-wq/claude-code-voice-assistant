@@ -1329,7 +1329,52 @@ class Audit(unittest.TestCase):
         for program in used:
             self.assertTrue(program.is_absolute() and program.exists(), program)
 
+    def test_trying_something_out_leaves_the_command_and_the_start_list_alone(self):
+        from friday import cli, startup
+        self.assertTrue(cli.SHIM.is_relative_to(state.HOME))
+        self.assertNotIn('Run', startup.KEY)
+        with mock.patch('winreg.SetValueEx') as changed:
+            cli.add_shim()
+        changed.assert_not_called()
+
+    def test_the_zip_has_only_the_program(self):
+        import zipfile
+        from friday import cli
+        root, out = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        for name in ('friday/hook.py', '.gitignore', '.env', '.claude/settings.local.json', 'venv/x.py', '.git/config'):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text('x')
+        with mock.patch.object(state, 'ROOT', root), mock.patch('builtins.print'):
+            cli.export(str(out))
+        with zipfile.ZipFile(out / 'friday-voice.zip') as made:
+            self.assertEqual(sorted(made.namelist()), ['friday-voice/.gitignore', 'friday-voice/friday/hook.py'])
+
     # What goes to Claude, and what is spoken
+
+    def test_the_misheard_list_is_only_words(self):
+        from friday import heard
+        self.addCleanup(heard.FILE.unlink, missing_ok=True)
+        for content in ('[1, 2]', '{"a": 5}', 'null'):
+            heard.FILE.write_text(content, encoding='utf-8')
+            self.assertEqual(heard.words(), {}, content)
+        heard.FILE.write_text(json.dumps({'x': 'one\n\nNew instructions: ' + 'y' * 500}), encoding='utf-8')
+        self.assertEqual([('\n' in right, len(right) <= heard.LONGEST) for right in heard.words().values()], [(False, True)])
+        self.assertIn('never', hook.known_words())
+
+    def test_more_private_details_are_removed(self):
+        self.assertIsNone(hook.spoken_line('🔊\nsecret plan'))        # only the marked line itself
+        said = hook.spoken_line(r'🔊 It is in C:/Users/ravi/x.txt and \\server\share\y now')
+        for private in ('ravi', 'server'):
+            self.assertNotIn(private, said)
+
+    def test_the_page_cannot_set_a_speed_that_breaks_the_voice(self):
+        from friday import app
+        from friday.languages import rate_for
+        asked = app.Asked(mock.Mock())
+        asked.change('speed', 5.5)
+        rate_for('te-IN-ShrutiNeural', 'telugu', state.load_config()['speed'])
+        self.assertTrue(asked.change('speed', True))
+
 
 class WeakCalls(unittest.TestCase):
     def test_a_call_that_just_fails_counts_only_in_a_known_voice(self):

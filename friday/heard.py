@@ -12,10 +12,13 @@ def clean(text):
 
 
 def words():
+    """Cleaned again here, because they are given to Claude and somebody else may have written the file."""
     try:
-        return json.loads(FILE.read_text(encoding='utf-8'))
+        known = json.loads(FILE.read_text(encoding='utf-8-sig'))
     except (OSError, ValueError):
         return {}
+    known = known if isinstance(known, dict) else {}
+    return {clean(wrong): clean(right) for wrong, right in [*known.items()][-MOST:] if isinstance(right, str) and clean(wrong) and clean(right)}
 
 
 def remember(wrong, right):

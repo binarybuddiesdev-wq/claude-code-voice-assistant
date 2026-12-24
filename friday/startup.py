@@ -1,10 +1,13 @@
 """Start with Windows: one entry in your own user's start list."""
+import os
 import subprocess
 import winreg
 
 from friday import state
 
-KEY, NAME = r'Software\Microsoft\Windows\CurrentVersion\Run', 'Friday voice assistant'
+# A copy that is only for trying something out must not touch your real start list.
+KEY = r'Software\Friday voice assistant, only a trial' if os.environ.get('FRIDAY_HOME') else r'Software\Microsoft\Windows\CurrentVersion\Run'
+NAME = 'Friday voice assistant'
 
 
 def command():

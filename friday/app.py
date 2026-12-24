@@ -121,8 +121,8 @@ class Asked:
             if setting == 'listen_to' and value != 'everyone' and not (state.HOME / 'voiceprint.npy').exists():
                 return 'I need to learn your voice first.'
             state.save_config(**{setting: value}, **({'widget_place': None} if setting == 'corner' else {}))
-        elif setting in NUMBERS and isinstance(value, (int, float)) and NUMBERS[setting][0] <= value <= NUMBERS[setting][1]:
-            state.save_config(**{setting: value})
+        elif setting in NUMBERS and type(value) in (int, float) and NUMBERS[setting][0] <= value <= NUMBERS[setting][1]:
+            state.save_config(**{setting: round(value) if setting == 'speed' else value})   # the voices know only whole per cents
         elif setting == 'startup' and isinstance(value, bool):
             from friday import startup
             startup.enable() if value else startup.disable()

@@ -13,10 +13,11 @@ from friday import claude_settings, identity, startup, state
 from friday.languages import LANGUAGES, find_voice, voice_for, voice_names
 from friday.window import system_program
 
-SHIM = Path.home() / '.local' / 'bin' / 'friday.cmd'
+# A copy that is only for trying something out must not touch your real command.
+SHIM = (state.HOME if os.environ.get('FRIDAY_HOME') else Path.home() / '.local') / 'bin' / 'friday.cmd'
 TAKES = 3
 LEARN_SECONDS = 20
-NOT_EXPORTED = {'venv', '__pycache__', '.git', 'export'}
+NOT_EXPORTED, HIDDEN_BUT_NEEDED = {'venv', '__pycache__', 'export'}, {'.gitignore', '.gitattributes'}
 SPEEDS = {'slower': -12, 'faster': 12}
 
 
@@ -449,7 +450,7 @@ def add_shim():
     SHIM.write_text(f'@echo off\n{marker}\n{subprocess.list2cmdline(state.python("command"))} %*\n', encoding='utf-8')
     # Claude's Bash tool does not run .cmd files by bare name.
     SHIM.with_suffix('').write_text(f'#!/bin/sh\n# {marker}\nexec "$(dirname "$0")/friday.cmd" "$@"\n', encoding='utf-8', newline='\n')
-    if str(SHIM.parent).lower() in os.environ['PATH'].lower().split(os.pathsep):
+    if os.environ.get('FRIDAY_HOME') or str(SHIM.parent).lower() in os.environ['PATH'].lower().split(os.pathsep):
         return
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment', 0, winreg.KEY_ALL_ACCESS) as key:
@@ -523,7 +524,8 @@ def export(folder):
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
         for file in sorted(state.ROOT.rglob('*')):
             relative = file.relative_to(state.ROOT)
-            if file.is_file() and not NOT_EXPORTED & set(relative.parts) and file.suffix != '.zip':
+            hidden = {part for part in relative.parts if part.startswith('.')} - HIDDEN_BUT_NEEDED   # .env, .claude, .git: yours, not the program's
+            if file.is_file() and not hidden and not NOT_EXPORTED & set(relative.parts) and file.suffix != '.zip':
                 archive.write(file, Path('friday-voice') / relative)
     print(f'{target} ({target.stat().st_size / 1e6:.0f} MB)\nOn the other computer: unzip it and double-click install.cmd')
 
