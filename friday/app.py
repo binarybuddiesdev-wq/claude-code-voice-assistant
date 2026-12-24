@@ -62,6 +62,8 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'answered after (\d+) s', 'answered', 'Answered', lambda found: f'{found[1]} seconds after you spoke.'),
     (r'not certain that it was you, but', 'command', 'Turned off or paused', 'Your voice was not certain, but you had called just before.'),
     (r'that was not a voice I know', 'ignored', 'Not sent', 'The voice did not match anyone I listen to.'),
+    (r'(\d+) people spoke in this message', 'learned', 'Several people spoke', lambda found: f'I told Claude who said what: {found[1]} people.'),
+    (r'could not tell who spoke', 'ignored', 'Could not tell who spoke', 'Your message was sent all the same, only without names.'),
     (r'almost woke up', 'missed', 'Almost woke up', 'A sound was a little like the name, but not enough.'),
     (r'your answer to the permission question: yes', 'sent', 'You said yes', 'Your voice, and a clear match with the yes you taught.'),
     (r'your answer to the permission question: no;', 'sent', 'You said no', 'I told Claude not to do it.'),

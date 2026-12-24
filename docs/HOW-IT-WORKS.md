@@ -10,11 +10,12 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
    The red REC appears. Two tones tell you to speak. **recording.py** asks Windows' sound system whether Claude Code really has the microphone open. It has not when there are
    words in its box already, because Space then types a space: Friday says so and presses nothing more.
-4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. **turn.py** judges whether your sentence sounds finished.
+4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. A word or two is judged
+   without the silence around it, together with the call just before it. **turn.py** judges whether your sentence sounds finished.
    How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
    a message was sent, tuning.py makes these longer.
 5. When you stop, **sending.py** presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead. It then watches until Claude Code has taken the
-   message, so that a prompt which you type later is never taken for a spoken one.
+   message, so that a prompt which you type later is never taken for a spoken one. Meanwhile **group.py** has sorted the voices, and leaves for hook.py who said what in this message.
 6. Claude Code runs **hook.py** for each prompt. It adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
    (**heard.py**), what is known about how you talk (**style.py**), and signs of the moment: you spoke differently from usual, had to say it again, called from
    another program, or it is late. Claude judges your mood from your words together with these signs. If Claude was still busy, the listener presses Claude Code's "send now" keys.
@@ -45,7 +46,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | `speaker.py` | Voiceprints: you, friends, everybody else |
 | `turn.py` | Did the sentence end? |
 | `voice.py`, `offline.py`, `sarvam.py` | Speaking: Microsoft online, on this computer, Sarvam |
-| `stt.py` | Speech to text on this computer, for private mode |
+| `stt.py` | Speech to text on this computer: private mode, the words of each person in group mode, and a short "turn off" that the voice check was not certain of |
 | `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question |
 | `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |
 | `progress.py` | Short news during long work |
@@ -63,7 +64,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | `state.py` | Settings with their defaults, and the small files the parts use to talk to each other |
 | `languages.py` | Everything that differs per language |
 
-`models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB model of private mode.
+`models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB speech-to-text model (`stt.py`).
 
 ## Who may use whom
 
@@ -75,7 +76,7 @@ flowchart TD
   listener["listener.py: the background program"] --> sound
   app -. only when needed .-> sound
   cli -. only when needed .-> sound
-  sound["sound and models: wake, speaker, turn, voice, stt"] --> small
+  sound["sound and models: wake, speaker, group, turn, voice, stt"] --> small
   small["small parts: settings, languages, notes, permission, window"] --> state["state.py"]
 ```
 

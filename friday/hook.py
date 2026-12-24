@@ -109,10 +109,11 @@ def listed(turns):
 def several(found):
     """The words for Claude when more than one person spoke, else ''."""
     turns = found.get('turns')
-    if turns is None:   # not ready in time
+    alone = {name for name, _, _ in turns or ()} <= {'me'}
+    if turns is None or found['group'] and alone and (not turns or found.get('unsure')):   # not ready in time, or somebody could not be told apart
         return f'Several people may have talked in this message; who said what is not known. {OWN_WORD}' if found.get('group') else ''
     names = {name for name, _, _ in turns}
-    if not names or names == {'me'} or len(names) < 2 and not found['group']:
+    if alone or len(names) < 2 and not found['group']:
         return ''
     return TOGETHER.format(turns=listed(turns), who=OWN_WORD) if found['group'] else f'{NOT_ALONE.format(turns=listed(turns))} {OWN_WORD}'
 
@@ -192,7 +193,7 @@ def on_prompt(data):
     busy, automated = state.session_file(state.BUSY, data), prompt.lstrip().startswith(AUTOMATED)
     state.remove(state.session_file(state.ASKING, data))
     who = None if automated else who_spoke()
-    found = who_said_what() if who is not None else {}
+    found = who_said_what() or {'group': config['group']} if who is not None else {}
     others = several(found)
     if others and found['group']:
         who = 'a group'   # nobody's word counts as yours

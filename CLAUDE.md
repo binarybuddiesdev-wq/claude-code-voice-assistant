@@ -32,8 +32,14 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 
 - **Never commit, upload, print or send anything from `%USERPROFILE%\.friday-voice`.** It holds voiceprints, names and keys.
 - Commit and push only when the user says so for that change.
-- Before each push, bring everything up to date: all guides, `CHANGELOG.md`, and the pictures in `docs/images` when a page they show has changed (`tools\pictures.py`
-  takes them with sample data). Read the guides, do not only run the tests.
+- **Mandatory before every push of code, however small, to any branch. Push only when all three are done:**
+  1. **Every `.md` file in the project:** read each one thoroughly against the change (`git ls-files "*.md"`), `README.md`, `CLAUDE.md`, `CHANGELOG.md` and all of `docs/` included, and update what is no longer true
+     or missing. Do not only run the tests. The updated files go along in the same push.
+  2. **Every skill in `.claude/skills`:** does it still say the right thing, and did this work teach something that belongs in it? Update it.
+  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `app.py`) or the Help page? Change it, and take the pictures in
+     `docs/images` again when a page they show looks different (`tools\pictures.py` takes them with sample data).
+
+  Tell the user for each of the three what was updated, or that nothing had to be.
 - Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
@@ -42,6 +48,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - `state.py`, `languages.py`, `heard.py`, `style.py`, `diary.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
 - Off must mean off. Nothing but the user turns Friday on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
+- In group mode nobody's word counts as the user's when it is unclear who spoke. An error, a missing file or a late result must end in "not known", never in "it was the user".
 - Do not build a second recording sign or bring the widget back by default. See "Tried and dropped" in `docs/HISTORY.md`.
 
 ## Changing it

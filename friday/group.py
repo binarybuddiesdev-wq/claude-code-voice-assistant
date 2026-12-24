@@ -1,4 +1,5 @@
 """Several people in one message: who said what. Works on this computer, while you are still talking, so that nothing has to be waited for."""
+import itertools
 import json
 import queue
 import threading
@@ -24,6 +25,8 @@ EDGE = 4                         # pieces around a change in which the quietest 
 FORGET = 3600                    # seconds after which the numbers of unknown people begin again
 MOMENT = 1.5                     # seconds that somebody else must talk to be worth mentioning when it is not a group
 KNOWN = 0.55                     # a person as close as this to a voiceprint has its name
+NUMBERS = itertools.count(1)     # of the messages
+CHANGING = threading.Lock()      # around state.WHO_SAID: a late result must not land on the next message
 LOOK_AGAIN = 200                 # pieces of new speech after which the people are sorted once more, so that little is left to do at the end
 
 
@@ -118,7 +121,8 @@ class Group:
         self.voices, self.people, self.transcriber, self.met, self.together = voices, people, transcriber, met or Met(), together
         self.stretch, self.silent, self.at, self.new = [], 0, 0, 0
         self.before = deque(maxlen=GAP)   # speech is noticed a little late: without this the first word is missing
-        self.found, self.waiting = [], queue.Queue()
+        self.found, self.waiting, self.left_out = [], queue.Queue(), []
+        self.unsure = False   # somebody may have talked whom `finish` does not name
         self.thread = threading.Thread(target=self.work, daemon=True)
         self.thread.start()
 
@@ -157,6 +161,7 @@ class Group:
                 stretch, first, last, _ = unwritten.pop(0)
                 self.words(stretch, first, last)
             except Exception as error:   # your message matters more
+                self.unsure = True
                 state.log(f'could not tell who spoke: {error!r}')
 
     def words(self, stretch, first, last, until=float('inf')):
@@ -178,8 +183,9 @@ class Group:
         clear = length == PART if (length == PART).any() else length > 0
         number = people_in(vectors[clear], length[clear])
         persons, many = np.unique(number, return_counts=True)
-        persons = persons[many >= FEWEST] if (many >= FEWEST).any() else persons[[many.argmax()]]
-        centres = np.array([_unit(vectors[clear][number == person].sum(axis=0)) for person in persons])
+        enough = many >= FEWEST if (many >= FEWEST).any() else np.arange(len(many)) == many.argmax()
+        every = np.array([_unit(vectors[clear][number == person].sum(axis=0)) for person in persons])
+        persons, centres, self.left_out = persons[enough], every[enough], every[~enough]
         whole = [[] for _ in persons]   # once more, from parts in which only one person talks
         for stretch in self.found:
             path = stretch.whose(centres)
@@ -189,15 +195,21 @@ class Group:
         centres = np.array([_unit(np.sum(own, axis=0)) if own else centre for own, centre in zip(whole, centres, strict=True)])
         return [(stretch, *one) for stretch in self.found for one in stretch.cut(stretch.whose(centres))], centres
 
+    def closest(self, centre):
+        return max(((float((prints @ centre).max()), name) for name, prints in self.people.items()), default=(0, ''))
+
     def named(self):
         """[(stretch, first piece, last piece, name)]"""
         if not self.found:
             return []
         pieces, centres = self.sorted()
         names, taken = {}, set()
+        # A word or two of somebody else is given to whoever sounds closest. In 288 messages with one it is noticed in 81 %; without one, 13 % of 288 count as unsure, too.
+        brief = [vector for stretch in self.found if stretch.pieces < PART for vector in stretch.described]
+        self.unsure |= any(self.closest(vector)[0] < CLEARLY_OTHER for vector in (*self.left_out, *brief))
         known = KNOWN if self.together else CLEARLY_OTHER   # when you talk alone, an unclear moment is yours and not a stranger's
         for person in dict.fromkeys(person for *_, person in pieces):   # numbered as they begin to talk
-            likeness, name = max(((float((prints @ centres[person]).max()), name) for name, prints in self.people.items()), default=(0, ''))
+            likeness, name = self.closest(centres[person])
             if likeness < known:
                 name = self.met.number(centres[person], taken)
                 taken.add(name)
@@ -209,6 +221,7 @@ class Group:
         until = time.monotonic() + patience
         self.stop()
         self.thread.join(30)
+        self.unsure |= self.thread.is_alive()
         turns = []
         for stretch, first, last, name in self.named():
             words, seconds = self.words(stretch, first, last, until), (last - first) * PIECE / RATE
@@ -219,14 +232,30 @@ class Group:
         return [(name, round(seconds, 1), words) for name, seconds, words in turns]
 
 
-def tell(group, path=None):
-    """Leaves for `hook.py` who said what in the message that is being sent."""
+def expect(group):
+    """Tells `hook.py` that who said what will follow, or without a group that it will not. Returns the number of the message for `tell`."""
+    with CHANGING:
+        number = next(NUMBERS)
+        state.remove(state.WHO_SAID)
+        if group:
+            state.write_atomic(state.WHO_SAID, json.dumps({'group': group.together, 'message': number}))
+        return number
+
+
+def tell(group, number):
+    """Leaves for `hook.py` who said what in message `number`, if that is still the one that is being sent."""
     turns = group.finish()
     talked = {}
     for name, seconds, _ in turns:
         talked[name] = talked.get(name, 0) + seconds
     if not group.together:   # a cough or a word from the television is not worth a remark
         turns = [turn for turn in turns if turn[0] == 'me' or talked[turn[0]] >= MOMENT]
-    state.write_atomic(path or state.WHO_SAID, json.dumps({'group': group.together, 'turns': turns}, ensure_ascii=False))
+    with CHANGING:
+        try:
+            now = json.loads(state.patiently(state.WHO_SAID.read_text, encoding='utf-8')).get('message')
+        except (OSError, ValueError):
+            now = None   # sent long ago, or lost
+        if now == number:
+            state.write_atomic(state.WHO_SAID, json.dumps({'group': group.together, 'message': number, 'unsure': bool(group.unsure), 'turns': turns}, ensure_ascii=False))
     if len(talked) > 1:
         state.log(f'{len(talked)} people spoke in this message, {sum(isinstance(name, str) for name in talked)} of them I know')

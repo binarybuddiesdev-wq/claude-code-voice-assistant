@@ -18,7 +18,7 @@ Friday works without them. A reason is a security hole, a fault that hurts the u
 | `edge-tts`, `miniaudio`, `piper-tts` | Hearing an answer, also without internet |
 | `pywebview`, `pythonnet` | The window opens, and its buttons work |
 | `cryptography` | Restoring an **older** backup |
-| `sherpa-onnx` | Private mode |
+| `sherpa-onnx`, `onnxruntime` | Private mode, group mode, a short "turn off" |
 
 3. **Try it apart:** a new `venv` in a temporary folder, never the user's own first.
 4. **`requirements.txt`:** the exact version, and the SHA-256 fingerprints of the Windows files from `https://pypi.org/pypi/<name>/<version>/json`, never of a file you only

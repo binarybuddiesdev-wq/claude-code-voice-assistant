@@ -33,8 +33,9 @@ The hook runs from this folder on every prompt. **While Friday is on, a mistake 
 2. For a fault: a test that fails because of it. Then the change, then all tests.
 3. Try the real thing: the command in a copy, the page in a browser without a window. Mocked tests cannot show that a microphone, a key press or a window works, so say
    what you could not check.
-4. Thresholds (`speaker.py`, `wake.py`, `turn.py`) are measured, not guessed. Change one only with numbers for both sides: the user kept out, and strangers let in.
-   Write them beside it.
+4. Thresholds (`speaker.py`, `wake.py`, `turn.py`, `group.py`) are measured, not guessed. Change one only with numbers for both sides: the user kept out, and strangers let in.
+   Write them beside it. Measure with the sound as Friday really cuts it, and with other people than those the limit was made from.
+   What a model writes or hears needs the real model, too: a test with an ideal text ("turn off") passes while the model writes "ternof".
 5. Guides and `CHANGELOG.md`. Do not commit unless asked; then use `friday-release`.
 
 `hook.py` and all it loads: standard library only, and quick. Everything starts with `python -I friday/run.py`. Files are written with `state.write_atomic`.

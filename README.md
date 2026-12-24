@@ -51,6 +51,7 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Interrupt:** just start talking while it speaks.
 - **Stop, remind, look back:** "cancel that" stops Claude, "remind me in 20 minutes to check the tests" is said aloud at that time (also "every day at nine"), and "what did we finish today?" sums up the day. The app's Today page shows both.
 - **Back up:** `friday backup D:\` puts your names, voices, notes and settings in one file, locked with a password. `friday restore` brings them back.
+- **Several people:** say "group mode on", and two people or a whole table can talk to it together. Claude is told who said what.
 - **Take a break:** Pause and Resume on the app's Home page, or `friday pause` and `friday resume`.
 - **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
   Friday stays off, also after a restart, until you press **Turn on** or run `friday on`.
@@ -78,6 +79,6 @@ Three looks: Carbon (above), Paper and Ultramarine.
 Window: [pywebview](https://pywebview.flowrl.com) (BSD-3) and [three.js](https://threejs.org) (MIT).
 Fonts: Host Grotesk and Anek Telugu (OFL). Wake word: Google's speech embedding model as packaged by
 [openWakeWord](https://github.com/dscripka/openWakeWord). Speech detection: Silero VAD. End of sentence:
-[Smart Turn](https://huggingface.co/pipecat-ai/smart-turn-v3) (BSD-2). Private mode: Meta Omnilingual ASR through sherpa-onnx. Backup voices:
+[Smart Turn](https://huggingface.co/pipecat-ai/smart-turn-v3) (BSD-2). Private mode, group mode and a short "turn off": Meta Omnilingual ASR through sherpa-onnx. Backup voices:
 [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL); the Hindi one is for non-commercial use only. The example voices in
 `friday/ui/voices` were made with Microsoft's online voices. Check all licences before you publish this or use it commercially.

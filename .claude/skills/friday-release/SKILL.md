@@ -11,14 +11,14 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
 2. **Which branch?** When the user has not said it, recommend one with the reason and wait: `main` for a finished change, a new branch for a risky or half-finished one.
 3. **Checks:** `venv\Scripts\python tools\check.py`: the code checker and every test. All has to be good. Never skip a hook (`--no-verify`) or a test to get through.
    A larger change: `friday-review` first.
-4. **Guides.** Read, do not only search: `README.md`, `CLAUDE.md`, `docs/*.md`. The tests notice a missing command or file, but not a sentence that is no longer true.
+4. **Guides, mandatory for every push of code.** Read every file of `git ls-files "*.md"`, do not only search: `README.md`, `CLAUDE.md`, `docs/*.md`, and each skill in `.claude/skills`. The tests notice a missing command or file, but not a sentence that is no longer true.
    - `CHANGELOG.md`: a new part at the top, in plain words. Give the part below it the short number of its commit.
    - `docs/HISTORY.md`: only for a larger change, with the reason, and with what was tried and dropped.
-5. **Pictures.** Did a page in `docs/images` change its looks? Tell the user that a window will come to the front for half a minute, run
+5. **The app, mandatory, too.** Does the change need a switch, a text, a line on the History page (`EVENTS` in `app.py`) or the Help page? **Pictures:** did a page in `docs/images` change its looks? Tell the user that a window will come to the front for half a minute, run
    `venv\Scripts\python tools\pictures.py`, and look at every picture.
 6. **Private data.** The checks find your user name, addresses and keys, but not other people's names or what somebody said. Look through the whole diff, new files included, for the user's name, mail address, folder names, keys, recordings, and anything from
    `%USERPROFILE%\.friday-voice`. Sample data only.
 7. **Commit and push.** The subject says what the user notices. Then compare `git rev-parse HEAD origin/<branch>`: they must be equal.
 8. **Afterwards.** The push starts the check "tests" on GitHub. Without `gh`, tell the user where it is: the Actions tab.
 
-Report what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If Friday was off before, it is still off.
+Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If Friday was off before, it is still off.

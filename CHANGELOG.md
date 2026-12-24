@@ -2,7 +2,20 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, late
+## 24 December 2026, night, last
+
+**Fixed**
+- Group mode: when the voices could not be told apart, or somebody else said only a word or two, Claude was not told, and the message could count as yours alone. Now it hears that this is not known.
+- Group mode: who said what in one message could, when it came late, be taken for the next one.
+
+**New**
+- The app's History page shows when several people spoke, and when Friday could not tell who.
+
+**Guides**
+- A rule for whoever works on it: before every push of code all guides, all skills and the app are checked and brought up to date.
+- All guides and skills read again and brought up to date: group mode, short words, and what the speech-to-text model on this computer is used for.
+
+## 24 December 2026, late (`d9421d4`)
 
 **New**
 - Several people can talk to Friday together: "group mode on", `friday group on`, or the People page. You call, everybody talks, and Claude is told who said what: friends by name, others as person 1, 2, 3.

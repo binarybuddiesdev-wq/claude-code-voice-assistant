@@ -10,7 +10,7 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
-from friday import group, hook, state
+from friday import group, hook, sending, state
 from friday.languages import FIXED, LANGUAGES, command_in
 from friday.speaker import Owner
 from friday.wake import GROUP_SECONDS, MESSAGE_SECONDS, Conversation
@@ -163,11 +163,69 @@ class WhatClaudeHears(unittest.TestCase):
         self.assertIn('not known', hook.several(found))
         self.assertEqual((hook.who_said_what(patience=0.1), hook.several({})), ({}, ''))
 
+    def test_in_a_group_nothing_unclear_counts_as_you(self):
+        self.assertIn('not known', self.prompt([]))                                      # nobody could be told apart
+        self.assertNotIn('"block"', self.prompt([], text='turn off'))
+        for turns, more in (([['me', 2, '']], {'unsure': True}), (None, {})):
+            state.save_config(group=True, speak_replies='voice')
+            state.write_atomic(state.VOICE_TURN, 'me')
+            if turns:
+                state.write_atomic(state.WHO_SAID, json.dumps({'group': True, 'turns': turns, **more}))
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                hook.on_prompt({'prompt': 'turn off', 'session_id': 's'})
+            self.assertIn('not known', said.getvalue())
+            self.assertNotIn('"block"', said.getvalue())
+
     def test_a_long_meeting_fits_into_what_claude_code_takes(self):
         turns = [[1 + i % 20, 6.5, ' '.join(['పదాలు'] * 30)] for i in range(90)]
         self.assertLessEqual(len(hook.listed(turns)), hook.MOST_TURNS_CHARS + 20)
         for language in LANGUAGES:
             self.assertLess(len(self.prompt(turns, language=language)), 10000, language)
+
+
+class OnlyItsOwnMessage(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(state.WHO_SAID.unlink, missing_ok=True)
+
+    def test_a_late_result_does_not_land_on_the_next_message(self):
+        sender, late = sending.Sending(), []
+        with mock.patch.object(sending, 'in_background', lambda work, *details: late.append(lambda: work(*details))):
+            for who in (1, 2):
+                chat = mock.Mock(group=mock.Mock(together=True, unsure=False))
+                chat.group.finish.return_value = [(who, 3, '')]
+                sender.tell_who_said_what(chat)
+        late[0]()
+        self.assertNotIn('turns', json.loads(state.WHO_SAID.read_text(encoding='utf-8')))
+        late[1]()
+        self.assertEqual(json.loads(state.WHO_SAID.read_text(encoding='utf-8'))['turns'], [[2, 3, '']])
+        with mock.patch.object(state, 'log'):
+            sender.message_is_lost('a test')
+        late[1]()
+        self.assertFalse(state.WHO_SAID.exists())
+
+    def test_a_group_says_when_it_is_not_sure(self):
+        for people, sure in (([(1, 6)], True), ([(1, 6), (4, 1), (1, 6)], False)):
+            one = group.Group(FakeVoices(), {'me': print_of(1)})
+            for who, seconds in people:
+                for block, talking in [*says(who, seconds), *SILENCE]:
+                    one.add(block, talking)
+            self.assertEqual({name for name, *_ in one.finish()}, {'me'})
+            self.assertEqual(one.unsure, not sure, people)
+        broken = group.Group(mock.Mock(describe=mock.Mock(side_effect=ValueError('no'))), {'me': print_of(1)})
+        with mock.patch.object(state, 'log'):
+            for block, talking in [*says(1, 3), *SILENCE]:
+                broken.add(block, talking)
+            self.assertEqual((broken.finish(), broken.unsure), ([], True))
+
+
+class InTheApp(unittest.TestCase):
+    def test_the_history_shows_several_people(self):
+        import re
+
+        from friday import app
+        for line, title in (('3 people spoke in this message, 1 of them I know', 'Several people spoke'), ("could not tell who spoke: ValueError('no')", 'Could not tell who spoke')):
+            self.assertEqual(next(event[2] for event in app.EVENTS if re.match(event[0], line)), title)
 
 
 class TheMessageOfAGroup(unittest.TestCase):

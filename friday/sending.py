@@ -1,5 +1,4 @@
 """The sending part of the background program: the keys that start, send and throw away a recording, and what became of the message."""
-import json
 import threading
 import time
 
@@ -94,11 +93,10 @@ class Sending:
 
     def tell_who_said_what(self, chat):
         """Before the key: the hook then knows that it has to wait for it."""
-        state.remove(state.WHO_SAID)
+        number = group.expect(chat.group)
         if chat.group:
             chat.group.cut()   # its last words
-            state.write_atomic(state.WHO_SAID, json.dumps({'group': chat.group.together}))
-            in_background(group.tell, chat.group)
+            in_background(group.tell, chat.group, number)
 
     def follow_message(self, number, target, short=False):
         """Until Claude Code has taken your message. When it never does, a prompt that you type later must not count as spoken.
@@ -128,7 +126,7 @@ class Sending:
         state.log(f'your message does not count as sent any more: {why}')
         state.remove(state.VOICE_TURN)
         state.remove(state.MANNER)
-        state.remove(state.WHO_SAID)
+        group.expect(None)
 
     def send_private(self, audio, owner, who):
         """Writes the words of known voices into Claude Code."""

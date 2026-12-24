@@ -15,7 +15,7 @@ You can also open Claude Code in this folder and say: *"Read CLAUDE.md and help 
 | Git, to download the code. Not needed with a zip | https://git-scm.com/download/win | `git --version` |
 | Python 3.12, 3.13 or 3.14 | `install.cmd` offers to install it | `py -3 --version` |
 | Microsoft Edge WebView2, which shows the app | Part of Windows 11. Otherwise https://developer.microsoft.com/microsoft-edge/webview2 | The app opens |
-| About 700 MB of free disk space, 1 GB with private mode | | |
+| About 700 MB of free disk space, 1 GB with private mode or group mode | | |
 
 You do **not** need Node.js, a graphics card, an API key, or any paid voice service.
 

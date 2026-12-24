@@ -4,12 +4,12 @@
 
 Say your wake name, wait for the two rising tones, then speak. Friday sends your message about 1.2 seconds after a sentence
 that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If it sends too early and you simply go on talking, it notices and waits longer from then on. After each spoken reply it listens again for
-12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too.
+12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too, but a word or two is not always recognised as your voice; say it again then, or a whole sentence.
 
 - **Interrupt:** start talking while Friday speaks (about a second is enough), or press stop on the widget. This needs your voiceprint,
   and your voice must be about as loud as the speakers; with headphones it always works.
 - **Say to Friday itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "turn off", "listen only to me",
-  "listen to my friends", "listen to everyone". Anything else goes to Claude, which can also change these settings for you.
+  "listen to my friends", "listen to everyone", "group mode on", "group mode off". Anything else goes to Claude, which can also change these settings for you.
 - **Spoken alerts:** when Claude needs a permission, when a spoken task fails, and when a typed task took over two minutes.
 - **Small permission questions by voice:** teach it once with `friday answers`, then say "Yes, allow it" or "No, stop there". Only in *your*
   voice, only for requests you spoke, and only to look at files, change a file inside the project, or run its tests, lint or build.
@@ -39,7 +39,7 @@ All three close the microphone at once, and Friday stays off, also after a resta
 
 - the app: **Turn off** on the Home page or under General;
 - your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). The call has to be in your voice. For these two words after it Friday is less strict, because so little speech is hard to
-  recognise and turning off does no harm. That needs the speech-to-text model on this computer (`friday private on` loads it; you can switch private mode off again);
+  recognise and turning off does no harm. That needs the speech-to-text model on this computer (`friday group on` or `friday private on` loads it; you can switch that off again at once);
 - the command `friday off`.
 
 It cannot hear you while it is off, so it cannot be turned on by voice. For a short break use Pause.
@@ -129,6 +129,7 @@ Say "group mode on" (or `friday group on`, or the switch on the People page) whe
 - Claude is told who said what: you, friends by their name (`friday friend "Ravi"`), and everybody else as person 1, person 2 and so on. They keep their number for an hour.
 - Afterwards it listens for the next message, as always. That one counts only when you talk in it yourself, or call again.
 - Before Claude deletes, publishes, pays or changes settings, it asks for your own yes once more. "Turn off" and the like work only when nobody else talked in that message.
+  When it is not clear who spoke, nobody's words count as yours. A single short word from somebody else can still be missed.
 
 It works best when one talks after the other. On recordings of Telugu speakers the right person was found for about 9 of 10 seconds with 2 to 5 people and 8 of 10 with 10 or 20; when two talk at once it gets
 only one of them, and similar voices or a loud room make it worse. "Group mode off" ends it. While it is on, Friday does not learn from what it hears.

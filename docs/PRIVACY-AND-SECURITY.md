@@ -70,13 +70,14 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   program records, not the sound.
 - **Several people:** voices are told apart on this computer. In group mode Claude also gets the words of each person as text, written here. What people without a name sound like is only kept in
   memory, for an hour. **Tell the others that they are being recorded:** as always without private mode, Claude Code sends the sound to Anthropic. In group mode a message counts when you called,
-  also if only others talk in it; Claude is told that their words are not yours. A very similar voice can be taken for yours, so Claude asks once more before anything that cannot be undone.
+  also if only others talk in it; Claude is told that their words are not yours. When it is not clear who spoke, Claude is told that, too, and nothing counts as your word. A very similar voice can be taken for yours, so Claude asks once more before anything that cannot be undone.
 - **The `friday` command** is a real program. Signs such as `&` or `%` in the words that Claude gives to it are only words, and cannot start anything.
 - **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
 - **The notes about how you talk** work the same way. Notes with addresses, commands, or words about permission, deleting or sending are refused. See and delete them on
   the People page or with `friday style`.
 - **A backup** is encrypted with AES-256-GCM, with a key made from your password by scrypt, so guessing is slow. It asks for the password only in your own terminal, never in the chat or the app, which only lets you choose the folder and opens that terminal.
   Restoring checks everything in the file before it writes anything, and accepts only Friday's own kinds of files.
+- **"Turn off" and "go to sleep" right after your own call** are obeyed even when the voice check is not certain who said them. They only end listening. Nothing else has this exception.
 - **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good
   imitation or recording of your voice may pass the voice check. So only small things can be allowed by voice. The largest is running a
   project's own tests, lint or build, which runs that project's code: say yes only in projects you trust.
