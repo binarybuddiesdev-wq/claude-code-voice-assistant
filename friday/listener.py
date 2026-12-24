@@ -151,7 +151,7 @@ class Listener(Sending, Speaking):
             if spoke and mine:
                 state.queue_speech(phrase='answer_first')
             return
-        now = None if self.private else self.records_now()
+        now = None if self.private else self.records_by_now()
         if now is False and not self.recorded:
             self.not_recording()
             return
@@ -421,7 +421,7 @@ class Listener(Sending, Speaking):
     def let_go(self, by_you=False):
         """Stopped in the middle of your message: it is thrown away. When you paused or switched off, Claude Code's own recording must
         end too, even though the click brought another window to the front."""
-        if self.conversation.capturing and not self.private and self.target and not self.asked_meanwhile() and self.records_now() is not False:
+        if self.conversation.capturing and not self.private and self.target and self.records_by_now() is not False and not self.asked_meanwhile():
             if window.claude_window() == self.target or by_you and window.go_to_claude(self.target) == self.target:
                 window.press(window.VK_ESCAPE)
         self.conversation.capturing = self.talking = False

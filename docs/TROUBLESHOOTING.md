@@ -33,7 +33,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | It answers in writing but not aloud | `friday replies voice`; it speaks only when *you* spoke. `friday test` checks the wake name, `friday say "hello"` the voice |
 | `is damaged and was left out` | Something Friday had learned by itself could not be read; it learns it again. For a friend's name: `friday friend "Ravi"` once more |
 | "My settings file was damaged" | The last good settings are back. The damaged file is kept beside them in `%USERPROFILE%\.friday-voice`, with `damaged` in its name |
-| `these settings have a value that is not possible` | A setting was changed by hand to something that does not exist. Friday uses the usual value; choose again in the app |
+| `these settings have a value that is not possible` | A setting was changed by hand to something that does not exist. Friday uses the usual value, and for private mode, the voice on this computer and answers by voice the careful one; choose again in the app |
 | Its voice suddenly sounds plain | No internet, or Microsoft's voice service did not answer. The voice on this computer takes over |
 
 ## Microphone

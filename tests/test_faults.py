@@ -40,7 +40,7 @@ class WordsInTheBox(unittest.TestCase):
             setattr(self.window, name, name)
         for file in (*state.QUEUE.glob('*'), *state.ASKING.glob('*'), state.VOICE_TURN):
             file.unlink(missing_ok=True)
-        patch = mock.patch.multiple('friday.sending', TRANSCRIPT_SECONDS=0, TAKEN_SECONDS=0.3, in_background=lambda work, *details: self.later.append((work, details)))
+        patch = mock.patch.multiple('friday.sending', TRANSCRIPT_SECONDS=0, TAKEN_SECONDS=0.3, RECORDING_STARTS=3, in_background=lambda work, *details: self.later.append((work, details)))
         patch.start()
         self.addCleanup(patch.stop)
         from friday.listener import Listener
@@ -75,6 +75,7 @@ class WordsInTheBox(unittest.TestCase):
 
     def test_a_short_message_that_ends_before_that_is_not_sent_either(self):
         self.records(set())
+        self.listener.since_key = 2.9
         self.listener.end(True, True)
         self.assertEqual((self.keys(), self.said(), self.later, state.VOICE_TURN.exists()), ([], ['box_not_empty'], [], False))
 
@@ -92,7 +93,29 @@ class WordsInTheBox(unittest.TestCase):
         self.listener.watch_recording(BLOCK)
         self.records(set())
         self.listener.end(True, True)
+        self.assertEqual(self.keys(), [])                 # not yet: it may have been a permission question that ended it
+        work, details = self.later[0]
+        work(*details)
         self.assertEqual(self.keys(), [('VK_RETURN',)])   # Space would begin a second recording
+
+    def test_enter_never_answers_a_question_that_ended_the_recording(self):
+        self.records({1})
+        self.listener.watch_recording(BLOCK)
+        self.records(set())
+        self.listener.end(True, True)
+        state.write_atomic(state.ASKING / 's', 'asked')   # Claude Code tells it a moment later
+        self.addCleanup((state.ASKING / 's').unlink, missing_ok=True)
+        work, details = self.later[0]
+        work(*details)
+        self.assertEqual((self.keys(), self.said(), state.VOICE_TURN.exists()), ([], ['answer_first'], False))
+
+    def test_a_pause_right_after_the_call_ends_the_recording_that_is_just_beginning(self):
+        for stop in (self.listener.let_go, self.listener.cancel_recording):
+            self.window.press.reset_mock()
+            self.chat.capturing, self.listener.recorded, self.listener.since_key = True, None, 0.1
+            with mock.patch('friday.sending.recording.programs', side_effect=[set(), set(), set(), {1}]):
+                stop()
+            self.assertEqual(self.keys(), [('VK_ESCAPE',)])
 
     def test_when_windows_does_not_tell_no_enter_is_added(self):
         self.records(None)
@@ -105,6 +128,7 @@ class WordsInTheBox(unittest.TestCase):
 
     def test_escape_never_stops_claudes_work(self):
         self.records(set())
+        self.listener.since_key = 3
         self.listener.cancel_recording()
         self.listener.let_go()
         self.assertEqual(self.keys(), [])
@@ -222,6 +246,21 @@ class DamagedFiles(unittest.TestCase):
         self.assertTrue(state.load_config()['private'])
         state.CONFIG.write_text('{"private": "yes"}', encoding='utf-8')
         self.assertTrue(state.load_config()['private'])
+
+    def test_the_careful_choice_wins_when_it_is_not_clear(self):
+        mine = {'private': False, 'local_voice': False, 'voice_answers': True}
+        for setting, careful in state.CAREFUL.items():
+            state.save_config(**mine)
+            for bad in (f'{{"{setting}": {json.dumps(careful)}, ', f'{{"{setting}": ', f'{{"{setting}": "x", '):   # changed just now, and then damaged
+                state.CONFIG.write_text(bad, encoding='utf-8')
+                self.assertEqual(state.load_config()[setting], careful, bad)
+            state.CONFIG.write_bytes(f'{{"{setting}": {json.dumps(careful)}}}'.encode('utf-16'))
+            self.assertEqual(state.load_config()[setting], careful)
+            state.CONFIG.write_text(f'{{"{setting}": {json.dumps(not careful)}, ', encoding='utf-8')
+            self.assertEqual(state.load_config()[setting], not careful)
+            state.CONFIG.write_text(json.dumps({**mine, setting: 'x'}), encoding='utf-8')
+            self.assertEqual(state.load_config(), {**state.DEFAULTS, **mine, setting: careful})
+            self.assertEqual((state.mend_config(), state.mend_config(), state.load_config()[setting]), (True, False, careful))
 
     def test_a_value_that_is_not_possible_becomes_the_usual_one(self):
         wrong = {'sensitivity': 'x', 'speed': 'fast', 'language': 'klingon', 'also_called': 'Nova', 'listen_to': None, 'quiet_from': '25:00', 'end_silence_seconds': 0, 'smart_end': 1, 'voice': '', 'follow_up_seconds': [5]}

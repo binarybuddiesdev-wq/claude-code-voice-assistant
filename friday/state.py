@@ -62,6 +62,7 @@ DEFAULTS = {
 CHOICES = {'material': ('ultramarine', 'paper', 'carbon'), 'movement': ('full', 'calm'),
            'text_size': ('normal', 'large', 'largest'), 'corner': ('left', 'right')}
 OPTIONS = {**CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'), 'listen_to': ('me', 'friends', 'everyone')}
+CAREFUL = {'private': True, 'local_voice': True, 'voice_answers': False}   # when it is not clear what you had chosen: rather too little sent or allowed than too much
 LIMITS = {'speed': (-48, 48), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30)}   # for the command, the voice and the window alike
 
 
@@ -129,13 +130,16 @@ def load_config():
     """Always usable settings. When the file is damaged, those from before; `mend_config` puts it in order."""
     saved = _settings_in(CONFIG)
     if saved is None:
-        saved = _settings_in(LAST_GOOD) or {'private': bool(re.search(rb'"private"\s*:\s*true', patiently(CONFIG.read_bytes)))}   # never send sound that should stay here
+        saved = _settings_in(LAST_GOOD) or {}
+        written = patiently(CONFIG.read_bytes).replace(b'\0', b'').lower()
+        for setting, careful in CAREFUL.items():   # the damaged file is newer: what it still says, or began to say, about these counts
+            if re.search(rf'"{setting}"\s*:(?!\s*{json.dumps(not careful)}\b)'.encode(), written):
+                saved[setting] = careful
     if saved.pop('only_me', True) is False:  # the setting before friends existed
         saved.setdefault('listen_to', 'everyone')
     if 'icon' in saved:  # the dot before the widget existed
         saved.setdefault('widget', saved.pop('icon'))
-    if not fits('private', saved.get('private', False)):   # not clear what you wanted: the careful one of the two
-        saved['private'] = True
+    saved |= {setting: careful for setting, careful in CAREFUL.items() if setting in saved and not fits(setting, saved[setting])}
     return {**DEFAULTS, **{setting: value for setting, value in saved.items() if fits(setting, value)}}
 
 
@@ -158,6 +162,9 @@ def mend_config():
         return True
     if wrong := [setting for setting, value in saved.items() if not fits(setting, value)]:
         log(f'these settings have a value that is not possible, so I use the usual one: {", ".join(wrong)[:200]}')
+        if CAREFUL.keys() & set(wrong):   # this may change what Friday does, so it is said aloud, and only once
+            save_config()
+            return True
     if saved and saved != _settings_in(LAST_GOOD):
         write_atomic(LAST_GOOD, json.dumps(saved, indent=2, ensure_ascii=False) + '\n')
     return False

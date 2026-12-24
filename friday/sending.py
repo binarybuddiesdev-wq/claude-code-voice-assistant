@@ -39,6 +39,13 @@ class Sending:
         programs = recording.programs()
         return None if programs is None else any(window.belongs_to(self.target, program) for program in programs)
 
+    def records_by_now(self):
+        """The same, but a recording that you asked for only just now gets the time to begin. Otherwise it would begin after Friday looked, and nobody would end it."""
+        began = time.monotonic()
+        while (now := self.records_now()) is False and not self.recorded and self.since_key + time.monotonic() - began < RECORDING_STARTS:
+            time.sleep(0.05)
+        return now
+
     def watch_recording(self, block):
         """With words already in Claude Code's box, Space types a space. Then nothing may be sent, and you should know it soon."""
         if self.private or self.recorded:
@@ -64,7 +71,7 @@ class Sending:
 
     def cancel_recording(self):
         """Claude Code records until a key ends it, for up to ten minutes and also behind another window, so it is not simply left alone."""
-        if self.records_now() is False:   # Escape would stop Claude's work instead
+        if self.records_by_now() is False:   # Escape would stop Claude's work instead
             return
         here = window.claude_window() == self.target
         if not here and self.target and self.config['any_window'] and not window.touched(window.TYPING_KEYS):
@@ -84,7 +91,7 @@ class Sending:
 
     def follow_message(self, number, target, short=False):
         """Until Claude Code has taken your message. When it never does, a prompt that you type later must not count as spoken.
-        Presses Enter for a `short` one, such as a "yes", which Claude Code writes down but does not send."""
+        Presses Enter for a `short` one, such as a "yes", which Claude Code writes down but does not send, and for one whose recording ended by itself."""
         time.sleep(0.3)
         window.touched(window.TYPING_KEYS)   # Friday's own keys
         began = time.monotonic()
@@ -98,7 +105,10 @@ class Sending:
                 short = False
             elif short and waited >= TRANSCRIPT_SECONDS:
                 short = False
-                if window.claude_window() == target and not open_questions():
+                if open_questions():   # Enter would answer it
+                    self.message_is_lost('a permission question came first')
+                    state.queue_speech(phrase='answer_first')
+                elif window.claude_window() == target:
                     window.press(window.VK_RETURN)
             time.sleep(0.05)
 
@@ -133,10 +143,12 @@ class Sending:
         self.follow_message(number, target)
 
     def send(self, chat, stopped):
-        """The key that ends the recording also sends it. `stopped`: it ended by itself, then your words wait in the box for Enter."""
+        """The key that ends the recording also sends it. `stopped`: it ended by itself, then your words wait in the box for Enter.
+        A permission question ends it, too, and is known to Friday only a moment later. So that Enter is not pressed at once, see `follow_message`."""
         if self.private:
             in_background(self.send_private, np.concatenate(chat.recording), chat.owner, chat.owner.who)
             return
         number = self.message_goes(chat.owner.who)
-        window.press(window.VK_RETURN if stopped else window.VK_SPACE)
-        in_background(self.follow_message, number, self.target, chat.owner.seconds < SHORT_ANSWER and self.recorded is True and not stopped)
+        if not stopped:
+            window.press(window.VK_SPACE)
+        in_background(self.follow_message, number, self.target, stopped or chat.owner.seconds < SHORT_ANSWER and self.recorded is True)

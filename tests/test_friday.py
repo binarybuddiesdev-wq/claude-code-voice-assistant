@@ -1415,7 +1415,7 @@ class YourWay(unittest.TestCase):
                 it = listener.Listener.__new__(listener.Listener)
                 it.conversation, it.private = chat, False
                 it.target = listener.window.claude_window.return_value
-                it.missed, it.recorded, it.records_now = [], True, lambda: True
+                it.missed, it.recorded, it.records_by_now = [], True, lambda: True
                 it.details = lambda: ''
                 it.end(True, False)
                 self.assertEqual(queue.called, said)

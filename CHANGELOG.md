@@ -8,6 +8,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - Words that were already in Claude Code's box could be sent, or your spoken message got lost without a word. Friday now knows whether Claude Code really records, and tells you when not.
 - Signs such as `&` or `%` in a `friday` command could start another program. The command is now a real program, `friday.exe`.
 - A damaged settings file, or damaged notes about your way of talking, kept Friday from starting or made it deaf. The last good settings come back, and the damaged file is kept.
+  Where it is not clear what you had chosen, private mode and the voice on this computer count as on, and answers by voice as off.
 - Permission by voice: searching a whole folder for lines, looking outside the project, and changing settings files or hidden files now need the keyboard. A search is called a search.
 - A reminder that no voice could say was lost. It stays now and is tried again. Forgetting one removes only that one, and "remind me again" works with a full list.
 - A prompt that you typed soon after a lost spoken message counted as spoken.
