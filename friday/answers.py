@@ -22,9 +22,8 @@ def known():
 
 
 def save(templates):
-    FOLDER.mkdir(parents=True, exist_ok=True)
     for kind, takes in templates.items():
-        np.savez(files()[kind], *takes)
+        wake.write_arrays(files()[kind], np.savez, *takes)
 
 
 def load():

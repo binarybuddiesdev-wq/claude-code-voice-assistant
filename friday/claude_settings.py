@@ -55,7 +55,7 @@ def _write(path, settings, keep_old=True):
         backup = HOME / 'backup' / f'settings-{time.strftime("%Y%m%d-%H%M%S")}.json'
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, backup)
-    write_atomic(path, json.dumps(settings, indent=2, ensure_ascii=False) + '\n')
+    write_atomic(path, json.dumps(settings, indent=2, ensure_ascii=False) + '\n', lasting=True)
 
 
 def _yours(settings, previous):
@@ -81,7 +81,7 @@ def follow_voice(on, private, path=SETTINGS, previous=PREVIOUS):
     yours = _yours(settings, previous)
     ours = on or private
     if ours and not previous.exists():   # first of all, so that it cannot get lost
-        write_atomic(previous, json.dumps({'voice': yours}))
+        write_atomic(previous, json.dumps({'voice': yours}), lasting=True)
     voice = {**(yours or {}), 'enabled': not private, 'mode': 'tap'} if on else {**(yours or {}), 'enabled': False} if private else yours
     new = _with_voice(settings, voice)
     if new != settings:

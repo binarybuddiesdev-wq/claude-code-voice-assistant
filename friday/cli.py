@@ -210,7 +210,7 @@ def learn_voice(request, file, **details):
     import numpy as np
     from friday import speaker, voice
     from friday.listener import microphone
-    from friday.wake import RATE, Speech
+    from friday.wake import RATE, Speech, write_arrays
     was_paused = state.PAUSED.exists()
     if not was_paused:
         state.write_atomic(state.PAUSED, str(os.getpid()))
@@ -239,8 +239,7 @@ def learn_voice(request, file, **details):
         if voiceprint is None:
             speak_aloud('voice_mixed')
             sys.exit('That did not sound like one person. Try again in a quiet place. Nothing was changed.')
-        file.parent.mkdir(parents=True, exist_ok=True)
-        np.save(file, voiceprint)
+        write_arrays(file, np.save, voiceprint)
     finally:
         if not was_paused:
             state.PAUSED.unlink(missing_ok=True)

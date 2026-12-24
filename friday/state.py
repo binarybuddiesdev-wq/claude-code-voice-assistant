@@ -4,7 +4,7 @@ import os
 import sys
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 HOME = Path(os.environ.get('FRIDAY_HOME') or Path.home() / '.friday-voice')
@@ -61,9 +61,23 @@ def python(part, *arguments, window=False):
     return [str(program), '-I', '-X', 'utf8', str(ROOT / 'friday' / 'run.py'), part, *arguments]
 
 
+def _patiently(work, *details, **more):
+    """Windows refuses a file for the moment in which another part of Friday has it open."""
+    for _ in range(50):
+        try:
+            return work(*details, **more)
+        except PermissionError:
+            time.sleep(0.01)
+    return work(*details, **more)
+
+
+def remove(path):
+    _patiently(path.unlink, missing_ok=True)
+
+
 def load_config():
     try:
-        saved = json.loads(CONFIG.read_text(encoding='utf-8'))
+        saved = json.loads(_patiently(CONFIG.read_text, encoding='utf-8-sig'))   # an editor may have put a mark at the beginning
     except FileNotFoundError:
         saved = {}
     if saved.pop('only_me', True) is False:  # the setting before friends existed
@@ -77,17 +91,26 @@ def names(config):
     return '" or "'.join([config['wake_phrase'], *config['also_called']])
 
 
-def write_atomic(path, text):
+def write_atomic(path, text, lasting=False):
+    """The old file or the new one, never half of one. `lasting` = also when the power goes out just now; for settings, as it takes longer."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'{path.name}.{os.getpid()}-{threading.get_ident()}.tmp')
-    temporary.write_text(text, encoding='utf-8')
-    os.replace(temporary, path)
+    with temporary.open('w', encoding='utf-8') as file:
+        file.write(text)
+        if lasting:
+            file.flush()
+            os.fsync(file.fileno())
+    try:
+        _patiently(os.replace, temporary, path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def save_config(**changes):
     with _one_at_a_time():   # a change by voice and one in the window may come together
         config = {**load_config(), **changes}
-        write_atomic(CONFIG, json.dumps(config, indent=2, ensure_ascii=False) + '\n')
+        write_atomic(CONFIG, json.dumps(config, indent=2, ensure_ascii=False) + '\n', lasting=True)
     return config
 
 
@@ -152,7 +175,7 @@ def forget_leftovers(running):
         except OSError:
             continue
         if owner and owner[0].isdigit() and int(owner[0]) and int(owner[0]) not in running:
-            mark.unlink(missing_ok=True)
+            remove(mark)
             log(f'forgot a leftover mark: {mark.parent.name}')
 
 
@@ -161,11 +184,16 @@ def queue_speech(**item):
 
 
 def log(message):
-    HOME.mkdir(parents=True, exist_ok=True)
-    if LOG.exists() and LOG.stat().st_size > 1_000_000:
-        os.replace(LOG, LOG.with_suffix('.old.log'))
-    with LOG.open('a', encoding='utf-8') as file:
-        file.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {message}\n')
+    """Never raises: it is called where something already went wrong, and must not make that worse."""
+    try:
+        HOME.mkdir(parents=True, exist_ok=True)
+        if LOG.exists() and LOG.stat().st_size > 1_000_000:
+            with suppress(OSError):   # another part is reading or writing it; next time
+                os.replace(LOG, LOG.with_suffix('.old.log'))
+        with LOG.open('a', encoding='utf-8') as file:
+            file.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {message}\n')
+    except OSError:
+        pass
 
 
 def hold_lock(path=LOCK):

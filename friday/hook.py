@@ -57,7 +57,7 @@ def who_spoke():
     try:
         recent = time.time() - state.VOICE_TURN.stat().st_mtime < VOICE_TURN_SECONDS
         who = state.VOICE_TURN.read_text(encoding='utf-8')
-        state.VOICE_TURN.unlink()
+        state.remove(state.VOICE_TURN)
         return who if recent else None
     except FileNotFoundError:
         return None
@@ -67,7 +67,7 @@ def how_it_was_said():
     try:
         recent = time.time() - state.MANNER.stat().st_mtime < VOICE_TURN_SECONDS
         manner = state.MANNER.read_text(encoding='utf-8')
-        state.MANNER.unlink()
+        state.remove(state.MANNER)
         return manner if recent else ''
     except OSError:
         return ''
@@ -94,7 +94,7 @@ def started(data):
 def on_prompt(data):
     prompt, config = str(data.get('prompt', '')), state.load_config()
     busy, automated = state.session_file(state.BUSY, data), prompt.lstrip().startswith(AUTOMATED)
-    state.session_file(state.ASKING, data).unlink(missing_ok=True)
+    state.remove(state.session_file(state.ASKING, data))
     who = None if automated else who_spoke()
     if who is not None:
         command = command_in(prompt, [config['wake_phrase'], *config['also_called']])
@@ -109,7 +109,7 @@ def on_prompt(data):
         return
     if config['speak_replies'] == 'never' or (who is None and config['speak_replies'] != 'always'):
         if not joined_in:  # typed while a spoken request is still being answered: that answer is still spoken
-            turn_file(data).unlink(missing_ok=True)
+            state.remove(turn_file(data))
         return
     state.write_atomic(turn_file(data), json.dumps(started(data)))
     if who is not None and config['on_it']:
@@ -134,9 +134,9 @@ def finish(data):
     if busy.exists() and busy.read_text(encoding='utf-8') == 'yours':
         typed_for = time.time() - busy.stat().st_mtime
     for mark in (busy, turn_file(data), state.session_file(state.ASKING, data)):
-        mark.unlink(missing_ok=True)
+        state.remove(mark)
     if spoken:
-        state.ON_IT.unlink(missing_ok=True)
+        state.remove(state.ON_IT)
     return spoken, typed_for
 
 
@@ -177,13 +177,13 @@ def on_ask(data):
         time.sleep(0.1)
         if reply.exists():
             answer = reply.read_text(encoding='utf-8')
-            reply.unlink()
+            state.remove(reply)
     if answer not in ('yes', 'no'):
         if mark.exists():
             state.mark_question(mark, 'shown', claude)
             alert('needs_you')
         return
-    mark.unlink(missing_ok=True)
+    state.remove(mark)
     decision = {'behavior': 'allow'} if answer == 'yes' else {'behavior': 'deny', 'message': 'The user said no.'}
     print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PermissionRequest', 'decision': decision}}))
 

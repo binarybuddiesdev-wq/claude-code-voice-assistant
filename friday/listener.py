@@ -100,6 +100,7 @@ class Listener:
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
         self.varied = Varied()
+        self.widget, self.opened, self.look_at = None, 0, 0.0   # its program, how often it was opened, the next check_up
         self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.watched, self.asked_before = set(), {}   # questions seen on the screen; those from before you began to speak
@@ -250,7 +251,7 @@ class Listener:
 
     def notice_manner(self, chat):
         """Lets Claude know when you talk clearly differently from your usual way. Judged on this computer; only a few words go along."""
-        state.MANNER.unlink(missing_ok=True)
+        state.remove(state.MANNER)
         if not self.config['learn'] or chat.owner.who != 'me':
             return
         try:
@@ -327,8 +328,9 @@ class Listener:
         entry = LANGUAGES[self.config['language']]
         waiting = sorted(state.QUEUE.glob('*.json'))
         if waiting:
-            item = json.loads(waiting[0].read_text(encoding='utf-8'))
-            waiting[0].unlink()
+            text = waiting[0].read_text(encoding='utf-8')
+            state.remove(waiting[0])   # first of all: a damaged one must not come again and again
+            item = json.loads(text)
             if 'command' in item:
                 return self.obey(item['command'])
             if 'question' in item:
@@ -352,7 +354,7 @@ class Listener:
         except FileNotFoundError:
             due = False
         if due:
-            state.ON_IT.unlink(missing_ok=True)
+            state.remove(state.ON_IT)
             return iter([voice.phrase(self.varied.pick(entry['on_it']), self.config)]), False
         news = self.progress.news() if self.config['updates'] else None
         if news:
@@ -389,7 +391,7 @@ class Listener:
             return
         ready = window.claude_window() == self.target and self.target and not open_questions() and not self.conversation.capturing
         if ready or age > SEND_NOW_UNTIL:
-            state.SEND_NOW.unlink(missing_ok=True)
+            state.remove(state.SEND_NOW)
         if ready:
             state.log('Claude was busy; asked it to read your message now' if window.press_with_control('X', 'S') else 'Windows refused the keys for "send now"')
 
@@ -465,7 +467,7 @@ class Listener:
                 if self.speaker is me:
                     self.speaking.clear()
                 if self.leaving:   # also when the goodbye could not be spoken
-                    state.WANTED.unlink(missing_ok=True)
+                    state.remove(state.WANTED)
                     state.write_atomic(state.STOP, '')
 
     def sounded(self, level, pitches):
@@ -502,27 +504,36 @@ class Listener:
         return 'waiting'
 
     def show(self):
-        """Tells the widget what is going on, and keeps it open."""
-        started, widget, look_at = 0, None, 0.0
+        """Runs all the time. One failed look must not end it: the widget, "send now" and every recovery in check_up depend on it."""
+        failed = None
         while True:
-            mood = self.mood()
-            if mood not in ('speaking', 'listening'):   # these two are shown together with their sound
-                self.live.show(mood)
-            if state.HUSH.exists():
-                state.HUSH.unlink(missing_ok=True)
-                self.interrupted.set()
-                self.talking = False
-            self.send_now()
-            if time.monotonic() > look_at:
-                look_at = time.monotonic() + 3
-                self.check_up()
-                if self.config['widget'] and started < OPEN_TRIES and (widget is None or widget.poll() is not None):
-                    if not state.is_running(state.APP_LOCK):
-                        started += 1
-                        widget = subprocess.Popen(state.python('app', window=True), close_fds=True)
-                        if started == OPEN_TRIES:
-                            state.log('the widget closed several times; open it with: friday settings')
+            try:
+                self.look_around()
+            except Exception as error:
+                if failed != repr(error):   # not the same line ten times a second
+                    failed = repr(error)
+                    state.log(f'could not look around: {failed}')
             time.sleep(0.1)
+
+    def look_around(self):
+        """Tells the widget what is going on, and keeps it open."""
+        mood = self.mood()
+        if mood not in ('speaking', 'listening'):   # these two are shown together with their sound
+            self.live.show(mood)
+        if state.HUSH.exists():
+            state.remove(state.HUSH)
+            self.interrupted.set()
+            self.talking = False
+        self.send_now()
+        if time.monotonic() > self.look_at:
+            self.look_at = time.monotonic() + 3
+            self.check_up()
+            if self.config['widget'] and self.opened < OPEN_TRIES and (self.widget is None or self.widget.poll() is not None):
+                if not state.is_running(state.APP_LOCK):
+                    self.opened += 1
+                    self.widget = subprocess.Popen(state.python('app', window=True), close_fds=True)
+                    if self.opened == OPEN_TRIES:
+                        state.log('the widget closed several times; open it with: friday settings')
 
     # The loop
 
@@ -657,7 +668,7 @@ class Listener:
         if questions and window.touched(window.ANSWER_KEYS) and (front := window.claude_window()):
             for question in questions:
                 if question in known and window.holds(front, state.question_owner(question)):
-                    question.unlink(missing_ok=True)
+                    state.remove(question)
 
     def report_near_miss(self):
         wake = self.conversation.wake
@@ -686,7 +697,7 @@ def main():
         return
     listener = None
     for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH, state.SEND_NOW):
-        old.unlink(missing_ok=True)
+        state.remove(old)
     for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):
             # A restart in the middle of a task must not make its reply silent.
@@ -704,7 +715,7 @@ def main():
         if listener:
             listener.live.end()
         for mark in (state.STOP, state.PAUSED):
-            mark.unlink(missing_ok=True)
+            state.remove(mark)
         hand_over_space(False)
         lock.close()
 

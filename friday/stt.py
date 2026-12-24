@@ -33,10 +33,12 @@ def download(report=print):
             break
         request = urllib.request.Request(SOURCE, headers={'Range': f'bytes={done}-'})
         try:
-            with urllib.request.urlopen(request, timeout=30) as answer, archive.open('ab') as file:
+            with urllib.request.urlopen(request, timeout=30) as answer:
+                done = done if answer.status == 206 else 0   # otherwise it sends everything again from the beginning
                 size = done + int(answer.headers['Content-Length'])
-                while chunk := answer.read(1 << 20):
-                    file.write(chunk)
+                with archive.open('ab' if done else 'wb') as file:
+                    while chunk := answer.read(1 << 20):
+                        file.write(chunk)
         except OSError as error:
             if getattr(error, 'code', None) == 416:  # nothing left to download
                 break

@@ -4,14 +4,16 @@ The wake word is recognised by its sound, not its spelling: a small speech model
 80 ms, and those are compared with a few recordings of you. So any word in any language works without training.
 """
 import json
+import os
 import re
+import threading
 from collections import deque
 
 import numpy as np
 import onnxruntime
 import sherpa_onnx
 
-from friday.state import HOME, ROOT, write_atomic
+from friday.state import HOME, ROOT, log, write_atomic
 
 RATE = 16000
 MODELS = ROOT / 'models'
@@ -157,9 +159,29 @@ def _saved(path):
         return [saved[name] for name in saved.files]
 
 
+def write_arrays(path, save, *arrays):
+    """`save` is np.save or np.savez. The old file stays until the new one is complete."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f'{path.name}.{os.getpid()}-{threading.get_ident()}.tmp')
+    try:
+        with part.open('wb') as file:
+            save(file, *arrays)
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def if_readable(read, path):
+    """For what was learned along the way: a damaged file must not keep Friday from starting. Never for your own voiceprint."""
+    try:
+        return read(path)
+    except Exception as error:
+        log(f'{path.name} is damaged and was left out: {type(error).__name__}')
+        return None
+
+
 def save_templates(templates):
-    HOME.mkdir(parents=True, exist_ok=True)
-    np.savez(TEMPLATES, *templates)
+    write_arrays(TEMPLATES, np.savez, *templates)
     LEARNED.unlink(missing_ok=True)
 
 
@@ -168,8 +190,7 @@ def load_templates():
 
 
 def save_extra_name(phrase, templates):
-    ALSO.mkdir(parents=True, exist_ok=True)
-    np.savez(extra_name_file(phrase), *templates)
+    write_arrays(extra_name_file(phrase), np.savez, *templates)
 
 
 def file_name(phrase):
@@ -195,11 +216,10 @@ def find_saved(phrase):
 
 
 def keep_name(phrase, templates, learned=()):
-    (NAMES / 'learned').mkdir(parents=True, exist_ok=True)
-    np.savez(NAMES / file_name(phrase), *templates)
+    write_arrays(NAMES / file_name(phrase), np.savez, *templates)
     if len(learned):
-        np.savez(NAMES / 'learned' / file_name(phrase), *learned)
-    write_atomic(NAME_LIST, json.dumps({**saved_names(), file_name(phrase): phrase}, indent=2, ensure_ascii=False) + '\n')
+        write_arrays(NAMES / 'learned' / file_name(phrase), np.savez, *learned)
+    write_atomic(NAME_LIST, json.dumps({**saved_names(), file_name(phrase): phrase}, indent=2, ensure_ascii=False) + '\n', lasting=True)
 
 
 def keep_current_names(config):
@@ -209,7 +229,7 @@ def keep_current_names(config):
     for phrase in config['also_called']:
         file = extra_name_file(phrase)
         if file.exists():
-            keep_name(phrase, _saved(file), _saved(learned_file(file)))
+            keep_name(phrase, _saved(file), _learned(file))
 
 
 def use_saved(phrase, extra=False):
@@ -219,10 +239,9 @@ def use_saved(phrase, extra=False):
         save_extra_name(phrase, _saved(NAMES / file_name(phrase)))
     else:
         save_templates(_saved(NAMES / file_name(phrase)))
-    learned = _saved(NAMES / 'learned' / file_name(phrase))
+    learned = if_readable(_saved, NAMES / 'learned' / file_name(phrase))
     if learned:
-        learned_file(file).parent.mkdir(parents=True, exist_ok=True)
-        np.savez(learned_file(file), *learned)
+        write_arrays(learned_file(file), np.savez, *learned)
 
 
 def forget_extra_names():
@@ -238,7 +257,7 @@ def load_names():
     for file in sorted(ALSO.glob('*.npz')):
         extra = _saved(file)
         limit = strictness(extra)
-        names += [(template, limit) for template in extra + _saved(learned_file(file))]
+        names += [(template, limit) for template in extra + _learned(file)]
     return names
 
 
@@ -246,8 +265,12 @@ def learned_file(file):
     return LEARNED if file == TEMPLATES else file.parent / 'learned' / file.name
 
 
+def _learned(file):
+    return if_readable(_saved, learned_file(file)) or []
+
+
 def load_learned():
-    return _saved(LEARNED)
+    return _learned(TEMPLATES)
 
 
 def learn_template(heard):
@@ -256,7 +279,7 @@ def learn_template(heard):
 
 
 def _learn_for(file, heard):
-    original, learned = _saved(file), _saved(learned_file(file))
+    original, learned = _saved(file), _learned(file)
     if not min(len(t) for t in original) * 0.6 <= len(heard) <= max(len(t) for t in original) * 1.6 or not agree(heard, original):
         return False
     if min(_closest(heard, other) for other in original + learned) < WELL_KNOWN:
@@ -264,8 +287,7 @@ def _learn_for(file, heard):
     background = _background()  # an example that ordinary speech comes close to would cause false wake-ups
     if _closest(heard, _unit(background['vectors'], background['centre'])) - MARGIN < strictness(original):
         return False
-    learned_file(file).parent.mkdir(parents=True, exist_ok=True)
-    np.savez(learned_file(file), *[*learned, heard][-MOST_LEARNED:])
+    write_arrays(learned_file(file), np.savez, *[*learned, heard][-MOST_LEARNED:])
     return True
 
 

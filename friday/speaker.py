@@ -5,7 +5,7 @@ import numpy as np
 import sherpa_onnx
 
 from friday.state import FRIENDS, HOME
-from friday.wake import MODELS, RATE, SURE_WHEN_TINY
+from friday.wake import MODELS, RATE, SURE_WHEN_TINY, if_readable, write_arrays
 
 VOICEPRINT, LEARNED = HOME / 'voiceprint.npy', HOME / 'voiceprint-learned.npy'
 WINDOW, SHORTEST, STEP = 2 * RATE, RATE, RATE // 2
@@ -185,14 +185,20 @@ def friend_file(name):
 
 
 def friends():
-    return {path.stem: _rows(path) for path in sorted(FRIENDS.glob('*.npy'))}
+    known = {path.stem: if_readable(_rows, path) for path in sorted(FRIENDS.glob('*.npy'))}
+    return {name: prints for name, prints in known.items() if prints is not None}
+
+
+def _tones():
+    """What was learned about the way you sound, or None."""
+    return if_readable(_rows, LEARNED) if LEARNED.exists() else None
 
 
 def load_owner(listen_to):
     if listen_to == 'everyone' or not VOICEPRINT.exists():
         return Anyone()
-    prints = [_rows(VOICEPRINT), *([_rows(LEARNED)] if LEARNED.exists() else [])]
-    people = {'me': np.concatenate(prints)}
+    learned = _tones()
+    people = {'me': np.concatenate([_rows(VOICEPRINT), *([] if learned is None else [learned])])}
     return Owner(Voices(), {**people, **friends()} if listen_to == 'friends' else people)
 
 
@@ -201,7 +207,8 @@ def learn_from(voices, speech):
     original, new = _rows(VOICEPRINT)[0], voices.learn(speech)
     if new is None or new[0] @ original < STILL_LIKE_THE_FIRST:
         return False
-    tones = list(_rows(LEARNED).reshape(-1, 2, len(original))) if LEARNED.exists() else []   # each for quiet and for noisy rooms
+    learned = _tones()
+    tones = [] if learned is None else list(learned.reshape(-1, 2, len(original)))   # each for quiet and for noisy rooms
     alike = [float(tone[0] @ new[0]) for tone in tones]
     if tones and max(alike) >= SAME_TONE:   # a tone it knows: the newer one takes its place
         tones.pop(int(np.argmax(alike)))
@@ -209,9 +216,10 @@ def learn_from(voices, speech):
     if len(tones) > MOST_TONES:   # of the two that are most alike the older one goes
         close = np.array([[one[0] @ other[0] if i < j else -1 for j, other in enumerate(tones)] for i, one in enumerate(tones)])
         tones.pop(int(np.unravel_index(np.argmax(close), close.shape)[0]))
-    np.save(LEARNED, np.concatenate(tones))
+    write_arrays(LEARNED, np.save, np.concatenate(tones))
     return True
 
 
 def tones_known():
-    return len(_rows(LEARNED)) // 2 if LEARNED.exists() else 0
+    learned = _tones()
+    return 0 if learned is None else len(learned) // 2

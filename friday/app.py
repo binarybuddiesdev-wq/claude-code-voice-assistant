@@ -219,7 +219,7 @@ class App:
     def __init__(self):
         self.windows, self.asked, self.reader = {}, Asked(self), live.Reader()
         self._busy, self.running, self.shown, self.looks = None, threading.Lock(), None, None
-        self.opening, self.told = threading.Lock(), None
+        self.opening, self.told, self.looked = threading.Lock(), None, 0.0
 
     def create(self, name):
         import webview
@@ -345,20 +345,30 @@ class App:
         self.looks = None
 
     def watch(self):
-        looked = 0.0
+        """One failed look must not end it: the window would then show an old picture for ever."""
+        failed, mood = None, ''
         while self.windows:
-            now = self._live()
-            if now != self.shown:
-                self.shown = now
-                self.tell('live', *now)
-            self.step_aside()
-            if state.SHOW.exists():
-                state.SHOW.unlink(missing_ok=True)
-                self._open()
-            if time.monotonic() - looked > 0.5 or self.looks is None:
-                looked = time.monotonic()
-                self.follow_settings(now[0])
-            time.sleep(0.05 if now[0] in ('speaking', 'listening') else 0.12)
+            try:
+                mood = self.look()
+            except Exception as error:
+                if failed != repr(error):
+                    failed = repr(error)
+                    state.log(f'the window could not look: {failed}')
+            time.sleep(0.05 if mood in ('speaking', 'listening') else 0.12)
+
+    def look(self):
+        now = self._live()
+        if now != self.shown:
+            self.shown = now
+            self.tell('live', *now)
+        self.step_aside()
+        if state.SHOW.exists():
+            state.remove(state.SHOW)
+            self._open()
+        if time.monotonic() - self.looked > 0.5 or self.looks is None:
+            self.looked = time.monotonic()
+            self.follow_settings(now[0])
+        return now[0]
 
     def step_aside(self):
         """The widget shows nothing that the large window does not show, so only one of them is on the screen."""

@@ -1203,6 +1203,105 @@ class Audit(unittest.TestCase):
 
     # Nothing small may stop Friday
 
+    def test_a_file_that_is_open_elsewhere_for_a_moment_is_no_problem(self):
+        import threading
+        state.save_config(wake_phrase='Mine')
+        handle = state.CONFIG.open(encoding='utf-8')
+        threading.Timer(0.1, handle.close).start()
+        state.save_config(speed=5)
+        self.assertEqual((state.load_config()['wake_phrase'], state.load_config()['speed']), ('Mine', 5))
+        mark = state.HOME / 'mark'
+        state.write_atomic(mark, 'x')
+        handle = mark.open(encoding='utf-8')
+        threading.Timer(0.1, handle.close).start()
+        state.remove(mark)
+        self.assertFalse(mark.exists())
+
+    def test_the_log_never_raises(self):
+        self.addCleanup(state.LOG.unlink, missing_ok=True)
+        state.HOME.mkdir(parents=True, exist_ok=True)
+        state.LOG.write_text('x' * 1_100_000, encoding='utf-8')
+        with state.LOG.open(encoding='utf-8'):       # another part is reading it, so it cannot be moved away
+            state.log('hello')
+        self.assertTrue(state.LOG.read_text(encoding='utf-8').rstrip().endswith('hello'))
+
+    def test_settings_saved_with_a_byte_order_mark_are_read(self):
+        state.CONFIG.write_text('{"wake_phrase": "Mine"}', encoding='utf-8-sig')
+        self.assertEqual(state.load_config()['wake_phrase'], 'Mine')
+
+    def test_one_failed_look_does_not_end_the_watching(self):
+        one, looks = self.listener(), []
+
+        def look():
+            looks.append(1)
+            if len(looks) == 3:
+                raise SystemExit
+            raise OSError('in use')
+        with mock.patch.object(one, 'mood', side_effect=look), mock.patch('friday.listener.time.sleep'), self.assertRaises(SystemExit):
+            one.show()
+        self.assertEqual(len(looks), 3)
+
+    def test_one_failed_look_does_not_freeze_the_app(self):
+        from friday import app
+        one, looks = app.App(), []
+        one.windows = {'window': mock.Mock()}
+
+        def look():
+            looks.append(1)
+            if len(looks) == 3:
+                one.windows.clear()
+            raise OSError('in use')
+        with mock.patch.object(one, '_live', side_effect=look), mock.patch('friday.app.time.sleep'):
+            one.watch()
+        self.assertEqual(len(looks), 3)
+
+    def test_a_damaged_message_is_dropped_and_not_tried_for_ever(self):
+        one = self.listener()
+        state.write_atomic(state.QUEUE / '1.json', '')
+        with self.assertRaises(ValueError):
+            one.next_item()
+        self.assertEqual(list(state.QUEUE.glob('*')), [])
+
+    def test_damaged_memories_do_not_keep_friday_from_starting(self):
+        from friday import speaker
+        for file in (speaker.LEARNED, wake.LEARNED, state.FRIENDS / 'Ravi.npy', speaker.VOICEPRINT):
+            self.addCleanup(file.unlink, missing_ok=True)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b'half a file')
+        with self.assertRaises(Exception):           # your own voice: never "then everybody may talk"
+            speaker.load_owner('me')
+        np.save(speaker.VOICEPRINT, np.ones((2, 4)))
+        with mock.patch.object(speaker, 'Voices'):
+            self.assertEqual(list(speaker.load_owner('friends').people), ['me'])
+        self.assertEqual(wake.load_learned(), [])
+        self.assertTrue(wake.load_names())
+
+    def test_a_voiceprint_is_replaced_in_one_step(self):
+        file = state.HOME / 'whole.npy'
+        self.addCleanup(file.unlink, missing_ok=True)
+        wake.write_arrays(file, np.save, np.ones(3))
+
+        def broken(out, _):
+            out.write(b'half')
+            raise OSError('disk full')
+        with self.assertRaises(OSError):
+            wake.write_arrays(file, broken, np.zeros(3))
+        self.assertEqual(np.load(file).tolist(), [1, 1, 1])
+        self.assertEqual(list(state.HOME.glob('whole*.tmp')), [])
+
+    def test_a_download_that_starts_again_from_the_beginning_is_not_glued_to_the_old_part(self):
+        from friday import stt
+        stt.FOLDER.mkdir(parents=True, exist_ok=True)
+        (stt.FOLDER / 'download.tar.bz2').write_bytes(b'old part')
+        answer = mock.MagicMock(status=200, headers={'Content-Length': '3'})
+        answer.__enter__.return_value = answer
+        answer.read.side_effect = [b'new', b'']
+        seen = []
+        with mock.patch('urllib.request.urlopen', return_value=answer), self.assertRaises(ValueError), \
+                mock.patch.object(stt.hashlib, 'file_digest', side_effect=lambda file, _: seen.append(file.read()) or mock.Mock()):
+            stt.download(lambda _: None)
+        self.assertEqual(seen, [b'new'])
+
     # Off, and other people's folders
 
     def test_windows_own_programs_are_never_taken_from_a_project(self):
