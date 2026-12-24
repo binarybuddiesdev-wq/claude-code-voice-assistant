@@ -60,8 +60,8 @@ def who_spoke():
 
 def obey(command, who):
     """A command for Friday itself is not sent to Claude."""
-    if command in ('friends', 'everyone') and who not in ('me', ''):
-        return False  # only the owner may let more people in
+    if command in ('friends', 'everyone', 'off') and who not in ('me', ''):
+        return False  # only the owner may let more people in, or switch it off
     state.queue_speech(command=command)
     print(json.dumps({'decision': 'block', 'reason': f'Friday: {command.replace("_", " ")}'}))
     return True
@@ -82,7 +82,7 @@ def on_prompt(data):
     state.session_file(state.ASKING, data).unlink(missing_ok=True)
     who = None if automated else who_spoke()
     if who is not None:
-        command = command_in(prompt)
+        command = command_in(prompt, [config['wake_phrase'], *config['also_called']])
         if command and obey(command, who):
             return
     joined_in = busy.exists() and turn_file(data).exists()

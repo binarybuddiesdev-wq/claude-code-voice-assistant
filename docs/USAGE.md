@@ -8,7 +8,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
 
 - **Interrupt:** start talking while Friday speaks (about a second is enough), or press stop on the widget. This needs your voiceprint,
   and your voice must be about as loud as the speakers; with headphones it always works.
-- **Say to Friday itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "listen only to me",
+- **Say to Friday itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "turn off", "listen only to me",
   "listen to my friends", "listen to everyone". Anything else goes to Claude, which can also change these settings for you.
 - **Spoken alerts:** when Claude needs a permission, when a spoken task fails, and when a typed task took over two minutes.
 - **Small permission questions by voice:** teach it once with `friday answers`, then say "Yes, allow it" or "No, stop there". Only in *your*
@@ -30,6 +30,14 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
 ## Commands
 
 In any new terminal, or ask Claude to do it for you.
+
+**Turning it off.** All three close the microphone at once, and Friday stays off, also after a restart, until you turn it on in the app or with `friday on`:
+
+- the app: **Turn off** on the Home page or under General;
+- your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). Only your own voice can do this;
+- the command `friday off`.
+
+It cannot hear you while it is off, so it cannot be turned on by voice. For a short break use Pause.
 
 | Command | What it does |
 |---|---|

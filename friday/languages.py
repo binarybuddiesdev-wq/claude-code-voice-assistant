@@ -30,6 +30,7 @@ LANGUAGES = {
         'task_failed': 'ఏదో problem వచ్చి మధ్యలో ఆగిపోయింది. Screen ఒకసారి చూడండి.',
         'okay': 'సరే!',
         'sleeping': 'సరే, కావాలంటే పిలవండి.',
+        'switched_off': 'సరే, పూర్తిగా off అవుతున్నాను. కావాలంటే app open చేసి on చేయండి.',
         'nothing_to_repeat': 'ఇంకా నేను ఏమీ చెప్పలేదు.',
         'may_look': 'ఒక file చూడడానికి permission కావాలి. ఇవ్వనా, వద్దా?',
         'may_look_outside': 'ఈ project బయట ఉన్న ఒక file చూడాలి. Permission ఇస్తారా, వద్దా?',
@@ -68,6 +69,7 @@ LANGUAGES = {
         'task_failed': 'Something went wrong, and I had to stop. Please check the screen.',
         'okay': 'Okay!',
         'sleeping': 'Okay, just call me when you need me.',
+        'switched_off': 'Okay, I am switching off completely. Open the app to turn me on again.',
         'nothing_to_repeat': "I haven't said anything yet.",
         'may_look': "I need to look at a file. Can I go ahead?",
         'may_look_outside': 'I need to look at a file outside this project. Is that okay?',
@@ -102,6 +104,7 @@ LANGUAGES = {
         'task_failed': 'कुछ गड़बड़ हो गई और काम रुक गया। Screen देख लीजिए।',
         'okay': 'ठीक है!',
         'sleeping': 'ठीक है, ज़रूरत हो तो बुला लीजिए।',
+        'switched_off': 'ठीक है, मैं पूरी तरह off हो रही हूँ। फिर से on करने के लिए app खोलिए।',
         'nothing_to_repeat': 'मैंने अभी तक कुछ नहीं कहा।',
         'may_look': 'मुझे एक file देखनी है। Permission दें?',
         'may_look_outside': 'इस project के बाहर की एक file देखनी है। Permission दें?',
@@ -136,6 +139,7 @@ LANGUAGES = {
         'task_failed': 'ஏதோ problem வந்து வேலை நின்னுடுச்சு. Screen-ஐ பாருங்க.',
         'okay': 'சரி!',
         'sleeping': 'சரி, தேவைப்பட்டா கூப்பிடுங்க.',
+        'switched_off': 'சரி, முழுசா off ஆகிறேன். மறுபடி on பண்ண app open பண்ணுங்க.',
         'nothing_to_repeat': 'நான் இன்னும் எதுவும் சொல்லல.',
         'may_look': 'ஒரு file பார்க்கணும். Permission தரலாமா?',
         'may_look_outside': 'இந்த project-க்கு வெளியே உள்ள ஒரு file பார்க்கணும். Permission தரீங்களா?',
@@ -170,6 +174,7 @@ LANGUAGES = {
         'task_failed': 'ಏನೋ problem ಬಂದು ಕೆಲಸ ನಿಂತುಹೋಯಿತು. Screen ನೋಡಿ.',
         'okay': 'ಸರಿ!',
         'sleeping': 'ಸರಿ, ಬೇಕಾದಾಗ ಕರೆಯಿರಿ.',
+        'switched_off': 'ಸರಿ, ಪೂರ್ತಿ off ಆಗ್ತೀನಿ. ಮತ್ತೆ on ಮಾಡೋಕೆ app open ಮಾಡಿ.',
         'nothing_to_repeat': 'ನಾನು ಇನ್ನೂ ಏನೂ ಹೇಳಿಲ್ಲ.',
         'may_look': 'ಒಂದು file ನೋಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
         'may_look_outside': 'ಈ project ಹೊರಗಿನ ಒಂದು file ನೋಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
@@ -181,7 +186,7 @@ LANGUAGES = {
     },
 }
 FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'open_claude',
-         'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'nothing_to_repeat', 'may_look', 'may_look_outside', 'may_edit', 'may_run')
+         'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'may_look', 'may_look_outside', 'may_edit', 'may_run')
 
 # What you can say to Friday itself. Only a message that is nothing but one of these counts; the rest goes to Claude.
 COMMANDS = {
@@ -192,6 +197,9 @@ COMMANDS = {
     'faster': ('speak faster', 'talk faster', 'faster', 'speed up', 'వేగంగా మాట్లాడు', 'తొందరగా చెప్పు', 'fast ga matladu', 'तेज़ बोलो'),
     'normal_speed': ('normal speed', 'speak normally', 'talk normally'),
     'sleep': ('go to sleep', 'sleep now', 'stop listening', 'stop talking', 'be quiet', 'పడుకో', 'सो जाओ'),
+    'off': ('turn off', 'switch off', 'turn yourself off', 'turn off yourself', 'switch yourself off', 'switch off yourself', 'turn off completely',
+            'completely turn off', 'ఆఫ్ అయిపో', 'ఆఫ్ అయిపోండి', 'off అయిపో', 'turn off అయిపో', 'పూర్తిగా ఆఫ్ అయిపో', 'కంప్లీట్ గా ఆఫ్ అయిపో',
+            'కంప్లీట్గా ఆఫ్ అయిపో', 'టర్న్ ఆఫ్', 'స్విచ్ ఆఫ్', 'बंद हो जाओ'),
     'settings': ('open settings', 'open the settings', 'open your settings', 'open your window', 'show your window', 'settings open చెయ్యి',
                  'settings open చేయి', 'సెట్టింగ్స్ ఓపెన్ చెయ్యి', 'సెట్టింగ్స్ ఓపెన్ చేయి'),
     'me': ('listen only to me', 'only listen to me', 'only my voice', 'listen to only me', 'listen to me only', 'నా voice మాత్రమే విను'),
@@ -200,10 +208,11 @@ COMMANDS = {
 }
 
 
-def command_in(text):
-    """The command this message is, or None."""
+def command_in(text, names=()):
+    """The command this message is, or None. `names` are what you call Friday: they may be part of it."""
     words = re.sub(r'[^\w\s\u0900-\u0d7f]', ' ', str(text).lower()).split()
-    said = ' '.join(word for word in words if word not in ('please', 'friday', 'hey', 'okay', 'ok'))
+    polite = {'please', 'friday', 'hey', 'okay', 'ok', *' '.join(names).lower().split()}
+    said = ' '.join(word for word in words if word not in polite)
     return next((command for command, ways in COMMANDS.items() if said in ways), None)
 
 

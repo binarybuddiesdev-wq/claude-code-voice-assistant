@@ -4,6 +4,7 @@ import json
 import queue
 import random
 import subprocess
+import sys
 import threading
 import time
 
@@ -67,6 +68,7 @@ class Listener:
         self.talking, self.reply_finished, self.learned_at = False, threading.Event(), -LEARN_AGAIN
         self.turn, self.transcriber, self.progress = Turn(), None, Progress()
         self.live, self.sent_at = live.Writer(), None
+        self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.load()
@@ -314,6 +316,8 @@ class Listener:
             listen = False
         elif command == 'sleep':
             answer, listen = 'sleeping', False
+        elif command == 'off':
+            answer, listen, self.leaving = 'switched_off', False, True
         elif command in ('slower', 'faster', 'normal_speed'):
             change = {'slower': -SPEED_STEP, 'faster': SPEED_STEP, 'normal_speed': -self.config['speed']}[command]
             self.config = state.save_config(speed=max(-FASTEST, min(FASTEST, self.config['speed'] + change)))
@@ -351,6 +355,9 @@ class Listener:
             finally:
                 if self.speaker is me:
                     self.speaking.clear()
+                if self.leaving:   # also when the goodbye could not be spoken
+                    state.WANTED.unlink(missing_ok=True)
+                    state.write_atomic(state.STOP, '')
 
     def sounded(self, level, pitches):
         self.progressed = time.monotonic()
@@ -460,7 +467,8 @@ class Listener:
         name, look_at, last, silent_since = window.default_microphone(), 0.0, time.time(), None
         while not state.STOP.exists():
             if state.PAUSED.exists():
-                self.stop_listening()
+                self.let_go(by_you=True)
+                self.load()
                 return
             block = blocks.get(timeout=5)
             now = time.time()
@@ -487,13 +495,19 @@ class Listener:
             self.hear(block)
             if not self.conversation.capturing and self.config_time() != self.loaded:
                 self.load()
+        self.let_go(by_you=True)
 
     def stop_listening(self):
-        """Paused in the middle of your message: it is thrown away."""
-        if self.conversation.capturing and not self.private and window.claude_window() == self.target:
-            window.press(window.VK_ESCAPE)
-        self.talking = False
+        self.let_go()
         self.load()
+
+    def let_go(self, by_you=False):
+        """Stopped in the middle of your message: it is thrown away. When you paused or switched off, Claude Code's own recording must
+        end too, even though the click brought another window to the front."""
+        if self.conversation.capturing and not self.private and self.target:
+            if window.claude_window() == self.target or by_you and window.go_to_claude(self.target) == self.target:
+                window.press(window.VK_ESCAPE)
+        self.conversation.capturing = self.talking = False
 
     def hear(self, block):
         self.watch_questions()
@@ -537,6 +551,8 @@ class Listener:
 
 
 def main():
+    if sys.argv[1:] == ['signin'] and not state.WANTED.exists():   # you switched it off, so signing in does not switch it on
+        return
     lock = state.hold_lock()
     if lock is None:
         return

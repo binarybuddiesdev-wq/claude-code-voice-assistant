@@ -285,6 +285,7 @@ def on():
     from friday.wake import TEMPLATES
     if not TEMPLATES.exists():
         sys.exit('Teach me my name first: friday name "Hey Friday"')
+    startup.refresh()
     if state.is_running():
         state.PAUSED.unlink(missing_ok=True)
         print('Friday is already on.')
@@ -312,7 +313,7 @@ def off():
     for _ in range(100):
         time.sleep(0.1)
         if not state.is_running():
-            print('Friday is off. The microphone is no longer used.')
+            print('Off. The microphone is closed, and it stays off until you turn it on.')
             return
     sys.exit(f'Friday has not stopped yet. See {state.LOG}')
 
@@ -385,7 +386,7 @@ def speed(change):
 
 def start_with_windows(mode):
     startup.enable() if mode == 'on' else startup.disable()
-    print('Friday starts when you sign in to Windows.' if mode == 'on' else 'Friday starts only with: friday on')
+    print('Friday starts when you sign in to Windows, unless you turned it off.' if mode == 'on' else 'Friday starts only with: friday on')
 
 
 def private(mode):

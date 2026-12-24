@@ -438,6 +438,70 @@ class NeverSilent(unittest.TestCase):
         self.assertIsNotNone(one.weak)      # still only in your voice, see Conversation.feed
 
 
+class OffMeansOff(unittest.TestCase):
+    def setUp(self):
+        for name in ('window', 'voice'):
+            patch = mock.patch(f'friday.listener.{name}')
+            setattr(self, name, patch.start())
+            self.addCleanup(patch.stop)
+        for file in (state.STOP, state.WANTED, state.PAUSED):
+            self.addCleanup(file.unlink, missing_ok=True)
+        from friday import listener
+        self.module, self.listener = listener, listener.Listener()
+
+    def test_signing_in_does_not_switch_it_on_again(self):
+        for wanted, arguments, starts in ((False, ['x', 'signin'], False), (True, ['x', 'signin'], True), (False, ['x'], True)):
+            state.write_atomic(state.WANTED, '') if wanted else state.WANTED.unlink(missing_ok=True)
+            with mock.patch.object(self.module.sys, 'argv', arguments), mock.patch.object(self.module, 'Listener') as begun:
+                self.module.main()
+            self.assertEqual(begun.called, starts, arguments)
+
+    def test_off_and_pause_end_the_recording_of_claude_code_too(self):
+        import queue
+        for mark in (state.STOP, state.PAUSED):
+            state.write_atomic(mark, '')
+            self.listener.target, self.listener.conversation.capturing, self.listener.private = 7, True, False
+            self.window.claude_window.return_value, self.window.go_to_claude.return_value = None, 7   # the Friday window is in front
+            self.window.press.reset_mock()
+            self.listener.listen(queue.Queue())
+            self.window.press.assert_called_once_with(self.window.VK_ESCAPE)
+            self.assertFalse(self.listener.conversation.capturing)
+            mark.unlink()
+
+    def test_said_by_you_it_says_goodbye_and_stops_even_without_a_voice(self):
+        state.write_atomic(state.WANTED, '')
+        self.voice.play.side_effect = RuntimeError('no sound')
+        with mock.patch.object(self.listener, 'next_item', side_effect=lambda: self.listener.obey('off')), mock.patch.object(state, 'log'):
+            real = state.write_atomic
+
+            def stop(path, text):
+                real(path, text)
+                self.listener.speaker = None
+            with mock.patch.object(state, 'write_atomic', stop):
+                self.listener.speak_forever()
+        self.assertTrue(state.STOP.exists())
+        self.assertFalse(state.WANTED.exists())
+
+    def test_only_the_owner_and_only_as_a_whole_sentence(self):
+        from friday.languages import command_in
+        self.assertEqual(command_in('Jarvis, turn off.', ['Jarvis']), 'off')
+        self.assertEqual(command_in('నక్షత్ర, ఆఫ్ అయిపో', ['నక్షత్ర']), 'off')
+        self.assertIsNone(command_in('turn off the dark mode in settings', ['Jarvis']))
+        self.assertFalse(hook.obey('off', 'Ravi'))
+
+    def test_an_old_start_entry_is_renewed_but_never_added(self):
+        from friday import startup
+        import winreg
+        with mock.patch.object(startup, 'KEY', r'Software\FridayTestTwo'):
+            startup.refresh()
+            self.assertFalse(startup.enabled())
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, startup.KEY) as key:
+                winreg.SetValueEx(key, startup.NAME, 0, winreg.REG_SZ, 'old command')
+            startup.refresh()
+            self.assertTrue(startup.enabled())
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, startup.KEY)
+
+
 class Guides(unittest.TestCase):
     ROOT = Path(__file__).resolve().parent.parent
     TEXTS = {file: file.read_text(encoding='utf-8') for file in [*ROOT.glob('*.md'), *ROOT.glob('docs/*.md')]}

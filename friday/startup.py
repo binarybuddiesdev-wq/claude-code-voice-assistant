@@ -8,7 +8,7 @@ KEY, NAME = r'Software\Microsoft\Windows\CurrentVersion\Run', 'Friday voice assi
 
 
 def command():
-    return subprocess.list2cmdline(state.python('listener', window=True))
+    return subprocess.list2cmdline(state.python('listener', 'signin', window=True))
 
 
 def enabled():
@@ -22,6 +22,17 @@ def enabled():
 def enable():
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, KEY) as key:
         winreg.SetValueEx(key, NAME, 0, winreg.REG_SZ, command())
+
+
+def refresh():
+    """An entry from an older version, or from before this folder was moved, gets today's command."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY) as key:
+            old = winreg.QueryValueEx(key, NAME)[0]
+    except FileNotFoundError:
+        return
+    if old != command():
+        enable()
 
 
 def disable():

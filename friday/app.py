@@ -230,8 +230,10 @@ class App:
         else:
             area = _screen()
             scale = user32.GetDpiForSystem() / 96
-            details = {'width': int(min(1280, (area.right - area.left) / scale * 0.92)), 'height': int(min(840, (area.bottom - area.top) / scale * 0.94)),
-                       'min_size': (760, 560)}
+            wide, high = (area.right - area.left) / scale, (area.bottom - area.top) / scale
+            width, height = int(min(1280, wide * 0.92)), int(min(840, high * 0.94))
+            details = {'width': width, 'height': height, 'min_size': (760, 560),   # in the middle, never behind the task bar
+                       'x': int(area.left / scale + (wide - width) / 2), 'y': int(area.top / scale + (high - height) / 2)}
         window = webview.create_window('Friday', PAGES[name], js_api=self.asked, background_color=colour, **details)
         self.windows[name] = window
         window.events.before_show += lambda: self.guard(name, window)

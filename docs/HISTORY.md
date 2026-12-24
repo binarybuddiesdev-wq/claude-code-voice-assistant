@@ -13,6 +13,8 @@
 6. **After the first night.** The laptop had slept, and calls ended in a beep without a reason. Now Friday opens the microphone again after sleep, starts
    again after a crash, notices a new or dead microphone, says why a message was lost, and lets you say it again.
 7. **Back to Claude Code's own voice input.** See below. (tag `working-2026-12-24`)
+8. **Off means off.** "Turn off" on the Home page and by voice; it stays off after a restart; and switching off or pausing in the middle of a message also
+   ends Claude Code's own recording.
 
 ## Tried and dropped
 
