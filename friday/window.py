@@ -5,6 +5,7 @@ from ctypes import wintypes
 
 user32, kernel32 = ctypes.WinDLL('user32', use_last_error=True), ctypes.WinDLL('kernel32', use_last_error=True)
 VK_SPACE = 0x20
+VK_CONTROL = 0x11
 VK_ESCAPE = 0x1B    # while recording, Claude Code throws the recording away
 KEY_UP, UNICODE = 0x0002, 0x0004
 VK_RETURN = 0x0D
@@ -153,6 +154,17 @@ def type_text(text):
         if user32.SendInput(len(part), (_Input * len(part))(*part), ctypes.sizeof(_Input)) != len(part):
             return False
         time.sleep(0.02)
+    return True
+
+
+def press_with_control(*letters):
+    """Ctrl and one letter after the other, such as Ctrl+X Ctrl+S."""
+    for letter in letters:
+        keys = ((VK_CONTROL, 0), (ord(letter), 0), (ord(letter), KEY_UP), (VK_CONTROL, KEY_UP))
+        events = (_Input * 4)(*[_Input(1, _Payload(key=_Key(key, user32.MapVirtualKeyW(key, 0), flags, 0, 0))) for key, flags in keys])
+        if user32.SendInput(4, events, ctypes.sizeof(_Input)) != 4:
+            return False
+        time.sleep(0.05)
     return True
 
 

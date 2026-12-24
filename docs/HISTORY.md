@@ -15,6 +15,11 @@
 7. **Back to Claude Code's own voice input.** See below. (tag `working-2026-12-24`)
 8. **Off means off.** "Turn off" on the Home page and by voice; it stays off after a restart; and switching off or pausing in the middle of a message also
    ends Claude Code's own recording.
+9. **Turning on shows at once.** It took 2.5 seconds without any sign, so people pressed again and hit Pause, which appears in the same place.
+10. **Its own name everywhere.** A new wake name also changes the title, the icon, the task bar, the Start menu and the messages.
+11. **Space is yours again while it is off.** Friday needs Claude Code's voice key in "tap" mode. Turning it off now gives you your own setting back.
+12. **No waiting without a word.** Messages spoken while Claude worked sat in its queue for minutes, in silence. They now go in at once, and a long
+    silence is explained.
 
 ## Tried and dropped
 

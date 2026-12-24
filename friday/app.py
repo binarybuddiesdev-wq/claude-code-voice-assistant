@@ -13,7 +13,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from friday import live, state
+from friday import identity, live, state
 from friday.languages import LANGUAGES
 
 UI = state.ROOT / 'friday' / 'ui'
@@ -24,7 +24,7 @@ BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-network
 WIDGET = 344, 176
 EDGE = 20
 COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
-SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice'}
+SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice'}
 OPTIONS = {**state.CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'),
            'listen_to': ('me', 'friends', 'everyone')}
 NUMBERS = {'speed': (-30, 30), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30)}
@@ -48,7 +48,7 @@ def picture():
     config, has_key = state.load_config(), sarvam.has_key()
     voices = {language: [[name, sarvam.is_one(voice) and not has_key] for name, voice in entry['voices'].items()] for language, entry in LANGUAGES.items()}
     config['voice'] = next((name for name, voice in LANGUAGES[config['language']]['voices'].items() if voice == config['voice']), '')
-    return {**config, 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
+    return {**config, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
             'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
             'startup': startup.enabled(), 'has_key': has_key,
@@ -234,7 +234,7 @@ class App:
             width, height = int(min(1280, wide * 0.92)), int(min(840, high * 0.94))
             details = {'width': width, 'height': height, 'min_size': (760, 560),   # in the middle, never behind the task bar
                        'x': int(area.left / scale + (wide - width) / 2), 'y': int(area.top / scale + (high - height) / 2)}
-        window = webview.create_window('Friday', PAGES[name], js_api=self.asked, background_color=colour, **details)
+        window = webview.create_window(identity.app_name(config), PAGES[name], js_api=self.asked, background_color=colour, **details)
         self.windows[name] = window
         window.events.before_show += lambda: self.guard(name, window)
         window.events.shown += lambda: self.dress(name, window)
@@ -264,14 +264,23 @@ class App:
 
     def dress(self, name, window):
         handle = _handle(window)
-        icon = user32.LoadImageW(None, str(UI / 'friday.ico'), 1, 0, 0, 0x10 | 0x40)
-        for size in (0, 1):
-            user32.SendMessageW(wintypes.HWND(handle), 0x80, size, wintypes.LPARAM(icon))
+        self.name(window)
         if name == 'widget':
             user32.SetWindowLongW(wintypes.HWND(handle), -20, user32.GetWindowLongW(wintypes.HWND(handle), -20) | 0x08000000 | 0x80)  # takes no focus, not in the task bar
             _dwm(handle, 33, 2)   # round corners
             self.place()
         self.paint()
+
+    def name(self, window):
+        """Title, icon and task bar go by the name you gave."""
+        name, handle = identity.app_name(), _handle(window)
+        window.set_title(name)
+        load = user32.LoadImageW
+        load.restype = wintypes.HANDLE
+        for size, metric in ((0, 49), (1, 11)):   # the small one in the title, the large one in the task bar
+            pixels = user32.GetSystemMetrics(metric) or 32
+            user32.SendMessageW(wintypes.HWND(handle), 0x80, size, wintypes.LPARAM(load(None, str(identity.icon(name)), 1, pixels, pixels, 0x10)))
+        identity.tell_taskbar(handle, name)
 
     def paint(self):
         colour = COLOURS[state.load_config()['material']]
@@ -368,6 +377,10 @@ class App:
             before, self.looks = self.looks or {}, looks
             self.tell('picture', looks)
             self.paint()
+            if before and before.get('name') != looks.get('name'):
+                for window in list(self.windows.values()):
+                    if window.events.shown.is_set():
+                        self.name(window)
             if any(before.get(part) != looks.get(part) for part in ('corner', 'on_top', 'widget_place')):
                 self.place()
         wanted, widget = looks['widget'] and mood != 'off', self.windows.get('widget')
@@ -434,7 +447,7 @@ def main():
             state.write_atomic(state.SHOW, '')
         return
     os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = BROWSER
-    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Friday.VoiceAssistant')
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(identity.taskbar_id(identity.app_name()))
     import webview
     webview.settings['ALLOW_FILE_URLS'] = webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = False
     state.SHOW.unlink(missing_ok=True)

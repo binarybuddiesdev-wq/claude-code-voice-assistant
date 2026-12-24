@@ -1,13 +1,15 @@
 """Adds Friday to your Claude Code user settings, which apply to every project, and takes it out again."""
 import json
+import os
 import shutil
 import sys
 import time
 from pathlib import Path
 
-from friday.state import HOME, ROOT, load_config, write_atomic
+from friday.state import HOME, ROOT, write_atomic
 
-SETTINGS = Path.home() / '.claude' / 'settings.json'
+# A copy that is only for trying something out must not touch your real settings.
+SETTINGS = HOME / 'claude-settings.json' if os.environ.get('FRIDAY_HOME') else Path.home() / '.claude' / 'settings.json'
 PREVIOUS = HOME / 'previous-voice.json'
 SCRIPT = ROOT / 'friday' / 'hook.py'
 EVENTS = {   # event: (what hook.py is told, which kinds of the event)
@@ -35,47 +37,60 @@ def without_friday(settings):
     return {**result, 'hooks': hooks} if hooks else result
 
 
-def with_friday(settings, python, private=False):
+def with_friday(settings, python):
     result = without_friday(settings)
     hooks = dict(result.get('hooks', {}))
     for event, (argument, matcher) in EVENTS.items():
         ours = {'type': 'command', 'command': str(python), 'args': ['-I', str(SCRIPT), argument], 'timeout': 40 if argument == 'ask' else 10}
         hooks[event] = [*hooks.get(event, []), {**({'matcher': matcher} if matcher else {}), 'hooks': [ours]}]
-    return {**result, 'voice': {**result.get('voice', {}), 'enabled': not private, 'mode': 'tap'}, 'hooks': hooks}
+    return {**result, 'hooks': hooks}
 
 
 def _read(path):
     return json.loads(path.read_text(encoding='utf-8-sig')) if path.exists() else {}
 
 
-def _write(path, settings):
-    if path.exists():
+def _write(path, settings, keep_old=True):
+    if keep_old and path.exists():
         backup = HOME / 'backup' / f'settings-{time.strftime("%Y%m%d-%H%M%S")}.json'
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, backup)
     write_atomic(path, json.dumps(settings, indent=2, ensure_ascii=False) + '\n')
 
 
-def install(path=SETTINGS, previous=PREVIOUS, python=sys.executable):
-    settings = _read(path)
-    if not previous.exists():
-        write_atomic(previous, json.dumps({'voice': settings.get('voice')}))
-    _write(path, with_friday(settings, python, load_config()['private']))
+def _yours(settings, previous):
+    """Your own voice setting. It is in the file `previous` as long as Friday's is in its place."""
+    return json.loads(previous.read_text(encoding='utf-8'))['voice'] if previous.exists() else settings.get('voice')
 
 
-def keep_voice_here(private, path=SETTINGS):
-    """In private mode Claude Code's own voice input, which sends the sound to Anthropic, is switched off as well."""
+def _with_voice(settings, voice):
+    rest = {key: value for key, value in settings.items() if key != 'voice'}
+    return rest if voice is None else {**rest, 'voice': voice}
+
+
+def install(path=SETTINGS, python=sys.executable):
+    _write(path, with_friday(_read(path), python))
+
+
+def follow_voice(on, private, path=SETTINGS, previous=PREVIOUS):
+    """The Space key of Claude Code is Friday's while Friday is on, and works your own way again while it is off.
+    In private mode Claude Code's voice input, which sends the sound to Anthropic, is closed in both cases."""
     settings = _read(path)
-    if without_friday(settings) != settings and settings.get('voice', {}).get('enabled') == private:
-        _write(path, {**settings, 'voice': {**settings['voice'], 'enabled': not private}})
+    if without_friday(settings) == settings:   # not installed
+        return
+    yours = _yours(settings, previous)
+    ours = on or private
+    if ours and not previous.exists():   # first of all, so that it cannot get lost
+        write_atomic(previous, json.dumps({'voice': yours}))
+    voice = {**(yours or {}), 'enabled': not private, 'mode': 'tap'} if on else {**(yours or {}), 'enabled': False} if private else yours
+    new = _with_voice(settings, voice)
+    if new != settings:
+        _write(path, new, keep_old=False)
+    if not ours:
+        previous.unlink(missing_ok=True)
 
 
 def uninstall(path=SETTINGS, previous=PREVIOUS):
-    settings = without_friday(_read(path))
-    if previous.exists():
-        before = json.loads(previous.read_text(encoding='utf-8'))['voice']
-        settings.pop('voice', None)
-        if before is not None:
-            settings['voice'] = before
-        previous.unlink()
-    _write(path, settings)
+    settings = _read(path)
+    _write(path, _with_voice(without_friday(settings), _yours(settings, previous)))
+    previous.unlink(missing_ok=True)

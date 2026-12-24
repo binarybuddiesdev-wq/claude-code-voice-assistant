@@ -42,6 +42,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | `app.py`, `live.py`, `ui/` | The app window and the optional widget; its live picture of the sound |
 | `cli.py` | The `friday` command and the first setup |
 | `claude_settings.py` | Adds Friday to `~/.claude/settings.json` and takes it out again |
+| `identity.py` | The name you gave: icon, title, task bar, Start menu |
 | `startup.py`, `secret.py` | Start with Windows; encryption of the Sarvam key |
 | `state.py` | Settings with their defaults, and the small files the parts use to talk to each other |
 | `languages.py` | Everything that differs per language |
@@ -53,7 +54,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | Where | What |
 |---|---|
 | `%USERPROFILE%\.friday-voice` | Voice data, settings, log, backups |
-| `%USERPROFILE%\.claude\settings.json` | Hooks and voice input in "tap" mode |
+| `%USERPROFILE%\.claude\settings.json` | Hooks. While Friday is on, also voice input in "tap" mode; your own voice setting comes back when it goes off |
 | `%USERPROFILE%\.local\bin` | The `friday` command; the folder is added to your PATH |
 | Start menu, and the start list of your Windows account if you agreed | Friday |
 

@@ -4,6 +4,8 @@ Friday is a voice assistant for [Claude Code](https://code.claude.com) on Window
 hear a short spoken answer. It works in every project on the computer, in Telugu, English, Hindi, Tamil and Kannada, and it
 listens only to the voices you teach it.
 
+![The Friday app: the name built from yellow blocks on a dark wall, with the buttons for voice, people, repeat, turn off and pause](docs/images/home.jpg)
+
 ## Quick start
 
 1. Install Claude Code and sign in with a claude.ai account.
@@ -14,15 +16,40 @@ listens only to the voices you teach it.
 
 New computer, or never done this before? Follow **[docs/INSTALL.md](docs/INSTALL.md)**, step by step.
 
+## The app
+
+The wall of blocks shows what Friday is doing at this moment.
+
+| It listens to you | It answers |
+|---|---|
+| ![Rings that move with your voice, and the words I'm listening](docs/images/listening.jpg) | ![A wave that moves with the spoken answer, and a Stop button](docs/images/speaking.jpg) |
+
+Every setting has its own page, and a change works at once.
+
+| Give it any name, in any script | Choose the language, the voice and the speed |
+|---|---|
+| ![The Names page with Friday, Jarvis and a Telugu name](docs/images/names.jpg) | ![The Voice page with a play button for each voice](docs/images/voice.jpg) |
+| **Say yes or no to small questions; risky ones need the keyboard** | **See what stays on the computer and what goes online** |
+| ![The Permissions page](docs/images/permissions.jpg) | ![The Privacy page](docs/images/privacy.jpg) |
+
+Three looks: Carbon (above), Paper and Ultramarine.
+
+| Paper | Ultramarine |
+|---|---|
+| ![The app in white and blue](docs/images/paper.jpg) | ![The app in deep blue and white](docs/images/ultramarine.jpg) |
+
 ## Every day
 
+- **Another name?** Change it on the app's Names page. The window, the icon and the Start menu then use the new name, so look for that one.
 - **Open the app:** press the Windows key, type **Friday**, press Enter. Every setting is there. Closing it does not stop Friday.
 - **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. Friday sends your message when you
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
+- **Talk while Claude is working:** you need not wait. Friday asks Claude to read your message at once, and says so when an answer takes long.
 - **Interrupt:** just start talking while it speaks.
 - **Take a break:** Pause and Resume on the app's Home page, or `friday pause` and `friday resume`.
 - **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
   Friday stays off, also after a restart, until you press **Turn on** or run `friday on`.
+  Meanwhile Claude Code's own voice key works your way again, for example hold Space and speak.
 - **Something is wrong:** `friday status` says why. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## The guides

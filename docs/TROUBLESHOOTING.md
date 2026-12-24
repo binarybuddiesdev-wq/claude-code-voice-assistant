@@ -48,6 +48,10 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | Friday did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
 | "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it. The button on the Home page always works |
 | It cannot be turned on by voice | It cannot hear while it is off. Use the app or `friday on` |
+| The app is not in the Start menu | It has the name you gave it last: search for that one. `friday settings` always opens it, and `friday off`, `friday on` makes the entry again |
+| The task bar shows the old name | It was pinned under the old name. Unpin it, open the app and pin it again |
 | The app does not open | Install Microsoft Edge WebView2, see step 1 of [INSTALL.md](INSTALL.md) |
 | Nothing works after moving the folder | Run `install.cmd` in the new place |
+| You called, it took your message, but no answer comes | Claude is still busy. `friday status` shows "sent" when your message arrived, and "asked it to read your message now" when it was waiting. Needs Claude Code 2.1.275 or newer |
+| Space does not record while Friday is off | It works as you had set it before. Type `/voice hold` in Claude Code (hold Space, speak, let go, press Enter); Friday remembers it. In private mode it stays closed |
 | Claude Code complains about its settings | Backups are in `%USERPROFILE%\.friday-voice\backup`; copy the newest good one to `%USERPROFILE%\.claude\settings.json` |

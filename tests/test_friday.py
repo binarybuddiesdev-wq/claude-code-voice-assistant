@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,13 +69,36 @@ class Settings(unittest.TestCase):
         original = {'model': 'x', 'voice': {'enabled': True, 'mode': 'hold'}, 'hooks': {'Stop': [other]}}
         self.path.write_text(json.dumps(original))
         for _ in range(2):
-            claude_settings.install(self.path, self.previous, 'python.exe')
+            claude_settings.install(self.path, 'python.exe')
+            claude_settings.follow_voice(True, False, self.path, self.previous)
         installed = json.loads(self.path.read_text(encoding='utf-8'))
         self.assertEqual(installed['voice']['mode'], 'tap')
         self.assertEqual(len(installed['hooks']['Stop']), 2)
         self.assertEqual(len(installed['hooks']['UserPromptSubmit']), 1)
         claude_settings.uninstall(self.path, self.previous)
         self.assertEqual(json.loads(self.path.read_text(encoding='utf-8')), original)
+
+    def test_the_space_key_is_yours_while_friday_is_off(self):
+        def voice(on, private=False):
+            claude_settings.follow_voice(on, private, self.path, self.previous)
+            return json.loads(self.path.read_text(encoding='utf-8')).get('voice')
+        hold, tap = {'enabled': True, 'mode': 'hold', 'autoSubmit': True}, {'enabled': True, 'mode': 'tap', 'autoSubmit': True}
+        self.path.write_text(json.dumps(claude_settings.with_friday({'voice': hold}, 'python')), encoding='utf-8')
+        self.assertEqual([voice(True), voice(True), voice(False), voice(False)], [tap, tap, hold, hold])
+        # What you choose yourself while it is off is what comes back the next time.
+        mine = {'enabled': False, 'mode': 'hold'}
+        self.path.write_text(json.dumps(claude_settings.with_friday({'voice': mine}, 'python')), encoding='utf-8')
+        self.assertEqual([voice(True)['enabled'], voice(False)], [True, mine])
+        # Private: closed whether it is on or off, and yours again afterwards.
+        self.assertEqual([voice(True, True)['enabled'], voice(False, True)['enabled'], voice(False)], [False, False, mine])
+        # Never had a voice setting, or Friday is not installed there.
+        self.path.write_text(json.dumps(claude_settings.with_friday({}, 'python')), encoding='utf-8')
+        self.assertEqual([voice(True)['mode'], voice(False)], ['tap', None])
+        self.path.write_text(json.dumps({'voice': hold}), encoding='utf-8')
+        self.assertEqual(voice(True), hold)
+
+    def test_trying_something_out_never_touches_the_real_settings(self):
+        self.assertTrue(claude_settings.SETTINGS.is_relative_to(state.HOME))
 
 
 class SpokenLine(unittest.TestCase):
@@ -92,6 +116,23 @@ class Hooks(unittest.TestCase):
     def setUp(self):
         for file in (state.VOICE_TURN, state.PAUSED, state.ON_IT, *state.QUEUE.glob('*'), *state.ASKING.glob('*'), *state.BUSY.glob('*')):
             file.unlink(missing_ok=True)
+
+    def test_only_a_spoken_message_during_work_is_pushed_through(self):
+        def push(**config):
+            state.SEND_NOW.unlink(missing_ok=True)
+            state.save_config(**config)
+            state.write_atomic(state.VOICE_TURN, 'me')
+            with mock.patch('builtins.print'):
+                hook.on_prompt({'prompt': 'are you there', 'session_id': 'push'})
+            return state.SEND_NOW.exists()
+        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(state.SEND_NOW.unlink, missing_ok=True)
+        self.assertEqual([push(), push(), push(send_now=False)], [False, True, False])
+        state.save_config(send_now=True)
+        with mock.patch('builtins.print'):
+            hook.on_prompt({'prompt': 'typed', 'session_id': 'push'})
+        self.assertFalse(state.SEND_NOW.exists())
+        hook.finish({'session_id': 'push'})
 
     def call(self, event, **data):
         script = str(state.ROOT / 'friday' / 'hook.py')
@@ -305,6 +346,47 @@ class NeverSilent(unittest.TestCase):
             file.unlink()
         return [(item.get('phrase'), item.get('again')) for item in found]
 
+    def test_a_message_does_not_wait_behind_claudes_work(self):
+        self.addCleanup(state.SEND_NOW.unlink, missing_ok=True)
+        def push(age=1.0):
+            state.write_atomic(state.SEND_NOW, '')
+            os.utime(state.SEND_NOW, (time.time() - age,) * 2)
+            self.window.press_with_control.reset_mock()
+            self.listener.send_now()
+            return self.window.press_with_control.called, state.SEND_NOW.exists()
+        self.listener.send_now()                                    # nothing is waiting
+        self.window.press_with_control.assert_not_called()
+        self.assertEqual(push(0), (False, True))                    # Claude Code has not taken it in yet
+        self.assertEqual(push(), (True, False))
+        self.window.press_with_control.assert_called_once_with('X', 'S')
+        self.window.claude_window.return_value = 8                  # never in another window
+        self.assertEqual((push(), push(20)), ((False, True), (False, False)))
+        self.window.claude_window.return_value = 7
+        state.write_atomic(state.ASKING / 'q', 'shown')              # nor into a question
+        self.assertEqual(push(), (False, True))
+
+    def test_a_long_silence_is_explained_but_not_too_often(self):
+        turn = state.TURNS / 'long'
+        self.addCleanup(turn.unlink, missing_ok=True)
+        for file in state.TURNS.glob('*'):
+            file.unlink()
+        self.assertFalse(self.listener.takes_long())
+        state.write_atomic(turn, '')
+        self.assertFalse(self.listener.takes_long())
+        os.utime(turn, (time.time() - 90,) * 2)
+        now = time.monotonic()
+        with mock.patch('friday.listener.time.monotonic', lambda: now):
+            self.listener.said_at = now - 30                        # you heard something a moment ago
+            self.assertFalse(self.listener.takes_long())
+            self.listener.said_at = now - 70
+            self.assertEqual([self.listener.takes_long(), self.listener.takes_long()], [True, False])
+        os.utime(turn, (time.time() - 900,) * 2)
+        self.listener.said_at = now - 900
+        self.assertEqual([self.listener.takes_long() for _ in range(7)], [True] * 5 + [False] * 2)
+        state.write_atomic(state.PAUSED, '')
+        self.listener.assured = (0, 0)
+        self.assertFalse(self.listener.takes_long())
+
     def test_the_end_of_the_name_does_not_use_up_your_time(self):
         speech = mock.Mock()
         speech.active.side_effect = [True] * 6 + [False] * 200
@@ -482,6 +564,37 @@ class OffMeansOff(unittest.TestCase):
         self.assertTrue(state.STOP.exists())
         self.assertFalse(state.WANTED.exists())
 
+    def test_stopping_shows_at_once_and_forgets_a_pause(self):
+        from friday import live
+        self.assertIsNotNone(state.PAUSED)
+        fake = mock.Mock(live=live.Writer())
+        fake.run.side_effect = lambda: (fake.live.show('waiting'), state.write_atomic(state.PAUSED, ''))
+        with mock.patch.object(self.module, 'Listener', return_value=fake), mock.patch.object(self.module.sys, 'argv', ['x']):
+            self.module.main()
+        fake.live.show('waiting')          # a last word from another thread
+        self.assertEqual(live.Reader().now()[0], 'off')
+        self.assertFalse(state.PAUSED.exists())
+
+    def test_it_starts_although_somebody_is_just_looking_whether_it_runs(self):
+        looks = [None, None, mock.Mock()]
+        with mock.patch.object(state, 'hold_lock', side_effect=looks), mock.patch.object(self.module, 'Listener') as begun, \
+                mock.patch.object(self.module.sys, 'argv', ['x']), mock.patch.object(self.module.time, 'sleep'):
+            self.module.main()
+        begun.assert_called_once()
+
+    def test_the_page_uses_every_name_once(self):
+        """Two of the page's files with the same name for something would leave the window without any working button."""
+        ui = Path(__file__).resolve().parent.parent / 'friday' / 'ui'
+        for page in ('window.js', 'widget.js'):
+            text = '\n'.join((ui / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', page))
+            names = re.findall(r'^(?:const|let|class|(?:async )?function) (\w+)', text, flags=re.MULTILINE)
+            self.assertEqual(sorted(set(names)), sorted(names))
+            if node := shutil.which('node'):   # not needed to use Friday, so not everybody has it
+                file = Path(tempfile.mkdtemp()) / 'page.js'
+                file.write_text(text, encoding='utf-8')
+                checked = subprocess.run([node, '--check', str(file)], capture_output=True, encoding='utf-8')
+                self.assertEqual(checked.returncode, 0, checked.stderr)
+
     def test_only_the_owner_and_only_as_a_whole_sentence(self):
         from friday.languages import command_in
         self.assertEqual(command_in('Jarvis, turn off.', ['Jarvis']), 'off')
@@ -500,6 +613,52 @@ class OffMeansOff(unittest.TestCase):
             startup.refresh()
             self.assertTrue(startup.enabled())
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, startup.KEY)
+
+
+class Identity(unittest.TestCase):
+    """Everything you see goes by the name you gave."""
+
+    def setUp(self):
+        from friday import identity
+        self.identity = identity
+        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+
+    def entries(self):
+        return sorted(file.stem for file in self.identity.START_MENU.glob('*.lnk'))
+
+    def test_name_and_first_letter(self):
+        for phrase, name, letter in (('Hey Friday', 'Friday', 'F'), ('Jarvis', 'Jarvis', 'J'), ('ok, computer', 'computer', 'C'), ('Hey', 'Hey', 'H'),
+                                     ('నక్షత్ర', 'నక్షత్ర', 'న'), ('కృష్ణ', 'కృష్ణ', 'కృ'), ('క్షమ', 'క్షమ', 'క్ష')):
+            self.assertEqual(self.identity.app_name({'wake_phrase': phrase}), name)
+            self.assertEqual(self.identity.first_letter(name), letter)
+
+    def test_every_letter_is_well_formed(self):
+        self.assertEqual(len(self.identity.PINS), 26)
+        for letter, rows in self.identity.PINS.items():
+            rows = rows.split()
+            self.assertEqual((len(rows), len({len(row) for row in rows})), (5, 1), letter)
+
+    def test_the_start_menu_and_the_icon_follow_the_name(self):
+        self.assertTrue(self.identity.START_MENU.is_relative_to(state.HOME))   # never your real one
+        menu = self.identity.START_MENU
+        menu.mkdir(parents=True, exist_ok=True)
+        (menu / 'Chrome.lnk').write_bytes(b'another program')
+        for phrase, there in (('Jarvis', ['Chrome', 'Jarvis']), ('నక్షత్ర', ['Chrome', 'నక్షత్ర']), ('Chrome', ['Chrome', 'Chrome voice assistant'])):
+            state.save_config(wake_phrase=phrase)
+            self.identity.follow_name()
+            self.assertEqual(self.entries(), sorted(there))
+            icon = self.identity.icon(self.identity.app_name())
+            self.assertEqual(icon.read_bytes()[:6], b'\0\0\1\0\6\0')
+        with mock.patch.object(self.identity, '_powershell') as work:
+            self.identity.follow_name()                  # nothing changed, nothing to do
+            work.assert_not_called()
+        self.identity.forget_start_menu()
+        self.assertEqual(self.entries(), ['Chrome'])
+        (menu / 'Chrome.lnk').unlink()
+
+    def test_a_name_works_without_an_icon(self):
+        with mock.patch.object(self.identity, '_powershell', side_effect=OSError), mock.patch.object(state, 'log'):
+            self.assertEqual(self.identity.icon('Zebra').name, 'friday.ico')
 
 
 class Guides(unittest.TestCase):
@@ -1049,14 +1208,6 @@ class Safe(unittest.TestCase):
         with mock.patch.object(window, 'press') as pressed, mock.patch.object(voice, 'tone'), mock.patch.object(window, 'claude_window', return_value=1):
             self.assertFalse(one.begin())
         pressed.assert_not_called()
-
-    def test_private_mode_switches_off_the_other_way_out_too(self):
-        path = Path(tempfile.mkdtemp()) / 'settings.json'
-        path.write_text(json.dumps(claude_settings.with_friday({'model': 'x'}, 'python')), encoding='utf-8')
-        for private in (True, True, False):
-            claude_settings.keep_voice_here(private, path)
-            self.assertIs(json.loads(path.read_text(encoding='utf-8'))['voice']['enabled'], not private)
-        self.assertFalse(claude_settings.with_friday({}, 'python', private=True)['voice']['enabled'])
 
     def test_a_changed_download_is_thrown_away(self):
         from friday import stt

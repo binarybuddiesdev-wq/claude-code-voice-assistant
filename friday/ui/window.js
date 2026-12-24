@@ -41,7 +41,7 @@ const PAGES = {
   permissions: () => `<h1>Permissions</h1><p>Small questions by voice. Anything risky always needs the keyboard, and that cannot be changed here.</p>${flip('voice_answers', 'Answer small questions by voice', 'Only in your own voice, after the two tones.')}<h2>Your two answers</h2><div class="item"><div class="w">“Yes, allow it”<br>“No, stop there”<span class="h">${P.knows_answers ? 'Learned' : 'Not learned yet'}</span></div>${btn('answers', P.knows_answers ? 'Teach again' : 'Teach', 'rotate-ccw', P.knows_answers ? '' : 'key')}</div>${lesson('answers')}<div class="two"><div><h2>By voice</h2><ul><li>Look at a file</li><li>Change a file inside the project</li><li>Run the project’s tests or build</li></ul></div><div><h2>Keyboard only</h2><ul><li>Delete anything</li><li>Push code or install things</li><li>Passwords, keys, and anything unknown</li></ul></div></div>`,
   history: () => `<h1>History</h1><p>What I did with each sound, and why. Your words are not kept here.</p>${choices('filter', FILTERS, 'Show', filter)}<div>${days()}</div>`,
   privacy: () => `<h1>Privacy</h1><p>What stays on this computer, and what goes online.</p>${flip('private', 'Private mode', P.private_ready ? 'Your voice never leaves this computer. English words are less exact.' : 'Your voice never leaves this computer. Downloads 290 MB once.')}${lesson('private')}${flip('local_voice', 'Speak without internet', 'A plainer voice for Telugu, English and Hindi. Nothing I say goes online.')}<h2>Stays here</h2>${['Waiting for my name', 'Checking whose voice it is', ...(P.private ? ['Turning your speech into text'] : []), ...(P.local_voice ? ['Speaking to you'] : []), 'Your voice prints, names and settings'].map(t => row(t, '', '')).join('')}<h2>Goes online</h2>${P.private ? '' : row('Your voice, after you call me', '', '<span class="h">Claude Code</span>')}${row('Your request, as text', '', '<span class="h">Claude</span>')}${P.local_voice ? '' : row('The one line I say aloud, as text', '', `<span class="h">${PAID.includes(P.voice) ? 'Sarvam' : 'Microsoft'}</span>`)}`,
-  general: () => `<h1>General</h1><p>On and off, the look, and when I speak.</p>${mood == 'off' ? row(`${esc(P.wake_phrase)} is off`, 'The microphone is closed.', btn('on', 'Turn on', 'mic', 'key')) : row(`Turn ${esc(P.wake_phrase)} off`, 'Closes the microphone. I stay off until you turn me on.', btn('off', 'Turn off', 'power'))}${flip('startup', 'Start with Windows', 'Not after you turned me off.')}<h2>Look</h2>${row('Material', '', `<div class="mats" role="group" aria-label="Material">${Object.entries(MATERIALS).map(([k, [n, x, y]]) => `<button data-set="material" data-v="${k}" aria-pressed="${P.material == k}" style="--b:${x};--a:${y}"><i></i>${n}</button>`).join('')}</div>`, 1)}${row('Movement', 'Calm uses less battery.', choices('movement', {full: 'Full', calm: 'Calm'}, 'Movement'), 1)}${row('Text size', '', choices('text_size', {normal: 'Normal', large: 'Large', largest: 'Largest'}, 'Text size'), 1)}<h2>Widget</h2>${flip('widget', 'Show the widget')}${flip('on_top', 'Keep it above other windows')}${row('Corner', 'Or drag it anywhere.', choices('corner', {left: 'Bottom left', right: 'Bottom right'}, 'Corner', P.widget_place ? '' : P.corner), 1)}<h2>Speaking</h2>${row('Speak replies', '', choices('speak_replies', {voice: 'When I spoke', always: 'Always', never: 'Never'}, 'Speak replies'), 1)}${flip('on_it', 'Say “on it” when an answer takes a while')}${flip('updates', 'Tell me news during long work')}${flip('alerts', 'Tell me when Claude needs me')}`,
+  general: () => `<h1>General</h1><p>On and off, the look, and when I speak.</p>${turning() ? row(turning(), 'One moment, please.', '') : mood == 'off' ? row(`${esc(P.name)} is off`, 'The microphone is closed.', btn('on', 'Turn on', 'mic', 'key')) : row(`Turn ${esc(P.name)} off`, 'Closes the microphone. I stay off until you turn me on.', btn('off', 'Turn off', 'power'))}${flip('startup', 'Start with Windows', 'Not after you turned me off.')}<h2>Look</h2>${row('Material', '', `<div class="mats" role="group" aria-label="Material">${Object.entries(MATERIALS).map(([k, [n, x, y]]) => `<button data-set="material" data-v="${k}" aria-pressed="${P.material == k}" style="--b:${x};--a:${y}"><i></i>${n}</button>`).join('')}</div>`, 1)}${row('Movement', 'Calm uses less battery.', choices('movement', {full: 'Full', calm: 'Calm'}, 'Movement'), 1)}${row('Text size', '', choices('text_size', {normal: 'Normal', large: 'Large', largest: 'Largest'}, 'Text size'), 1)}<h2>Widget</h2>${flip('widget', 'Show the widget')}${flip('on_top', 'Keep it above other windows')}${row('Corner', 'Or drag it anywhere.', choices('corner', {left: 'Bottom left', right: 'Bottom right'}, 'Corner', P.widget_place ? '' : P.corner), 1)}<h2>Speaking</h2>${row('Speak replies', '', choices('speak_replies', {voice: 'When I spoke', always: 'Always', never: 'Never'}, 'Speak replies'), 1)}${flip('on_it', 'Say “on it” when an answer takes a while')}${flip('send_now', 'Give Claude my message at once, also while it works')}${flip('updates', 'Tell me news during long work')}${flip('alerts', 'Tell me when Claude needs me')}`,
 };
 function days() {
   const found = log.filter(e => filter == 'all' || e[2] == filter);
@@ -49,6 +49,13 @@ function days() {
   let day = '';
   return found.map(([d, t, kind, title, words]) => { const head = d == day ? '' : `<div class="day">${new Date(d + 'T12:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'})}</div>`; day = d; return `${head}<div class="e"><time>${esc(t)}</time><b class="${kind == 'ignored' ? 'bad' : ''}">${esc(title)}</b><span class="h">${esc(words)}</span></div>`; }).join('');
 }
+
+// Turning on takes a moment. It is shown at once, and impatient presses must not hit the button that comes next in
+// that place: all of them are ignored, until there were none for a moment.
+const POWER = {on: 'Turning on…', off: 'Turning off…'};
+const turning = () => POWER[busy?.[0]];
+let homeButtons = '', changedAt = 0;
+const justChanged = () => { const soon = performance.now() - changedAt < 1500; if (soon) changedAt = performance.now(); return soon; };
 
 // Drawing the page
 const EASE = 'cubic-bezier(.16,1,.3,1)';
@@ -59,8 +66,11 @@ function draw(fresh) {
   if (!P) return;
   const p = $('#panel'), y = p.scrollTop, old = marks(), focus = document.activeElement?.dataset ?? {}, state = MOODS[mood];
   document.body.dataset.tab = tab; document.body.classList.toggle('busy', !!busy);
-  $('#who').textContent = P.wake_phrase; $('#now').textContent = state[0];
-  $('#home').innerHTML = `<h1>${esc(state[1]())}</h1>${mood == 'off' ? '<p>The microphone is closed. I stay off, also after a restart, until you turn me on.</p>' : ''}<div class="acts">${mood == 'off' ? btn('on', 'Turn on', 'mic', 'key') : `${btn('go', `${cap(P.voice)}, ${cap(P.language)}`, 'audio-lines', '', 'voice')}${btn('go', P.knows_you ? LISTEN[P.listen_to] : 'Everyone', 'users', '', 'people')}${mood == 'speaking' ? btn('hush', 'Stop', 'square', 'key') : btn('repeat', 'Repeat last reply', 'repeat')}${btn('off', 'Turn off', 'power')}${btn('pause', mood == 'paused' ? 'Resume' : 'Pause', mood == 'paused' ? 'mic' : 'mic-off', mood == 'speaking' ? '' : 'key')}`}</div>`;
+  $('#who').textContent = document.title = P.name; $('#now').textContent = state[0];
+  const set = turning() ?? (mood == 'off' ? 'off' : mood == 'paused' ? 'paused' : 'on');
+  if (set != homeButtons) { homeButtons = set; changedAt = performance.now(); }
+  if (turning()) $('#now').textContent = turning();
+  $('#home').innerHTML = turning() ? `<h1>${turning()}</h1><p aria-live="polite">One moment, please.</p>` : `<h1>${esc(state[1]())}</h1>${mood == 'off' ? `<p>The microphone is closed. I stay off until you turn me on.${P.private ? '' : '<br>In Claude Code, the Space key works your own way again.'}</p>` : ''}<div class="acts">${mood == 'off' ? btn('on', 'Turn on', 'mic', 'key') : `${btn('go', `${cap(P.voice)}, ${cap(P.language)}`, 'audio-lines', '', 'voice')}${btn('go', P.knows_you ? LISTEN[P.listen_to] : 'Everyone', 'users', '', 'people')}${mood == 'speaking' ? btn('hush', 'Stop', 'square', 'key') : btn('repeat', 'Repeat last reply', 'repeat')}${btn('off', 'Turn off', 'power')}${btn('pause', mood == 'paused' ? 'Resume' : 'Pause', mood == 'paused' ? 'mic' : 'mic-off', mood == 'speaking' ? '' : 'key')}`}</div>`;
   if (PAGES[tab]) {
     if (!fresh && (typing() || holding)) waiting = true;   // do not take away what you are typing or dragging
     else {
@@ -148,8 +158,14 @@ const change = async (k, v) => say(await ask('change', k, v));
 const teach = async (what, name = '', again = false) => { teaching = null; hoverName = name || null; say(await ask('teach', what, name, again)); };
 async function read() { log = await ask('history'); if (!Array.isArray(log)) log = []; if (tab == 'history') draw(); }
 function go(to) { if (to == tab || !NAV[to]) return; hush(); teaching = hoverName = null; tab = to; if (to == 'history') read(); draw(1); arrive(); }
+async function turn(on) {
+  if (busy) return say('One moment, I am still busy.');
+  busy = [on ? 'on' : 'off', '']; draw();
+  const problem = await ask('power', on);
+  if (problem) { busy = null; draw(); say(problem); }
+}
 const ACT = {
-  go, play, hush: () => ask('hush'), pause: () => ask('pause'), repeat: () => ask('repeat'), on: () => ask('power', true).then(say), off: () => ask('power', false).then(say),
+  go, play, hush: () => ask('hush'), pause: () => ask('pause'), repeat: () => ask('repeat'), on: () => turn(true), off: () => turn(false),
   name: v => teach('name', v), also: v => teach('also', v), not: v => ask('forget', 'not', v).then(say), 'name-again': v => teach('name', v, true), 'also-again': v => teach('also', v, true),
   'new-name': () => { teaching = {form: 1}; draw(); $('[name=n]').focus(); }, voice: v => change('voice', v), me: () => teach('me'), answers: () => teach('answers'),
   forget: v => ask('forget', 'forget', v).then(say), 'forget-key': () => ask('forget_key').then(say),
@@ -159,6 +175,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t) return;
   const d = t.dataset;
+  if (['on', 'off', 'pause', 'hush'].includes(d.act) && justChanged()) return;
   if (d.to) go(d.to);
   else if (d.set == 'filter') { filter = d.v; draw(); }
   else if (d.set) { P[d.set] = d.v; if (d.set == 'material') friday.picture({...P}); else draw(); change(d.set, d.v); }

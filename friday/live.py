@@ -32,9 +32,16 @@ def bands(audio, rate):
 
 class Writer:
     def __init__(self):
-        self.memory, self.mood = _memory(), 'waiting'
+        self.memory, self.mood, self.ended = _memory(), 'waiting', False
+
+    def end(self):
+        """Friday stops: the window knows it at once."""
+        self.ended = True
+        self.memory[:] = bytes(LAYOUT.size)
 
     def show(self, mood=None, level=0.0, pitches=None):
+        if self.ended:
+            return
         self.mood = mood or self.mood
         values = [int(value * 255) for value in (level, *(pitches or [0.0] * BANDS))]
         self.memory[:] = LAYOUT.pack(time.time(), MOODS.index(self.mood), *values)

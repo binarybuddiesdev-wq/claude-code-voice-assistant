@@ -9,11 +9,10 @@ import zipfile
 from functools import partial
 from pathlib import Path
 
-from friday import claude_settings, startup, state
+from friday import claude_settings, identity, startup, state
 from friday.languages import LANGUAGES, find_voice, voice_for, voice_names
 
 SHIM = Path.home() / '.local' / 'bin' / 'friday.cmd'
-START_MENU = Path(os.environ['APPDATA']) / 'Microsoft/Windows/Start Menu/Programs/Friday.lnk'
 TAKES = 3
 LEARN_SECONDS = 20
 NOT_EXPORTED = {'venv', '__pycache__', '.git', 'export'}
@@ -46,8 +45,18 @@ def name(phrase, again=False):
     wake.use_saved(phrase)
     wake.forget_extra_names()
     state.save_config(wake_phrase=phrase, also_called=[])
-    print(f'Done. The wake phrase is now "{phrase}".\nSaved names: {", ".join(wake.saved_names().values())}')
+    title = follow_name()
+    print(f'Done. The wake phrase is now "{phrase}". In the Start menu: {title}.\nSaved names: {", ".join(wake.saved_names().values())}')
     speak_aloud('name_learned', name=phrase)
+
+
+def follow_name():
+    """The icon and the Start menu take the new name. A problem there must not stop the name itself."""
+    try:
+        return identity.follow_name()
+    except Exception as error:
+        state.log(f'the Start menu could not follow the name: {error!r}')
+        return 'as before'
 
 
 def also(phrase, again=False):
@@ -286,42 +295,48 @@ def on():
     if not TEMPLATES.exists():
         sys.exit('Teach me my name first: friday name "Hey Friday"')
     startup.refresh()
+    follow_name()
     if state.is_running():
         state.PAUSED.unlink(missing_ok=True)
-        print('Friday is already on.')
+        print(f'{identity.app_name()} is already on.')
         return
     state.STOP.unlink(missing_ok=True)
     state.PAUSED.unlink(missing_ok=True)
+    state.WANTED.unlink(missing_ok=True)   # the new listener writes it: a sign of life from the one before does not count
     subprocess.Popen(state.python('listener', window=True), cwd=state.ROOT, close_fds=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
-    for _ in range(100):
+    from friday import live
+    look = live.Reader()
+    for _ in range(150):
         time.sleep(0.1)
-        if state.is_running():
-            print(f'Friday is on. Say "{state.names(state.load_config())}", wait for the tone, then speak.')
+        if state.WANTED.exists() and look.now()[0] != 'off' and state.is_running():   # not only started: it hears you now
+            print(f'{identity.app_name()} is on. Say "{state.names(state.load_config())}", wait for the tone, then speak.')
             return
-    sys.exit(f'Friday did not start. See {state.LOG}')
+    sys.exit(f'{identity.app_name()} did not start. See {state.LOG}')
 
 
 def off():
     if not state.is_running():
         state.WANTED.unlink(missing_ok=True)
-        print('Friday is off.')
+        claude_settings.follow_voice(False, state.load_config()['private'])   # it may have been stopped from outside
+        print(f'{identity.app_name()} is off.')
         return
     state.WANTED.unlink(missing_ok=True)
     state.write_atomic(state.STOP, '')
     for _ in range(100):
         time.sleep(0.1)
         if not state.is_running():
-            print('Off. The microphone is closed, and it stays off until you turn it on.')
+            print('Off. The microphone is closed, and it stays off until you turn it on.' +
+                  ('' if state.load_config()['private'] else ' The Space key of Claude Code works your own way again.'))
             return
-    sys.exit(f'Friday has not stopped yet. See {state.LOG}')
+    sys.exit(f'{identity.app_name()} has not stopped yet. See {state.LOG}')
 
 
 def status():
     config = state.load_config()
     mode = 'off' if not state.is_running() else 'paused' if state.PAUSED.exists() else 'on'
-    print(f'Friday: {mode}\nWake phrase: {state.names(config)} ({config["sensitivity"]} sensitivity)\nLanguage: {config["language"].title()}\nVoice: {config["voice"]}\n'
+    print(f'{identity.app_name(config)}: {mode}\nWake phrase: {state.names(config)} ({config["sensitivity"]} sensitivity)\nLanguage: {config["language"].title()}\nVoice: {config["voice"]}\n'
           f'Listens to: {listens_to()}\nStarts with Windows: {"yes" if startup.enabled() else "no"}\nPrivate mode: {"on" if config["private"] else "off"}\nSpeaks replies: {config["speak_replies"]}\nSettings: {state.CONFIG}')
     if state.LOG.exists():
         print('Recent:', *state.LOG.read_text(encoding='utf-8').splitlines()[-5:], sep='\n  ')
@@ -365,7 +380,7 @@ def sarvam_key():
 
 def open_settings():
     subprocess.Popen(state.python('app', 'open', window=True), cwd=state.ROOT, close_fds=True)
-    print('The Friday window is open.')
+    print(f'The {identity.app_name()} window is open.')
 
 
 def language(choice):
@@ -386,7 +401,7 @@ def speed(change):
 
 def start_with_windows(mode):
     startup.enable() if mode == 'on' else startup.disable()
-    print('Friday starts when you sign in to Windows, unless you turned it off.' if mode == 'on' else 'Friday starts only with: friday on')
+    print(f'{identity.app_name()} starts ' + ('when you sign in to Windows, unless you turned it off.' if mode == 'on' else 'only with: friday on'))
 
 
 def private(mode):
@@ -397,7 +412,7 @@ def private(mode):
             stt.download()
         if not stt.ready():
             sys.exit('The download did not finish. Run the same command again to continue it.')
-    claude_settings.keep_voice_here(mode == 'on')
+    claude_settings.follow_voice(state.is_running(), mode == 'on')
     switch('private', mode)
     print('Your speech now stays on this computer; only the words go to Claude.' if mode == 'on' else
           'Claude Code turns your speech into text again.')
@@ -455,17 +470,6 @@ def look(setting, choice):
     print(f'{setting.replace("_", " ").capitalize()}: {choice}')
 
 
-def add_to_start_menu():
-    """So that you find it when you press the Windows key and type Friday."""
-    program, *arguments = state.python('app', 'open', window=True)
-    details = {'LINK': str(START_MENU), 'PROGRAM': program, 'ARGUMENTS': subprocess.list2cmdline(arguments),
-               'ICON': str(state.ROOT / 'friday' / 'ui' / 'friday.ico'), 'FOLDER': str(state.ROOT)}
-    script = ('$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); $s.TargetPath = $env:PROGRAM; $s.Arguments = $env:ARGUMENTS; '
-              '$s.IconLocation = $env:ICON; $s.WorkingDirectory = $env:FOLDER; $s.Description = "Friday voice assistant"; $s.Save()')
-    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], env={**os.environ, **details}, check=True,
-                   creationflags=subprocess.CREATE_NO_WINDOW)
-
-
 def protect():
     """Only you may change Friday's program files. Folders outside your user folder can be changed by every account on the computer."""
     user = f'{os.environ["USERDOMAIN"]}\\{os.environ["USERNAME"]}'
@@ -477,7 +481,6 @@ def protect():
 def setup():
     protect()
     add_shim()
-    add_to_start_menu()
     name(input('Wake phrase [Hey Friday]: ').strip() or 'Hey Friday')
     claude_settings.install()
     print('\nClaude Code is connected for all projects. Voice input is now "tap": press Space once to start and once '
@@ -487,10 +490,10 @@ def setup():
             me()
         except SystemExit as problem:   # the rest of the setup still works without it
             print(problem, 'You can do this later: friday me')
-    if wanted('Start Friday by itself when you sign in to Windows? The microphone is then on.'):
+    if wanted(f'Start {identity.app_name()} by itself when you sign in to Windows? The microphone is then on.'):
         start_with_windows('on')
     on()
-    print('\nLast step: restart any Claude Code window that is already open. Settings: press the Windows key and type Friday.')
+    print('\nLast step: restart any Claude Code window that is already open. Settings: press the Windows key and type ' + identity.app_name() + '.')
 
 
 def uninstall():
@@ -499,7 +502,7 @@ def uninstall():
     claude_settings.uninstall()
     SHIM.unlink(missing_ok=True)
     SHIM.with_suffix('').unlink(missing_ok=True)
-    START_MENU.unlink(missing_ok=True)
+    identity.forget_start_menu()
     print(f'Removed from Claude Code. You can delete {state.ROOT} and {state.HOME} yourself.')
 
 
@@ -516,6 +519,7 @@ def export(folder):
 SWITCHES = {
     'startup': 'start with Windows', 'conversation': 'keep talking without the wake phrase', 'alerts': 'say when Claude needs you',
     'voice_answers': 'answer small permission questions by voice',
+    'send_now': 'give your message to Claude at once, also while it is working',
     'any_window': 'open Claude Code when you call from another window', 'updates': 'say short news during long work',
     'on_it': 'say "I\'m on it" when an answer takes a while', 'widget': 'show the small window in the corner',
     'on_top': 'keep the widget above other windows', 'local_voice': 'speak only with the voice on this computer, never online',

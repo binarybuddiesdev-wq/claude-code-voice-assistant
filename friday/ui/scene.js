@@ -8,7 +8,7 @@ let P = null, mood = 'off', level = 0, pitches = [];   // P = the picture: all s
 const MOODS = {
   off: ['Off', () => 'I’m off'], waiting: ['Waiting', () => `Say “${P.wake_phrase}”`], listening: ['Listening', () => 'I’m listening'],
   thinking: ['Working', () => 'Claude is on it'], speaking: ['Speaking', () => 'Here’s your answer'],
-  asking: ['Needs your answer', () => 'Yes, or no?'], paused: ['Paused', () => 'Microphone is off'],
+  asking: ['Needs your answer', () => 'Yes, or no?'], paused: ['Paused', () => 'I’m paused'],
 };
 const answerHint = () => P.voice_answers && P.knows_answers ? 'Answer on the screen, or by voice after the two tones' : 'Answer on the screen';
 const calm = () => P?.movement == 'calm' || matchMedia('(prefers-reduced-motion:reduce)').matches;

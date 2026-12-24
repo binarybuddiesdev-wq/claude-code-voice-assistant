@@ -11,7 +11,7 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import answers, live, state, stt, voice, window
+from friday import answers, claude_settings, live, state, stt, voice, window
 from friday.languages import LANGUAGES
 from friday.progress import Progress
 from friday.speaker import STILL_YOU, TalkingOver, learn_from, load_owner
@@ -22,6 +22,8 @@ BLOCK = RATE // 10
 SENSITIVITY = {'easy': 0.04, 'normal': 0.0, 'strict': -0.06}
 ECHO_SECONDS = 0.2      # the speakers and the room are still sounding just after playback
 ECHO_AFTER_COMMAND = 0.6   # the same for speech from a command, whose end is noticed a little later
+SEND_NOW_AFTER, SEND_NOW_UNTIL = 0.5, 10   # seconds after your message: Claude Code must have taken it in first
+STILL_WORKING, STILL_WORKING_AGAIN, STILL_WORKING_TIMES = 60, 120, 5   # seconds without a word from Claude until Friday says that it goes on
 ON_IT_SECONDS = 3       # a quick answer needs no "I'm on it"
 SHORT_ANSWER = 4        # seconds of speech; Claude Code does not send fewer than three words by itself
 TRANSCRIPT_SECONDS = 2.5
@@ -70,6 +72,7 @@ class Listener:
         self.live, self.sent_at = live.Writer(), None
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
+        self.said_at, self.assured = -STILL_WORKING_AGAIN, (0, 0)   # the last sound; for which turn it said how often that it is still working
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.load()
 
@@ -282,7 +285,43 @@ class Listener:
             state.ON_IT.unlink(missing_ok=True)
             return iter([voice.phrase(random.choice(entry['on_it']), self.config)]), False
         news = self.progress.news() if self.config['updates'] else None
-        return (voice.synthesize(news, self.config), False) if news else None
+        if news:
+            return voice.synthesize(news, self.config), False
+        return (iter([voice.phrase(entry['still_working'], self.config)]), False) if self.config['updates'] and self.takes_long() else None
+
+    def takes_long(self):
+        """Whether you have been waiting for a spoken answer without hearing anything, so that silence never looks like a failure."""
+        if state.PAUSED.exists() or open_questions():
+            return False
+        began = 0
+        for turn in state.TURNS.glob('*'):
+            try:
+                began = max(began, turn.stat().st_mtime)
+            except OSError:
+                pass
+        waited = time.time() - began
+        told, times = self.assured if self.assured[0] == began else (began, 0)
+        if waited > FORGOTTEN or times >= STILL_WORKING_TIMES:
+            return False
+        if min(waited, time.monotonic() - self.said_at) < (STILL_WORKING_AGAIN if times else STILL_WORKING):
+            return False
+        self.assured = told, times + 1
+        state.log(f'no answer for {waited:.0f} s; said that it is still working')
+        return True
+
+    def send_now(self):
+        """Claude Code keeps a message until its present step is over. This makes it read yours at once; a running command goes on in the background."""
+        try:
+            age = time.time() - state.SEND_NOW.stat().st_mtime
+        except OSError:
+            return
+        if age < SEND_NOW_AFTER:
+            return
+        ready = window.claude_window() == self.target and self.target and not open_questions() and not self.conversation.capturing
+        if ready or age > SEND_NOW_UNTIL:
+            state.SEND_NOW.unlink(missing_ok=True)
+        if ready:
+            state.log('Claude was busy; asked it to read your message now' if window.press_with_control('X', 'S') else 'Windows refused the keys for "send now"')
 
     def ask(self, item, audio):
         yield audio
@@ -342,7 +381,7 @@ class Listener:
                     time.sleep(0.05)
                 self.interrupted.clear()
                 self.talking_over.reset()
-                self.progressed = time.monotonic()
+                self.progressed = self.said_at = time.monotonic()
                 self.speaking.set()
                 to_the_end = voice.play(itertools.chain([first], pieces), self.interrupted,
                                         self.sounded)
@@ -403,6 +442,7 @@ class Listener:
                 state.HUSH.unlink(missing_ok=True)
                 self.interrupted.set()
                 self.talking = False
+            self.send_now()
             if time.monotonic() > look_at:
                 look_at = time.monotonic() + 3
                 self.check_up()
@@ -550,13 +590,26 @@ class Listener:
             wake.near_miss = None
 
 
+def hand_over_space(on):
+    """A problem with Claude Code's settings must stop neither the start nor the end."""
+    try:
+        claude_settings.follow_voice(on, state.load_config()['private'])
+    except Exception as error:
+        state.log(f'the Space key of Claude Code could not be changed: {error!r}')
+
+
 def main():
     if sys.argv[1:] == ['signin'] and not state.WANTED.exists():   # you switched it off, so signing in does not switch it on
         return
     lock = state.hold_lock()
+    for _ in range(10):   # another part may just be looking whether Friday runs, and holds it for a moment
+        if lock is None:
+            time.sleep(0.05)
+            lock = state.hold_lock()
     if lock is None:
         return
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH):
+    listener = None
+    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH, state.SEND_NOW):
         old.unlink(missing_ok=True)
     for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):
@@ -564,13 +617,19 @@ def main():
             if folder not in (state.TURNS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
                 old.unlink()
     state.write_atomic(state.WANTED, '')
+    hand_over_space(True)
     try:
-        Listener().run()
+        listener = Listener()
+        listener.run()
     except Exception as error:
         state.log(f'stopped because of an error: {error!r}')
         raise
     finally:
-        state.STOP.unlink(missing_ok=True)
+        if listener:
+            listener.live.end()
+        for mark in (state.STOP, state.PAUSED):
+            mark.unlink(missing_ok=True)
+        hand_over_space(False)
         lock.close()
 
 

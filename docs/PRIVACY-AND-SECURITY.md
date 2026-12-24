@@ -38,7 +38,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 
 - Paused and off both mean that the microphone is really closed, not only ignored. Both also end a recording that Claude Code had just begun for Friday.
 - Off lasts: signing in to Windows does not turn Friday on again, only you do. While it is off, the hooks in Claude Code do nothing.
-- Claude Code's own voice input (the Space key) is a part of Claude Code and still works while Friday is off.
+- Claude Code's own voice input (the Space key) is a part of Claude Code. While Friday is off it works the way you had set it, for example hold Space
+  and speak. In private mode it stays closed, because it sends your voice to Anthropic.
 
 ## Security
 

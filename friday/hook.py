@@ -17,7 +17,7 @@ ANSWER_SECONDS = 25   # for asking aloud and for your answer; less than the time
 MAX_SPOKEN_CHARS = 400
 AUTOMATED = ('<cross-session', '<task-notification', 'Another Claude session', '[Cross-session', '[SYSTEM')
 INSTRUCTION = (
-    'The user is listening through a voice assistant. End your final reply with exactly one line that starts with '
+    'The user is listening through a voice assistant that they call "{name}". End your final reply with exactly one line that starts with '
     '"🔊 ": one or two short, warm sentences that say the result the way a friend would, {style}. It is sent to an online speech service, so leave out '
     'code, file paths, links, names, passwords and other private details. Write the rest of the reply as usual. {updates}'
     'You can change this assistant yourself when the user asks. These guide the user by voice, so give them a timeout of '
@@ -63,7 +63,7 @@ def obey(command, who):
     if command in ('friends', 'everyone', 'off') and who not in ('me', ''):
         return False  # only the owner may let more people in, or switch it off
     state.queue_speech(command=command)
-    print(json.dumps({'decision': 'block', 'reason': f'Friday: {command.replace("_", " ")}'}))
+    print(json.dumps({'decision': 'block', 'reason': f'{state.load_config()["wake_phrase"]}: {command.replace("_", " ")}'}))
     return True
 
 
@@ -86,6 +86,8 @@ def on_prompt(data):
         if command and obey(command, who):
             return
     joined_in = busy.exists() and turn_file(data).exists()
+    if who is not None and busy.exists() and config['send_now']:
+        state.write_atomic(state.SEND_NOW, '')
     if not (automated and busy.exists()):
         state.write_atomic(busy, 'automated' if automated else 'yours')
     if automated:
@@ -101,7 +103,7 @@ def on_prompt(data):
         print(BY_SOUND)
     if who not in (None, '', 'me'):
         print(FRIEND.format(name=who))
-    print(INSTRUCTION.format(updates=UPDATES if config['updates'] else '', style=LANGUAGES[config['language']]['style'],
+    print(INSTRUCTION.format(name=config['wake_phrase'].replace('"', ''), updates=UPDATES if config['updates'] else '', style=LANGUAGES[config['language']]['style'],
                              languages=', '.join(name.title() for name in LANGUAGES)))
 
 

@@ -13,6 +13,7 @@ CONFIG, LOG, LOCK = HOME / 'config.json', HOME / 'friday.log', HOME / 'running.l
 APP_LOCK, SHOW = HOME / 'app.lock', HOME / 'show-window'   # the widget and the window; asks it to open the window
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
 WANTED = HOME / 'wanted'   # Friday should be on; the hooks start it again if it is not
+SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
 HUSH = HOME / 'hush'   # the widget's stop button
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
@@ -38,6 +39,7 @@ DEFAULTS = {
     'speak_replies': 'voice',   # voice = only to prompts you spoke, always, never
     'any_window': True,         # bring Claude Code to the front when you call from another window
     'updates': True,            # short spoken news during long work
+    'send_now': True,           # a spoken message goes to Claude at once, also while it is working
     'on_it': True,              # a short "I'm on it" when the answer takes a while
     'voice_answers': True,      # small permission questions by voice, once you taught it with `friday answers`
     'alerts': True,             # say when Claude needs you, failed, or finished a long typed task

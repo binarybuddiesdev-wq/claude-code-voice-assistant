@@ -16,7 +16,9 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
   Anything that deletes, pushes, installs, touches passwords and keys, or sets up what runs by itself stays on the keyboard, and
   so does everything Friday does not recognise. The question is on the screen too: look there when in doubt.
 - **From any window:** when you call while another program is open, Friday brings Claude Code to the front (`friday any-window off` stops this).
-- **News during long work:** a short line about once a minute, when Claude has something to say (`friday updates off`).
+- **While Claude is working:** your spoken message does not wait in the queue. Friday presses Claude Code's "send now" keys (Ctrl+X, Ctrl+S): a running
+  command goes on in the background and Claude reads you at once; an answer it was just writing is interrupted. `friday send-now off` stops this.
+- **News during long work:** if you hear nothing for a minute, Friday says that Claude is still working, and again every two minutes (at most five times). Also a short line about once a minute, when Claude has something to say (`friday updates off`).
 - A single low tone means nothing was sent; `friday status` says why.
 
 ## The app
@@ -25,6 +27,9 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. Af
   microphone off and on; while Friday speaks there is a stop button. Click its picture to open the large window.
 - **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type Friday, click the
   widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop Friday.
+- **It goes by the name you give it.** The title, the icon with its first letter, the task bar, the Start menu entry and the messages follow the first
+  wake name, in any script ("Hey Jarvis" becomes Jarvis). Press the Windows key and type the *new* name. Only the command stays `friday`. If you had pinned
+  the app to the task bar, unpin the old one and pin it again. An added name (`friday also`) changes nothing here.
 - A change in the window works at once, and a change by voice or command shows up in the window.
 
 ## Commands
@@ -61,7 +66,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday replies voice` / `always` / `never` | When to speak |
-| `friday alerts`, `updates`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
+| `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |
 
