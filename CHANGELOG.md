@@ -2,7 +2,22 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, night, last
+## 24 December 2026, after that
+
+**Fixed**
+- Group mode: a word or two of a friend whose voice Friday knows could count as yours. Claude is now told that it is not known who spoke.
+- When Friday had a fault just as your message arrived, for example a full disk, Claude was told nothing, and in a group somebody else's words looked like yours. Now it is told that this is not known.
+  The History page shows such a fault.
+- A question about a file whose place could not be found out was asked aloud. It now needs the keyboard.
+- `friday check` writes the cause into the log when the microphone, the name or your voice could not be looked at.
+
+**For whoever works on it**
+- A new skill, `friday-test`: which check a change needs, and what a test cannot show. The skills for changing, reviewing and releasing have new parts: kinds of errors, saved data, a list to fill in, and how to commit.
+- The tests now say how much of the program they run, and it may not become less. They are quicker, too.
+- A backup of today, with made-up data, is opened by a test after every change.
+- The privacy guide has a table of all dangers: what stands against each, which test watches over it, and what remains.
+
+## 24 December 2026, night, last (`78135d9`)
 
 **Fixed**
 - Group mode: when the voices could not be told apart, or somebody else said only a word or two, Claude was not told, and the message could count as yours alone. Now it hears that this is not known.

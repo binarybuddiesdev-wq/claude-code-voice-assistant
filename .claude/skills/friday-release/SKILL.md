@@ -10,7 +10,7 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
 1. **See what goes along.** `git fetch`, `git status`, `git diff --stat`, and whether `origin/main` has moved. Something in it that you did not make: ask first.
 2. **Which branch?** When the user has not said it, recommend one with the reason and wait: `main` for a finished change, a new branch for a risky or half-finished one.
 3. **Checks:** `venv\Scripts\python tools\check.py`: the code checker and every test. All has to be good. Never skip a hook (`--no-verify`) or a test to get through.
-   A larger change: `friday-review` first.
+   `friday-review` first: its list always, the whole of it for everything that is not small. What it finds is fixed, or the user has decided to leave it.
 4. **Guides, mandatory for every push of code.** Read every file of `git ls-files "*.md"`, do not only search: `README.md`, `CLAUDE.md`, `docs/*.md`, and each skill in `.claude/skills`. The tests notice a missing command or file, but not a sentence that is no longer true.
    - `CHANGELOG.md`: a new part at the top, in plain words. Give the part below it the short number of its commit.
    - `docs/HISTORY.md`: only for a larger change, with the reason, and with what was tried and dropped.
@@ -18,7 +18,13 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
    `venv\Scripts\python tools\pictures.py`, and look at every picture.
 6. **Private data.** The checks find your user name, addresses and keys, but not other people's names or what somebody said. Look through the whole diff, new files included, for the user's name, mail address, folder names, keys, recordings, and anything from
    `%USERPROFILE%\.friday-voice`. Sample data only.
-7. **Commit and push.** The subject says what the user notices. Then compare `git rev-parse HEAD origin/<branch>`: they must be equal.
-8. **Afterwards.** The push starts the check "tests" on GitHub. Without `gh`, tell the user where it is: the Actions tab.
+7. **Commit.**
+   - Add the files by name, not with `git add -A`, and read `git diff --staged` once more: that is what goes out, not what you remember.
+   - One matter for each commit. Two that have nothing to do with each other are two commits.
+   - The subject says in one short line what the user notices, without a kind in front (`fix:`, `feat:`). Below, after an empty line: why, and what was measured. Not how; that is in the diff.
+   - More than one line goes in through a file (`git commit -F`), because quotes, `$` and `!` get damaged behind `-m`.
+   - A hook says no: put the cause right and commit again.
+8. **Push.** Then compare `git rev-parse HEAD origin/<branch>`: they must be equal.
+9. **Afterwards.** The push starts the check "tests" on GitHub. Without `gh`, tell the user where it is: the Actions tab.
 
 Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If Friday was off before, it is still off.

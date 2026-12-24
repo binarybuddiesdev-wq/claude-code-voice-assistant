@@ -9,10 +9,31 @@ Change nothing while reviewing. The user decides what gets fixed; then use `frid
 
 1. **What is looked at?** Say it first. A branch: `git diff main...HEAD`. On `main`: `git diff HEAD` and new files. Or the whole program.
 2. **`venv\Scripts\python tools\check.py`.** What it finds needs no judgement. Do not repeat its work by eye.
-3. **Read the change and all that uses it**, with the questions below.
-4. **Prove each finding** in a copy (`FRIDAY_HOME` set to an empty folder, before Friday's code is loaded). What you could not reproduce is a suspicion: call it that.
-5. **Report**, the worst first: file and line, what happens to the user and when, how sure, the smallest fix. Then what you did not look at, and what only a real microphone
+3. **Fill in the list below**, every line, also for a change of one line, and show it.
+4. **How deep?** The number of files says little; something new says a lot.
+   - *Small:* a text, a colour, the same safe edit in many places. The list and the checks are enough. Say so.
+   - *Everything else*, and always when it touches keys, voices, permission, private mode, on and off, or saved files: read the change and all that uses it, with the questions below.
+5. **Prove each finding** in a copy (`FRIDAY_HOME` set to an empty folder, before Friday's code is loaded). What you could not reproduce is a suspicion: call it that.
+6. **What was there before** the change goes into a part of its own, so that it is clear what the change itself did. Look at "Known limits" and "Tried and dropped" in `docs/HISTORY.md`
+   first: what stands there is known.
+7. **Report**, the worst first: file and line, what happens to the user and when, how sure, the smallest fix. Then what you did not look at, and what only a real microphone
    or window can show. Nothing found is a good answer; do not fill it up with matters of taste.
+
+## The list
+
+Answer each with ✅ looked at and good, ❌ with file and line, or ➖ does not apply, and why. Leave none out.
+
+| Check |
+|---|
+| Every new or changed `except`, `suppress` and usual value: what does it mean for the user when it happens? For safety it means no ("When something goes wrong" in `friday-change`) |
+| A result that comes late, twice or never: which message does it land on? |
+| Is there a test that failed without this change? Also one for the bad way, not only for the good one? |
+| Limits: measured on both sides, with the numbers beside them? |
+| Saved files and settings: does what people have still open? |
+| New words for Claude, the log or an online service: nothing private, nothing taken as an instruction? |
+| Is a rule made weaker anywhere: `LEAST`, `ruff.toml`, `test_rules.py`, `permission.py`, a test that was changed or removed? |
+| Names and comments: would somebody new understand them? Does a comment say why, not what? |
+| Do the guides, the skills and the app still say the truth? |
 
 ## Questions that found real faults here
 

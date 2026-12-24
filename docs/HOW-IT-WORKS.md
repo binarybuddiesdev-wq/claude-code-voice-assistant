@@ -102,13 +102,14 @@ flowchart TD
 - **Before a commit:** `venv\Scripts\python tools\check.py` runs the code checker (rules in `ruff.toml`) and all tests. It needs one more library:
   `venv\Scripts\python -m pip install --require-hashes -r tools\requirements.txt`. With `--quick` it takes a few seconds. `git config core.hooksPath .githooks`, once in
   this folder, makes git do that before each commit.
-- Only the tests: `venv\Scripts\python tools\run_tests.py` runs them all in four groups at the same time (or one after the other: `venv\Scripts\python -m unittest discover tests`). They use their own temporary folder and never your voice data.
+- Only the tests: `venv\Scripts\python tools\run_tests.py` runs them all in groups at the same time and says how much of the program they run; `--lines` shows it for each file, and `LEAST` in that file is the least that is allowed (or one after the other: `venv\Scripts\python -m unittest discover tests`). They use their own temporary folder and never your voice data.
 - To try a change by hand without touching your own data, set the environment variable `FRIDAY_HOME` to an empty folder first. Then Claude Code's settings, the Start
   menu, the `friday` command and the start list stay as they are, too. `friday protect` still changes who may write to the folder it is run from.
 - One test presses a real key (F24, which no program uses). It is skipped unless you ask for it: set `FRIDAY_REAL_KEYS` to 1 first.
 - After every push GitHub runs the same check on fresh Windows computers with Python 3.12, 3.13 and 3.14 (`.github/workflows/tests.yml`, the Actions tab). It gets no voice data and no keys.
 - `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data. The window is in front for half a minute.
-- Claude finds six skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-review`, `friday-upgrade`, `friday-release`.
+- `tests/old` holds a locked backup with made-up data as Friday wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
+- Claude finds seven skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-upgrade`, `friday-release`.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
   `npm install three@0.188 esbuild`, copy `src/wall.js` there, then

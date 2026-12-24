@@ -52,6 +52,23 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 - Claude Code's own voice input (the Space key) is a part of Claude Code. While Friday is off it works the way you had set it, for example hold Space
   and speak. In private mode it stays closed, because it sends your voice to Anthropic.
 
+## The dangers at a glance
+
+What could go wrong, what stands against it, which test watches over it (in `tests`), and what remains. The details are below.
+
+| Danger | What stands against it | Watched by | What remains |
+|---|---|---|---|
+| Somebody else gives Claude an order in your room | The voice check on every call and message | `test_friday.YourWay`, `test_short_words.ShortWords` | A very similar voice, or a good recording of yours |
+| A friend's word counts as yours | Claude is told who said what. Not known, an error or a late result never counts as you | `test_group.WhatClaudeHears`, `test_group.OnlyItsOwnMessage` | Never tried with several real people. Without group mode, a word or two of somebody else inside your message can go unnoticed |
+| A spoken yes allows too much | A short list of small things; all else needs the keyboard, also when it is not known where a path leads | `test_friday.Permissions`, `test_faults.SmallPermissions` | A project's own tests run that project's code |
+| A key lands in the wrong place | Friday looks for the window, an open question and a real recording just before each key | `test_friday.Audit`, `test_faults.WordsInTheBox` | Several tabs in one window look the same to Friday |
+| The microphone stays open | Off and paused close it, and end Claude Code's recording, too | `test_friday.OffMeansOff` | |
+| Your words, name or keys get out | Only the spoken line goes to the voice service, cleaned; the log holds no words; private mode never falls back | `test_friday.SpokenLine`, `test_friday.Safe`, `test_faults.SpokenLine` | A password that is an ordinary word cannot be recognised |
+| Your voice data is put on GitHub | It lies outside this folder; a check before each commit looks for your name, addresses and keys | `test_rules.NothingPrivate` | Other people's names have to be found by reading |
+| A project, page or note plants an instruction | Notes and misheard words are cleaned and given as words only; projects cannot run code inside Friday | `test_friday.Safe`, `test_faults.TheCommand` | Claude itself reads what you let it read |
+| A library was changed by somebody | Fingerprints for each one, and as few as possible | `test_friday.Safe` for the speech model; `pip` for the libraries | A bad version published by the maker |
+| Your names and voices are lost | Files are written in one step, damaged ones are kept, locked backups | `test_faults.DamagedFiles`, `test_friday.Backup`, `test_saved_data.OldBackups` | A backup is made only when you ask for it |
+
 ## Security
 
 - **The window** is a page from this folder without any way to the internet: name lookup is switched off in its browser part, its

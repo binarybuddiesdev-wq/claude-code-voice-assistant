@@ -24,6 +24,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - `friday-setup`: install, move, update or remove it
 - `friday-diagnose`: something does not work; find the cause before changing anything
 - `friday-change`: add or change a setting, a command, a page, a language, or fix a fault
+- `friday-test`: which check a change needs, how to write a test, and what tests cannot show
 - `friday-review`: look over a change, or the whole program, without changing it
 - `friday-upgrade`: newer versions of the libraries
 - `friday-release`: everything before a commit or push
@@ -48,6 +49,8 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - `state.py`, `languages.py`, `heard.py`, `style.py`, `diary.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
 - Off must mean off. Nothing but the user turns Friday on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
+- For everything about safety (who spoke, what is allowed, private or not, on or off) an error means **no** or "not known", never yes. The other kinds of errors are in `friday-change`.
+- What people have saved must still open after every change: add, never rename in one step, and never make the samples in `tests/old` again.
 - In group mode nobody's word counts as the user's when it is unclear who spoke. An error, a missing file or a late result must end in "not known", never in "it was the user".
 - Do not build a second recording sign or bring the widget back by default. See "Tried and dropped" in `docs/HISTORY.md`.
 
@@ -56,7 +59,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - Set `FRIDAY_HOME` to an empty temporary folder for every experiment, so that the user's own data is not touched.
 - Run `venv\Scripts\python tools\check.py` before and after: the code checker (`ruff.toml`) and all tests. Add a test for each fixed fault.
 - A rule that a program can check belongs in `tests/test_rules.py` or `ruff.toml`, not only in a guide. The same mistake twice is a rule.
-- When a rule stops you, change the code. An exception needs its reason beside it (`# noqa: S310  the address is fixed`). Never loosen a limit to get through.
+- When a rule stops you, change the code. An exception needs its reason beside it (`# noqa: S310  the address is fixed`). Never loosen a limit to get through, `LEAST` in `tools/run_tests.py` included.
 - Mocked tests cannot show that a microphone, a window or a key press really works. Say what you could not check.
 - `friday off` and `friday on` load a change. It interrupts the user, so tell them.
 - A new setting goes into `DEFAULTS` in `state.py`, `SWITCHES` or a command in `cli.py`, the list in `app.py`, and the page in `ui/window.js`.

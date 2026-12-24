@@ -27,12 +27,40 @@ The hook runs from this folder on every prompt. **While Friday is on, a mistake 
 | Kind of log line | No words the user said. Add it to `EVENTS` in `app.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
 | Program file | `docs/HOW-IT-WORKS.md`. Is it personal data? Then `WANTED` in `backup.py` and `docs/PRIVACY-AND-SECURITY.md` |
 
+## When something goes wrong
+
+Decide for each error which kind it is, before you write `except`:
+
+| Kind | Example | What to do |
+|---|---|---|
+| Safety: who spoke, what is allowed, private or not, on or off | The file with the voices cannot be read | **It means no**, or "not known", and the keyboard. Never "it was the user", never "everybody may" |
+| The user is waiting for it | A message that cannot be sent | A tone or a word, and a line in the log |
+| Something small on the side | Your way of talking could not be compared | A line in the log, and go on |
+| It passes by itself | A file is in use for a moment | `state.patiently`; then one of the kinds above |
+| Not to be expected | A mistake in the program | Let it through to the outermost place, which writes it down and goes on |
+
+- Think of the whole way: when the hook stopped because of an error, Claude was told nothing, and a friend's words looked like typed ones.
+- Write an error down once, where it is dealt with, without the user's words, names or keys. `tests/test_rules.py` refuses an `except Exception` that forgets the error.
+- "Not there" and "cannot be read" are two things: a new user has no voice saved, a damaged file is a fault.
+
+## What people have saved
+
+Settings, voices, names and notes cannot be made again. For every change of a saved file or a setting:
+
+1. **Add, do not change.** A new setting has a usual value in `DEFAULTS` that keeps Friday as it was.
+2. **Never rename or remove in one step.** Read the old name, too, as `load_config` does with `only_me`, and write the new one.
+3. **A change to all saved data can run twice** and the second time does nothing. It touches only what still needs it, and keeps the old file until the new one is complete.
+4. **Old backups still open.** `tests/old` has one with everything in it, `tests/test_saved_data.py` opens it. Never make an old one again to get through. For a new format or a new kind of file add a new sample
+   beside it, with made-up sounds and names only.
+5. An older Friday may meet the new file, after going back a version. It must not lose it.
+6. The user's own data is no place to try something. Deleting any of it needs their yes.
+
 ## Order
 
 1. `venv\Scripts\python tools\check.py` before you begin.
 2. For a fault: a test that fails because of it. Then the change, then all tests.
-3. Try the real thing: the command in a copy, the page in a browser without a window. Mocked tests cannot show that a microphone, a key press or a window works, so say
-   what you could not check.
+3. Try the real thing: the command in a copy, the page in a browser without a window. The table in `friday-test` says what each part needs, and what only the user can try. Say what you
+   could not check.
 4. Thresholds (`speaker.py`, `wake.py`, `turn.py`, `group.py`) are measured, not guessed. Change one only with numbers for both sides: the user kept out, and strangers let in.
    Write them beside it. Measure with the sound as Friday really cuts it, and with other people than those the limit was made from.
    What a model writes or hears needs the real model, too: a test with an ideal text ("turn off") passes while the model writes "ternof".

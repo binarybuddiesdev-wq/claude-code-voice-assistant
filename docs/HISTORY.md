@@ -45,6 +45,10 @@
 21. **Several people.** Claude Code's speech-to-text gives the words but not who said them, so Friday adds that: it describes every second and a half of the sound with the model that also checks your
     voice, sorts these into people, and gives each moment to the most likely one. Tried and dropped: judging each piece of speech by itself (50 to 70 % right in a room, when nobody pauses between two
     people), and taking the average voice off first (no better with other people than those it was made from).
+22. **Ideas from another project.** Its skills were compared with these. Taken over: kinds of errors with a rule for each, a list to fill in for every review, a table of what each change needs, rules for
+    saved data, a table of dangers. The first two found a fault at once: a hook that stopped told Claude nothing. The share of tested lines, turned down in step 19, came back in another form: a floor that may not
+    sink, highest for the parts about safety, not a goal for everything. Python counts the lines itself: the usual library (`coverage`) adds itself to every start of Python in `venv`, so also to
+    Friday's hook. Not taken over: helpers for each role, a fixed form for commit messages, and what belongs to web servers and databases.
 
 ## Tried and dropped
 

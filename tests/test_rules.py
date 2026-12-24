@@ -5,8 +5,13 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
+import run_tests
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = {file.stem: file for file in (ROOT / 'friday').glob('*.py')}
@@ -71,6 +76,39 @@ class Parts(unittest.TestCase):
             self.assertLessEqual(len(file.read_text(encoding='utf-8').splitlines()), MOST_LINES, f'{name}.py')
 
 
+class Errors(unittest.TestCase):
+    def test_no_error_disappears_without_a_trace(self):
+        """Whoever catches every kind of error writes it down, passes it on, or says beside it why not."""
+        for name, file in FILES.items():
+            text = file.read_text(encoding='utf-8')
+            lines = text.splitlines()
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.With):
+                    self.assertFalse(any(re.match(r'(contextlib\.)?suppress\((Base)?Exception\b', ast.unparse(item.context_expr)) for item in node.items), f'{name}.py:{node.lineno} hides every error')
+                if isinstance(node, ast.ExceptHandler) and (node.type is None or re.search(r'\b(Base)?Exception\b', ast.unparse(node.type))):
+                    used = any(isinstance(part, ast.Raise) or isinstance(part, ast.Name) and part.id == node.name for each in node.body for part in ast.walk(each))
+                    self.assertTrue(used or '#' in lines[node.lineno - 1], f'{name}.py:{node.lineno} forgets the error')
+
+
+class LinesThatTestsRun(unittest.TestCase):
+    def test_too_little_is_noticed_and_a_part_that_is_gone_as_well(self):
+        with mock.patch.object(run_tests, 'LEAST', {'all': 50, 'permission': 90, 'gone': 10}):
+            self.assertEqual([line.split(':')[0] for line in run_tests.too_little({'all': 50, 'permission': 89.9})], ['permission', 'gone'])
+
+    def test_lines_are_counted(self):
+        """Also those of a function in a function; a comment is none."""
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, 'x.py')
+            file.write_text('a = 1\n# no\n\ndef f():\n    def g():\n        return 2\n    return g\n', encoding='utf-8')
+            self.assertEqual(run_tests.lines_of(file), {1, 4, 5, 6, 7})
+            with mock.patch.object(run_tests, 'PROGRAM', Path(folder)):
+                self.assertEqual(run_tests.shares({('x', 1), ('x', 2), ('other', 4)}), {'x': 20, 'all': 20})
+
+    def test_every_part_with_a_limit_exists(self):
+        self.assertLessEqual(set(run_tests.LEAST), {'all', *FILES})
+        self.assertIn('permission', run_tests.LEAST)
+
+
 class Skills(unittest.TestCase):
     TEXTS = {file.parent.name: file.read_text(encoding='utf-8') for file in (ROOT / '.claude' / 'skills').glob('*/SKILL.md')}
 
@@ -96,6 +134,11 @@ class Skills(unittest.TestCase):
                 self.assertTrue((ROOT / path).exists() or (ROOT / 'friday' / path).exists(), f'{name}: {path}')
             for file in re.findall(r'`(\w+\.py)`', text):
                 self.assertTrue(any((ROOT / folder / file).exists() for folder in ('friday', 'tools', 'tests')), f'{name}: {file}')
+
+    def test_every_test_that_the_guides_name_exists(self):
+        for file in [*(ROOT / 'docs').glob('*.md'), *(ROOT / '.claude' / 'skills').glob('*/SKILL.md')]:
+            for part, name in re.findall(r'`(test_[a-z_]+)\.([A-Z]\w+)`', file.read_text(encoding='utf-8')):
+                self.assertIn(f'\nclass {name}(unittest.TestCase)', (ROOT / 'tests' / f'{part}.py').read_text(encoding='utf-8'), f'{file.name}: {part}.{name}')
 
 
 class NothingPrivate(unittest.TestCase):

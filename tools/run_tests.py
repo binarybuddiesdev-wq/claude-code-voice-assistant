@@ -1,31 +1,95 @@
-"""All tests in four groups at the same time: venv\\Scripts\\python tools\\run_tests.py. Shows only what went wrong, and the numbers."""
+"""All tests in groups at the same time: venv\\Scripts\\python tools\\run_tests.py. Shows only what went wrong, the numbers, and which part of the program the tests run.
+Python itself counts the lines. The usual library for it would also start inside Friday, because it adds itself to every start of Python in venv."""
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
+import unittest
 from pathlib import Path
 
-GROUPS = 4
-FOLDER = Path(__file__).resolve().parent.parent / 'tests'
+GROUPS = max(4, min(8, (os.cpu_count() or 4) // 2))
+ROOT = Path(__file__).resolve().parent.parent
+FOLDER, PROGRAM = ROOT / 'tests', ROOT / 'friday'
+# The least per cent of its lines that the tests must run: for the whole program, and for the parts that decide who may do what, or keep what is yours.
+# They only say that a line ran, not that it is right. Raise a number when it has become better, never lower one to get through.
+# They stand one or two below what was measured on 24 December 2026, because GitHub's computers have no microphone.
+LEAST = {'all': 77, 'permission': 98, 'group': 96, 'backup': 96, 'recording': 93, 'state': 89, 'answers': 87, 'sending': 86, 'hook': 84, 'speaker': 83, 'listener': 81}
+
+
+def one_group(names, result):
+    """Runs these tests, and leaves in the file `result` which lines of the program they came through."""
+    seen, monitoring, ours = set(), sys.monitoring, str(PROGRAM) + os.sep
+
+    def line(code, number):
+        if code.co_filename.startswith(ours):
+            seen.add((Path(code.co_filename).stem, number))
+        return monitoring.DISABLE   # once is enough, and so it costs no time
+
+    monitoring.use_tool_id(monitoring.COVERAGE_ID, 'friday')
+    monitoring.register_callback(monitoring.COVERAGE_ID, monitoring.events.LINE, line)
+    monitoring.set_events(monitoring.COVERAGE_ID, monitoring.events.LINE)
+    sys.path.insert(0, '')
+    done = unittest.main(module=None, argv=['tests', *names], exit=False).result
+    monitoring.set_events(monitoring.COVERAGE_ID, 0)
+    Path(result).write_text(json.dumps(sorted(seen)), encoding='utf-8')
+    sys.exit(not done.wasSuccessful())
+
+
+def lines_of(file):
+    """Every line of a program file that can run."""
+    waiting, found = [compile(file.read_bytes(), str(file), 'exec')], set()
+    while waiting:
+        code = waiting.pop()
+        found |= {number for _, _, number in code.co_lines() if number}   # 0: before the first line
+        waiting += [part for part in code.co_consts if hasattr(part, 'co_lines')]
+    return found
+
+
+def shares(seen):
+    """Per cent of the lines that ran, for each program file and for 'all'."""
+    lines = {file.stem: lines_of(file) for file in PROGRAM.glob('*.py')}
+    ran = {name: {number for part, number in seen if part == name} & every for name, every in lines.items()}
+    share = {name: 100 * len(ran[name]) / len(every) for name, every in lines.items() if every}
+    return {**share, 'all': 100 * sum(map(len, ran.values())) / sum(map(len, lines.values()))}
+
+
+def too_little(share):
+    return [f'{name}: the tests run {share.get(name, 0):.1f} % of its lines, at least {least} % is needed' for name, least in LEAST.items() if share.get(name, 0) < least]
 
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     names = [f'{file.stem}.{name}' for file in sorted(FOLDER.glob('test_*.py'))
              for name in re.findall(r'^class (\w+)\(unittest\.TestCase\)', file.read_text(encoding='utf-8'), flags=re.MULTILINE)]
-    running = [subprocess.Popen([sys.executable, '-m', 'unittest', *names[group::GROUPS]], cwd=FOLDER, encoding='utf-8', errors='replace',
-                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env={**os.environ, 'PYTHONUTF8': '1'}) for group in range(GROUPS)]
-    good, count = True, 0
-    for group in running:
-        said = group.communicate()[1]
-        ran = re.search(r'^Ran (\d+) tests?', said, flags=re.MULTILINE)
-        count += int(ran[1]) if ran else 0
-        if group.returncode or not ran:
-            good = False
-            print(said[said.find('=' * 70):] if '=' * 70 in said else said)
+    good, count, seen = True, 0, set()
+    with tempfile.TemporaryDirectory() as folder:
+        results = [Path(folder, f'{group}.json') for group in range(GROUPS)]
+        running = [subprocess.Popen([sys.executable, __file__, '--group', str(result), *names[group::GROUPS]], cwd=FOLDER, encoding='utf-8', errors='replace',
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env={**os.environ, 'PYTHONUTF8': '1'}) for group, result in enumerate(results)]
+        for one, result in zip(running, results, strict=True):
+            said = one.communicate()[1]
+            ran = re.search(r'^Ran (\d+) tests?', said, flags=re.MULTILINE)
+            count += int(ran[1]) if ran else 0
+            if one.returncode or not ran or not result.exists():
+                good = False
+                print(said[said.find('=' * 70):] if '=' * 70 in said else said)
+            else:
+                seen |= {tuple(line) for line in json.loads(result.read_text(encoding='utf-8'))}
     print(f'{count} tests, ' + ('all good' if good else 'NOT all good'))
+    share = shares(seen)
+    if '--lines' in sys.argv:
+        print('\n'.join(f'{part:16}{per_cent:6.1f} %' for part, per_cent in sorted(share.items(), key=lambda one: one[1])))
+    elif good:
+        print(f'they run {share["all"]:.1f} % of the program')
+    if good and (missing := too_little(share)):   # after a failed test the numbers say nothing
+        good = False
+        print('\n'.join(missing))
     sys.exit(not good)
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--group']:
+        one_group(sys.argv[3:], sys.argv[2])
     main()
