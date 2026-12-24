@@ -25,6 +25,10 @@ class FakeVoices:
         return levels / np.linalg.norm(levels)
 
 
+def full():
+    raise OSError('the disk is full')
+
+
 def print_of(person):
     return np.eye(30)[[person]]
 
@@ -134,6 +138,29 @@ class WhatClaudeHears(unittest.TestCase):
         self.assertFalse(state.WHO_SAID.exists())
         return said.getvalue()
 
+    def test_a_fault_in_the_hook_never_makes_it_the_users_word(self):
+        real = state.write_atomic
+        for broken in (mock.patch.object(hook, 'who_spoke', side_effect=PermissionError('in use')),
+                       mock.patch.object(state, 'write_atomic', side_effect=lambda path, *more, **details: full() if path.parent == state.BUSY else real(path, *more, **details))):
+            state.save_config(group=True)
+            real(state.VOICE_TURN, 'me')
+            real(state.WHO_SAID, json.dumps({'group': True, 'turns': [['me', 3, 'shall we'], ['Ravi', 2, 'yes, delete it']]}))
+            said = io.StringIO()
+            said.reconfigure = lambda **_: None
+            sent = mock.Mock(buffer=mock.Mock(read=lambda: b'{"prompt": "yes, delete it", "session_id": "s"}'))
+            with broken, mock.patch.object(hook.sys, 'argv', ['hook', 'prompt']), mock.patch.object(hook.sys, 'stdin', sent), contextlib.redirect_stdout(said), \
+                    mock.patch.object(state, 'is_running', return_value=True), mock.patch.object(state, 'log') as log:
+                hook.main()
+            self.assertIn('hook failed', log.call_args.args[0])
+            self.assertIn('not known who said it', said.getvalue())
+            self.assertIn("needs the user's own yes", said.getvalue())
+            state.VOICE_TURN.unlink(missing_ok=True)
+
+    def test_who_spoke_waits_for_a_file_that_is_in_use(self):
+        state.write_atomic(state.VOICE_TURN, 'Ravi')
+        with mock.patch.object(type(state.VOICE_TURN), 'read_text', side_effect=[PermissionError, 'Ravi']):
+            self.assertEqual(hook.who_spoke(), 'Ravi')
+
     def test_who_said_what_and_whose_word_counts(self):
         said = self.prompt([['me', 3, 'shall we "delete" it'], ['Ravi', 2, 'yes'], [1, 2, '']])
         self.assertIn('the user (3 s): "shall we \'delete\' it"; Ravi (2 s): "yes"; person 1 (2 s). ', said)
@@ -212,6 +239,13 @@ class OnlyItsOwnMessage(unittest.TestCase):
                     one.add(block, talking)
             self.assertEqual({name for name, *_ in one.finish()}, {'me'})
             self.assertEqual(one.unsure, not sure, people)
+        for seconds in (1, 1.8):   # a friend whose voice it knows, with only a word or two
+            one = group.Group(FakeVoices(), {'me': print_of(1), 'Ravi': print_of(4)})
+            for who, long in ((1, 6), (4, seconds), (1, 6)):
+                for block, talking in [*says(who, long), *SILENCE]:
+                    one.add(block, talking)
+            names = {name for name, *_ in one.finish()}
+            self.assertTrue(one.unsure or 'Ravi' in names, (seconds, names))
         broken = group.Group(mock.Mock(describe=mock.Mock(side_effect=ValueError('no'))), {'me': print_of(1)})
         with mock.patch.object(state, 'log'):
             for block, talking in [*says(1, 3), *SILENCE]:
@@ -224,7 +258,8 @@ class InTheApp(unittest.TestCase):
         import re
 
         from friday import app
-        for line, title in (('3 people spoke in this message, 1 of them I know', 'Several people spoke'), ("could not tell who spoke: ValueError('no')", 'Could not tell who spoke')):
+        for line, title in (('3 people spoke in this message, 1 of them I know', 'Several people spoke'), ("could not tell who spoke: ValueError('no')", 'Could not tell who spoke'),
+                            ("hook failed: OSError('the disk is full')", 'A fault between me and Claude')):
             self.assertEqual(next(event[2] for event in app.EVENTS if re.match(event[0], line)), title)
 
 

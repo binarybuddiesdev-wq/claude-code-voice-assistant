@@ -401,6 +401,12 @@ class SmallPermissions(unittest.TestCase):
         project.mkdir(parents=True)
         self.assertEqual(permission.question_for('Edit', {'file_path': 'src/a.py'}, str(project)), permission.EDIT)
 
+    def test_a_path_that_leads_nobody_knows_where_stays_on_the_keyboard(self):
+        for error in (OSError('links in a circle'), ValueError('embedded null character')):
+            with mock.patch.object(Path, 'resolve', side_effect=error):
+                for tool, details in (('Read', {'file_path': 'notes.txt'}), ('Glob', {'pattern': '*.py'}), ('Edit', {'file_path': 'src/a.py'}), ('Bash', {'command': 'cat notes.txt'})):
+                    self.assertIsNone(permission.question_for(tool, details, self.project), tool)
+
 
 class SpokenLine(unittest.TestCase):
     def test_private_details_are_taken_out(self):

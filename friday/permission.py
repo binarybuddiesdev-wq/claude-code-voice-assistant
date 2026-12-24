@@ -38,11 +38,8 @@ RUNNING = (
 
 
 def _real(path, folder):
-    """Where a path leads in the end, through links and short names."""
-    try:
-        return str(Path(folder, path).resolve())
-    except (OSError, ValueError):
-        return path
+    """Where a path leads in the end, through links and short names. An error when that cannot be known, see `question_for`."""
+    return str(Path(folder, path).resolve())
 
 
 def _inside(path, folder, itself=False):
@@ -85,6 +82,13 @@ def _look(command, folder):
 
 def question_for(tool, details, folder):
     """The question to ask aloud, or None when this must be answered on the keyboard."""
+    try:
+        return _question(tool, details, folder)
+    except (OSError, ValueError):   # nobody knows where this path leads
+        return None
+
+
+def _question(tool, details, folder):
     path = str(details.get('file_path') or details.get('notebook_path') or details.get('path') or '')
     if tool in ('Read', 'Glob', 'Grep'):
         everything = ' '.join(str(details.get(part, '')) for part in ('pattern', 'glob')) + ' ' + path

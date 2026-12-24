@@ -204,9 +204,6 @@ class Group:
             return []
         pieces, centres = self.sorted()
         names, taken = {}, set()
-        # A word or two of somebody else is given to whoever sounds closest. In 288 messages with one it is noticed in 81 %; without one, 13 % of 288 count as unsure, too.
-        brief = [vector for stretch in self.found if stretch.pieces < PART for vector in stretch.described]
-        self.unsure |= any(self.closest(vector)[0] < CLEARLY_OTHER for vector in (*self.left_out, *brief))
         known = KNOWN if self.together else CLEARLY_OTHER   # when you talk alone, an unclear moment is yours and not a stranger's
         for person in dict.fromkeys(person for *_, person in pieces):   # numbered as they begin to talk
             likeness, name = self.closest(centres[person])
@@ -214,6 +211,11 @@ class Group:
                 name = self.met.number(centres[person], taken)
                 taken.add(name)
             names[person] = name
+        # A word or two of somebody else is given to whoever sounds closest. In 288 messages with one it is noticed in 81 %; without one, 13 % of 288 count as unsure, too.
+        # Measured with one known voice. A friend's word sounds known, but the friend is not among the names.
+        brief = [vector for stretch in self.found if stretch.pieces < PART for vector in stretch.described]
+        for likeness, name in map(self.closest, (*self.left_out, *brief)):
+            self.unsure |= likeness < CLEARLY_OTHER or name not in names.values()
         return [(stretch, first, last, names[person]) for stretch, first, last, person in pieces]
 
     def finish(self, patience=4):

@@ -16,7 +16,8 @@ def microphone():
     try:
         with opened(blocks):
             sound = [blocks.get(timeout=3) for _ in range(LISTEN_SECONDS * 10)]
-    except Exception:
+    except Exception as error:
+        state.log(f'the check of the microphone failed: {error!r}')
         return False, 'It could not be opened. Plug it in, or allow it in Windows: Settings, Privacy, Microphone, desktop apps.'
     loudest = max(float(abs(block).max()) for block in sound)
     if not loudest:
@@ -28,7 +29,8 @@ def name():
     from friday import wake
     try:
         known = len(wake.load_templates())
-    except Exception:
+    except Exception as error:
+        state.log(f'the check of the name failed: {error!r}')
         return False, 'The recordings of my name are damaged. Teach me the name again on the Names page.'
     return (True, f'I know it from {known} recordings of yours.') if known else (False, 'Teach me a name on the Names page.')
 
@@ -39,7 +41,8 @@ def your_voice():
         return False, 'I do not know your voice, so anybody can talk to me. Teach me on the People page.'
     try:
         speaker.load_owner('me')
-    except Exception:
+    except Exception as error:
+        state.log(f'the check of the voice failed: {error!r}')
         return False, 'What I know about your voice is damaged. Teach me again on the People page.'
     return True, 'I know it.' if state.load_config()['listen_to'] != 'everyone' else 'I know it, but you let me listen to everyone.'
 
