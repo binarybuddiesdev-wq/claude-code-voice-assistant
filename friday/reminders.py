@@ -8,19 +8,21 @@ from friday.heard import clean
 from friday.hook import PRIVATE
 from friday.state import HOME, one_at_a_time, write_atomic
 
-FILE = HOME / 'reminders.json'
+FILE, LAST = HOME / 'reminders.json', HOME / 'reminder-last.json'
 MOST, LONGEST, FURTHEST = 30, 160, 366   # how many, letters, days
+EVERY = ('day', 'weekday', 'week')
+SNOOZE, SNOOZE_WITHIN = 10, 12 * 3600    # minutes; seconds after it was said in which "remind me again" makes sense
 
 
 def waiting():
-    """[(when, text)], the next one first. Checked again here, because somebody else may have written the file."""
+    """[(when, text, how often)], the next one first. Checked again here, because somebody else may have written the file."""
     try:
         known = json.loads(FILE.read_text(encoding='utf-8-sig'))
     except (OSError, ValueError):
         return []
-    good = [(one[0], _good(one[1])) for one in (known if isinstance(known, list) else [])
-            if isinstance(one, list) and len(one) == 2 and type(one[0]) in (int, float) and isinstance(one[1], str)]
-    return sorted((when, text) for when, text in good if text)[:MOST]
+    good = [(one[0], _good(one[1]), one[2] if len(one) == 3 and one[2] in EVERY else '') for one in (known if isinstance(known, list) else [])
+            if isinstance(one, list) and len(one) in (2, 3) and type(one[0]) in (int, float) and isinstance(one[1], str)]
+    return sorted(one for one in good if one[1])[:MOST]
 
 
 def _good(text):
@@ -49,16 +51,26 @@ def moment(when, now=None):
     return found if now < found <= now + timedelta(days=FURTHEST) else None
 
 
-def add(when, text):
+def _following(at, every):
+    """The same time on the next day that counts."""
+    at += timedelta(days=7 if every == 'week' else 1)
+    while every == 'weekday' and at.weekday() > 4:
+        at += timedelta(days=1)
+    return at
+
+
+def add(when, text, every=''):
     """The moment at which it will be said, or None when something about it is not right."""
     at, text = moment(when.strip()), _good(text)
-    if at is None or not text:
+    if at is None or not text or every not in ('', *EVERY):
         return None
+    if every == 'weekday' and at.weekday() > 4:
+        at = _following(at, every)
     with one_at_a_time():
         known = waiting()
         if len(known) >= MOST:
             return None
-        _save([*known, (at.timestamp(), text)])
+        _save([*known, (at.timestamp(), text, every)])
     return at
 
 
@@ -73,15 +85,37 @@ def forget(text):
 
 
 def due():
-    """The next one whose time has come, taken off the list, so that it is said only once. None when there is none."""
+    """What to say now, or None. It leaves the list, or moves on to its next day when it comes again and again."""
     if not FILE.exists():
         return None
     now = time.time()
-    if not any(when <= now for when, _ in waiting()):
+    if not any(one[0] <= now for one in waiting()):
         return None
     with one_at_a_time():
         known = waiting()
         if not known or known[0][0] > now:
             return None
-        _save(known[1:])
-    return known[0][1]
+        (when, text, every), *others = known
+        if every:   # days on which Friday was off are not made up for
+            at = datetime.fromtimestamp(when)
+            while at.timestamp() <= now:
+                at = _following(at, every)
+            others.append((at.timestamp(), text, every))
+        _save(others)
+        write_atomic(LAST, json.dumps([now, text], ensure_ascii=False))
+    return text
+
+
+def last_said():
+    """The one that was said a while ago, or ''."""
+    try:
+        at, text = json.loads(LAST.read_text(encoding='utf-8'))
+        return _good(text) if time.time() - at < SNOOZE_WITHIN else ''
+    except (OSError, ValueError, TypeError):
+        return ''
+
+
+def snooze(minutes=SNOOZE):
+    """The last one once more, later. The moment, or None when there was none."""
+    text = last_said()
+    return add(str(minutes), text) if text else None

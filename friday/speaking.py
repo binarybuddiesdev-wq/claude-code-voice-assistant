@@ -1,0 +1,216 @@
+"""The speaking half of the background program: what to say next, and what a spoken command does."""
+import itertools
+import json
+import random
+import subprocess
+import time
+
+import numpy as np
+
+from friday import reminders, state, voice, window
+from friday.languages import LANGUAGES
+from friday.state import open_questions
+from friday.wake import RATE
+
+ECHO_SECONDS = 0.2      # the speakers and the room are still sounding just after playback
+SEND_NOW_AFTER, SEND_NOW_UNTIL = 0.5, 10   # seconds after your message: Claude Code must have taken it in first
+STILL_WORKING = 60, 120, 180, 240, 300, 300, 300, 300   # seconds without a word from Claude until Friday says that it goes on, each time
+ON_IT_SECONDS = 3       # a quick answer needs no "I'm on it"
+SPEED_STEP, FASTEST = 12, 48
+QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
+ANSWER_SECONDS = 9      # to say yes or no to a permission question
+CLAUDE_TAKES_IT_BACK = 0.6   # seconds until Claude Code has dropped the words "cancel that" themselves
+REMINDERS_EVERY = 1     # seconds
+SOFTER = 0.6            # how loud Friday speaks late in the evening and at night
+FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
+
+
+class Varied:
+    """Picks a sentence, each one once before any comes again and never the same twice in a row."""
+
+    def __init__(self):
+        self.left, self.last = {}, {}
+
+    def pick(self, choices):
+        key = tuple(choices)
+        if not self.left.get(key):
+            self.left[key] = random.sample(key, len(key))
+            if len(key) > 1 and self.left[key][-1] == self.last.get(key):
+                self.left[key].reverse()
+        self.last[key] = self.left[key].pop()
+        return self.last[key]
+
+
+class Speaking:
+    """A part of `Listener`, which holds everything that is shared with the listening half."""
+
+    def next_item(self):
+        """What to say next as (audio pieces, whether to listen afterwards), or None."""
+        entry = LANGUAGES[self.config['language']]
+        waiting = sorted(state.QUEUE.glob('*.json'))
+        if waiting:
+            text = waiting[0].read_text(encoding='utf-8')
+            state.remove(waiting[0])   # first of all: a damaged one must not come again and again
+            item = json.loads(text)
+            if 'command' in item:
+                return self.obey(item['command'], bool(item.get('working')))
+            if 'question' in item:
+                too_late = str(item['reply']).isdigit() and time.time_ns() - int(item['reply']) > (QUESTION_SECONDS * 10 ** 9)
+                if not str(item['reply']).isdigit():
+                    return None
+                if self.answers is None or too_late:
+                    self.reply('none', item['reply'])
+                    return None
+                return self.ask(item, voice.phrase(entry[item['question']], self.config)), False
+            if 'text' in item:
+                if self.sent_at:
+                    state.log(f'answered after {time.monotonic() - self.sent_at:.0f} s')
+                    self.sent_at = None
+                state.write_atomic(state.LAST, item['text'])
+                return voice.synthesize(item['text'], self.config), True
+            self.again = bool(item.get('again'))
+            return iter([voice.phrase(entry[item['phrase']], self.config)]), self.again
+        try:
+            due = time.time() - state.ON_IT.stat().st_mtime >= ON_IT_SECONDS
+        except FileNotFoundError:
+            due = False
+        if due:
+            state.remove(state.ON_IT)
+            return iter([voice.phrase(self.varied.pick(entry['on_it']), self.config)]), False
+        if time.monotonic() - self.reminded >= REMINDERS_EVERY and not state.PAUSED.exists():
+            self.reminded = time.monotonic()
+            if reminder := reminders.due():
+                state.log('a reminder was due')
+                return voice.synthesize(entry['reminder'].format(text=reminder), self.config), False
+        chatty = self.config['updates'] and not state.is_quiet(self.config)
+        news = self.progress.news() if chatty else None
+        if news:
+            return voice.synthesize(news, self.config), False
+        return (iter([voice.phrase(self.varied.pick(entry['still_working']), self.config)]), False) if chatty and self.takes_long() else None
+
+    def takes_long(self):
+        """Whether you have been waiting for a spoken answer without hearing anything, so that silence never looks like a failure."""
+        if state.PAUSED.exists() or open_questions():
+            return False
+        began = 0
+        for turn in state.TURNS.glob('*'):
+            try:
+                began = max(began, turn.stat().st_mtime)
+            except OSError:
+                pass
+        waited = time.time() - began
+        told, times = self.assured if self.assured[0] == began else (began, 0)
+        if waited > FORGOTTEN or times >= len(STILL_WORKING):
+            return False
+        if min(waited, time.monotonic() - self.said_at) < STILL_WORKING[times]:
+            return False
+        self.assured = told, times + 1
+        state.log(f'no answer for {waited:.0f} s; said that it is still working')
+        return True
+
+    def send_now(self):
+        """Claude Code keeps a message until its present step is over. This makes it read yours at once; a running command goes on in the background."""
+        try:
+            age = time.time() - state.SEND_NOW.stat().st_mtime
+        except OSError:
+            return
+        if age < SEND_NOW_AFTER:
+            return
+        ready = window.claude_window() == self.target and self.target and not open_questions() and not self.conversation.capturing
+        if ready or age > SEND_NOW_UNTIL:
+            state.remove(state.SEND_NOW)
+        if ready:
+            state.log('Claude was busy; asked it to read your message now' if window.press_with_control('X', 'S') else 'Windows refused the keys for "send now"')
+
+    def ask(self, item, audio):
+        yield audio
+        voice.tone(880, 1175)   # your turn
+        self.answers.reset()
+        self.answer_time, self.question = ANSWER_SECONDS, item['reply']
+
+    @staticmethod
+    def reply(answer, name):
+        state.write_atomic(state.ANSWERS / name, answer)
+
+    def hear_answer(self, block):
+        """Your yes or no. The question on the screen stays open when neither is heard."""
+        answer = self.answers.heard_in(block)
+        self.answer_time -= len(block) / RATE
+        if answer or self.answer_time <= 0:
+            state.log(f'your answer to the permission question: {answer or "not heard"}; {self.answers.details()}')
+            self.reply(answer or 'none', self.question)
+            voice.tone(*{'yes': (880, 1175), 'no': (440, 330)}.get(answer, (300,)))
+            self.question = None
+            self.conversation.wake.reset()
+
+    def cancel_work(self, working):
+        """Escape stops Claude, as if you had pressed it. Only in the window you just spoke to, and never into a question."""
+        time.sleep(CLAUDE_TAKES_IT_BACK)
+        if not working or open_questions() or window.claude_window() != self.target:
+            return False
+        state.log('you cancelled the work')
+        self.sent_at = None
+        return window.press(window.VK_ESCAPE)
+
+    def obey(self, command, working=False):
+        entry, answer, listen = LANGUAGES[self.config['language']], 'okay', True
+        if command == 'repeat':
+            if state.LAST.exists():
+                return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
+            answer = 'nothing_to_repeat'
+        elif command == 'cancel':
+            answer = 'cancelled' if self.cancel_work(working) else 'nothing_to_cancel'
+        elif command == 'snooze':
+            answer = 'snoozed' if reminders.snooze() else 'nothing_to_snooze'
+        elif command == 'settings':
+            subprocess.Popen(state.python('app', 'open', window=True), cwd=state.ROOT, close_fds=True)
+            listen = False
+        elif command == 'sleep':
+            answer, listen = 'sleeping', False
+        elif command == 'off':
+            answer, listen, self.leaving = 'switched_off', False, True
+        elif command in ('slower', 'faster', 'normal_speed'):
+            change = {'slower': -SPEED_STEP, 'faster': SPEED_STEP, 'normal_speed': -self.config['speed']}[command]
+            self.config = state.save_config(speed=max(-FASTEST, min(FASTEST, self.config['speed'] + change)))
+        elif command in ('me', 'friends', 'everyone'):
+            state.save_config(listen_to=command)
+        return iter([voice.phrase(entry[answer], self.config)]), listen
+
+    def speak_forever(self):
+        me = self.speaker = object()
+        while self.speaker is me:   # otherwise another one took over, see check_up
+            if self.conversation.capturing or self.question:
+                time.sleep(0.05)
+                continue
+            try:
+                item = self.next_item()
+                if item is None:
+                    time.sleep(0.05)
+                    continue
+                pieces, listen = item
+                first = next(pieces, np.zeros(0, dtype=np.float32))
+                while self.conversation.capturing:
+                    time.sleep(0.05)
+                self.interrupted.clear()
+                self.talking_over.reset()
+                self.progressed = self.said_at = time.monotonic()
+                self.speaking.set()
+                softer = SOFTER if state.is_late() else 1
+                to_the_end = voice.play((piece * softer for piece in itertools.chain([first], pieces)), self.interrupted,
+                                        self.sounded)
+                time.sleep(ECHO_SECONDS)
+                if listen or not to_the_end:
+                    self.reply_finished.set()
+            except Exception as error:
+                state.log(f'could not speak: {error!r}')
+                voice.tone(300, 300)
+            finally:
+                if self.speaker is me:
+                    self.speaking.clear()
+                if self.leaving:   # also when the goodbye could not be spoken
+                    state.remove(state.WANTED)
+                    state.write_atomic(state.STOP, '')
+
+    def sounded(self, level, pitches):
+        self.progressed = time.monotonic()
+        self.live.show('speaking', level, pitches)

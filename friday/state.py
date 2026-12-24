@@ -15,6 +15,7 @@ STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
 WANTED = HOME / 'wanted'   # Friday should be on; the hooks start it again if it is not
 SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
 HUSH = HOME / 'hush'   # the widget's stop button
+NEAR, MINE = HOME / 'near.json', HOME / 'that-was-me'   # when a call just failed; which one you say was yours, see missed.py
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
 MANNER = HOME / 'manner'   # what was special about the message that is just being sent, such as: faster than usual
@@ -22,6 +23,8 @@ ON_IT, LAST = HOME / 'on-it', HOME / 'last-reply.txt'
 FRIENDS = HOME / 'friends'
 ANSWERS = HOME / 'permission'   # one file for each question asked aloud, with your answer in it
 SPEAKING = HOME / 'speaking'   # touched all the time while any part of Friday makes a sound
+
+CLOCK = r'(?:[01]\d|2[0-3]):[0-5]\d'
 
 DEFAULTS = {
     'wake_phrase': 'Hey Friday',
@@ -47,6 +50,7 @@ DEFAULTS = {
     'widget': False,            # the small window in the corner
     'corner': 'right', 'on_top': True,
     'material': 'ultramarine', 'movement': 'full', 'text_size': 'normal',   # the looks, see CHOICES
+    'quiet': False, 'quiet_from': '22:00', 'quiet_until': '07:00',   # hours in which Friday speaks only to answer you, and for reminders
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours
     'private': False,           # turn speech into text on this computer, see stt.py
     'local_voice': False,       # speak only with the plainer voice on this computer, never online
@@ -63,6 +67,12 @@ def python(part, *arguments, window=False):
 
 def is_late():
     return not 6 <= time.localtime().tm_hour < 22
+
+
+def is_quiet(config, now=None):
+    now = now or time.strftime('%H:%M')
+    begin, end = config['quiet_from'], config['quiet_until']
+    return bool(config['quiet']) and (begin <= now < end if begin < end else now >= begin or now < end if begin > end else False)
 
 
 def patiently(work, *details, **more):
@@ -169,6 +179,26 @@ def question_owner(mark):
         return int((mark.read_text(encoding='utf-8').split() + ['0', '0'])[1])
     except (OSError, ValueError):
         return 0
+
+
+def open_questions(kinds=('asked', 'shown', 'voice')):
+    """Claude Code windows where a permission question may be on the screen."""
+    found = []
+    for file in ASKING.glob('*'):
+        if question_kind(file) in kinds:
+            found.append(file)
+    return found
+
+
+def question_times():
+    """When each open question was last marked, to notice the ones that come while you speak."""
+    found = {}
+    for file in open_questions():
+        try:
+            found[file] = file.stat().st_mtime_ns
+        except OSError:   # answered at this moment
+            pass
+    return found
 
 
 def forget_leftovers(running):

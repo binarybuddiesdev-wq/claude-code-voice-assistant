@@ -13,7 +13,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from friday import identity, live, reminders, state, style
+from friday import diary, heard, identity, live, missed, reminders, state, style
 from friday.languages import LANGUAGES
 
 UI = state.ROOT / 'friday' / 'ui'
@@ -24,7 +24,7 @@ BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-network
 WIDGET = 344, 176
 EDGE = 20
 COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
-SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice'}
+SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice', 'quiet'}
 OPTIONS = {**state.CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'),
            'listen_to': ('me', 'friends', 'everyone')}
 NUMBERS = {'speed': (-30, 30), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30)}
@@ -49,7 +49,7 @@ def picture():
     voices = {language: [[name, sarvam.is_one(voice) and not has_key] for name, voice in entry['voices'].items()] for language, entry in LANGUAGES.items()}
     config['voice'] = next((name for name, voice in LANGUAGES[config['language']]['voices'].items() if voice == config['voice']), '')
     return {**config, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
-            'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': style.notes(),
+            'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': style.notes(), 'heard': list(heard.words().items()),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
             'startup': startup.enabled(), 'has_key': has_key,
             'private_ready': all((state.HOME / 'speech-to-text' / name).exists() for name in ('model.int8.onnx', 'tokens.txt'))}
@@ -85,6 +85,7 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'you were still talking when I sent it', 'learned', 'Sent too early', 'I will wait a little longer for you from now on.'),
     (r'you cancelled the work', 'sent', 'Cancelled', 'I stopped what Claude was doing.'),
     (r'a reminder was due', 'answered', 'Reminder', 'I said it aloud.'),
+    (r'learned from a call that you said', 'learned', 'Learned your call', 'You told me that it was you.'),
     (r'learned (a little more|from the way)', 'learned', 'Learned a little', 'From a message that was certainly yours.'),
 )
 
@@ -116,6 +117,14 @@ def history(most=150):
     return found
 
 
+LEARNED = {   # see missed.that_was_me
+    'learned': 'Thank you. I know that way of calling me now.', 'known': 'I know this one already. Call a little louder or closer.',
+    'too_different': 'It was too different from your recordings. Teach me the name again on the Names page.',
+    'too_common': 'Ordinary talk sounds like that, too, so I did not learn it.', 'gone': 'That was too long ago.',
+    'off': 'I am off, so I no longer have that sound.', 'failed': 'That did not work.',
+}
+
+
 # What the page may ask for
 
 class Asked:
@@ -137,6 +146,8 @@ class Asked:
             state.save_config(**{setting: value}, **({'widget_place': None} if setting == 'corner' else {}))
         elif setting in NUMBERS and type(value) in (int, float) and NUMBERS[setting][0] <= value <= NUMBERS[setting][1]:
             state.save_config(**{setting: round(value) if setting == 'speed' else value})   # the voices know only whole per cents
+        elif setting in ('quiet_from', 'quiet_until') and re.fullmatch(state.CLOCK, str(value)):
+            state.save_config(**{setting: value})
         elif setting == 'startup' and isinstance(value, bool):
             from friday import startup
             startup.enable() if value else startup.disable()
@@ -199,11 +210,66 @@ class Asked:
         sarvam.save_key(str(key))
         self._app._look_again()
 
-    def today(self):
-        return {'counts': today_counts(_log()), 'reminders': [[time.strftime('%d %b, %H:%M', time.localtime(at)), text] for at, text in reminders.waiting()]}
+    def counts(self):
+        return today_counts(_log())
+
+    # The day
+
+    def finished(self, which):
+        """[[day, [[time, project, words]]]], the newest first."""
+        found = diary.finished(which) if which in ('today', 'yesterday', 'week') else []
+        lines = [(day, [re.fullmatch(r'(\d\d:\d\d) \[(.*?)\] (.*)', line) for line in noted]) for day, noted in found]
+        return [[day, [list(line.groups()) for line in reversed(noted) if line]] for day, noted in reversed(lines)]
+
+    def reminders(self):
+        return {'waiting': [[time.strftime('%a %d %b, %H:%M', time.localtime(at)), text, every] for at, text, every in reminders.waiting()], 'last': reminders.last_said()}
+
+    def remind(self, at, text, every):
+        if not re.fullmatch(state.CLOCK, str(at)) or reminders.add(str(at), str(text), str(every)) is None:
+            return 'That is not possible. Give a time and a few words.'
+
+    def snooze(self):
+        return 'I will say it again in ten minutes.' if reminders.snooze() else 'There is nothing to repeat.'
 
     def forget_reminder(self, text):
         reminders.forget(str(text))
+
+    # Words
+
+    def remember_word(self, wrong, right):
+        if not heard.remember(str(wrong), str(right)):
+            return 'Give two different words: what is written, and what you say.'
+        self._app._look_again()
+
+    def forget_word(self, wrong):
+        heard.forget(str(wrong))
+        self._app._look_again()
+
+    # Help
+
+    def just_missed(self):
+        return [[when, time.strftime('%H:%M:%S', time.localtime(when / 1000))] for when in missed.lately()]
+
+    def was_me(self, when):
+        return LEARNED.get(missed.that_was_me(when) if type(when) is int and when in missed.lately() else 'gone', LEARNED['failed'])
+
+    def check(self):
+        """In a program of its own, because it opens the microphone."""
+        try:
+            done = subprocess.run(state.python('command', 'check', '--json'), stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+            return json.loads(done.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            state.log(f'the check failed: {type(error).__name__}')
+            return [['The check', False, 'It did not finish. Ask Claude why I am not working.']]
+
+    def backup(self):
+        """You choose the folder here and type the password in a terminal of your own, where neither this page nor Claude can see it."""
+        import webview
+        chosen = self._app.windows['window'].create_file_dialog(webview.FileDialog.FOLDER)
+        if chosen:
+            folder = chosen if isinstance(chosen, str) else chosen[0]
+            subprocess.Popen(state.python('command', 'backup', '--stay', '--', folder), cwd=state.ROOT, close_fds=True, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            return 'Type a password in the black window.'
 
     def forget_note(self, note):
         style.forget(str(note))

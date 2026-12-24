@@ -2,7 +2,25 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, late afternoon
+## 24 December 2026, evening
+
+**New**
+- The app's Help page: "That was me" teaches Friday a call that it just missed, and "Is everything all right?" checks the microphone, the name, your voice, Claude Code and the
+  voice service. Also `friday check`.
+- The app's Today page: what was finished, by project, and your reminders, which you can now also add there.
+- Reminders that come again: every day, on weekdays, every week. "Snooze" says the last one again in ten minutes.
+- Quiet hours: `friday quiet 22:00-07:00`, or on the General page.
+- The words that are heard wrongly can be seen, added and deleted on the People page, and a backup can be started on the Privacy page.
+- Four skills for Claude in `.claude/skills`: setup, diagnose, change, release.
+- GitHub runs all tests after every push.
+
+**Fixed**
+- "Almost woke up" was also written down when Friday did wake up a moment later.
+
+**Tidier**
+- The two largest program files are split: `speaking.py`, `teaching.py` and `upkeep.py` are new. Two tools: `tools/run_tests.py` and `tools/pictures.py`.
+
+## 24 December 2026, late afternoon (`18ab179`)
 
 **New**
 - "Cancel that" stops what Claude is doing.

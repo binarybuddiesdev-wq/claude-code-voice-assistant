@@ -1,6 +1,6 @@
 # When something does not work
 
-Start with `friday status` in a new PowerShell window. It shows whether Friday is on, and its last messages say what happened.
+Start with the Help page of the app, or `friday check`: it looks at every part and says what to do. Then `friday status` in a new PowerShell window. It shows whether Friday is on, and its last messages say what happened.
 The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words that you said.
 
 ## What the tones mean
@@ -15,13 +15,14 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 
 | What happens | What to do |
 |---|---|
-| It does not wake up, and the log says `almost woke up` | `friday sensitivity easy`, or record the name afresh: `friday name "Friday" --again` |
+| It does not wake up, and the log says `almost woke up` | Press "That was me" on the app's Help page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "Friday" --again` |
 | It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Friday" |
 | Your words appear in the input box but are not sent, and the log says `that was not a voice I know` | Friday was not sure that it was you. It says so and listens again. Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
 | Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
 | `the active window changed while you were speaking` | Stay in the Claude Code window until you finish |
 | `Claude Code may still be recording` | You were typing in another window, so Friday did not take the keyboard away. Go to Claude Code and press Escape if you see the red REC |
 | `a permission question came while you were speaking` | Answer it on the screen, then say your message again |
+| It does not tell you about finished work | Are these your quiet hours? `friday quiet off` |
 | Words are spelled wrongly | Tell Claude what you really said: it remembers the word for the next time (`friday heard` lists them). In private mode also try `friday private off`: Claude Code's own voice input is more exact |
 | `something sounded like my name, but not in your voice; ignored` | Usually a television or another person. Was it you? Call again within ten seconds, the second call always counts. If it happens often: `friday me` |
 | `the active window is not running Claude Code` | Open Claude Code first |

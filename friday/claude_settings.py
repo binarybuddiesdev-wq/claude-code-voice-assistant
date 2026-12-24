@@ -58,6 +58,17 @@ def _write(path, settings, keep_old=True):
     write_atomic(path, json.dumps(settings, indent=2, ensure_ascii=False) + '\n', lasting=True)
 
 
+def read(path=SETTINGS):
+    return _read(path)
+
+
+def connected(settings):
+    """Whether every event leads to this very folder, with a Python that is there."""
+    def ours(event):
+        return [hook for group in settings.get('hooks', {}).get(event, []) for hook in group.get('hooks', []) if _is_ours(hook)]
+    return all(any(str(SCRIPT) in hook['args'] and Path(hook['command']).exists() for hook in ours(event)) for event in EVENTS)
+
+
 def _yours(settings, previous):
     """Your own voice setting. It is in the file `previous` as long as Friday's is in its place."""
     return json.loads(previous.read_text(encoding='utf-8'))['voice'] if previous.exists() else settings.get('voice')

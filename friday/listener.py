@@ -1,8 +1,5 @@
-"""The background program: listens for the wake phrase and speaks the queued replies."""
-import itertools
-import json
+"""The background program: listens for the wake phrase and to you. Its speaking half is in speaking.py."""
 import queue
-import random
 import subprocess
 import sys
 import threading
@@ -11,32 +8,25 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import answers, claude_settings, live, reminders, state, stt, tuning, voice, window
-from friday.languages import LANGUAGES
+from friday import answers, claude_settings, live, missed, state, stt, tuning, voice, window
 from friday.progress import Progress
 from friday.speaker import CLEARLY_OTHER, STILL_YOU, TalkingOver, learn_from, load_owner, tones_known
+from friday.speaking import FORGOTTEN, STILL_WORKING, Speaking, Varied
+from friday.state import open_questions, question_times
 from friday.turn import Turn
-from friday.wake import RATE, SURE_WHEN_TINY, Conversation, Speech, learn_template, listen_for_names
+from friday.wake import RATE, SURE_WHEN_TINY, Conversation, Speech, learn_confirmed, learn_template, listen_for_names
 
 BLOCK = RATE // 10
 SENSITIVITY = {'easy': 0.04, 'normal': 0.0, 'strict': -0.06}
-ECHO_SECONDS = 0.2      # the speakers and the room are still sounding just after playback
 ECHO_AFTER_COMMAND = 0.6   # the same for speech from a command, whose end is noticed a little later
-SEND_NOW_AFTER, SEND_NOW_UNTIL = 0.5, 10   # seconds after your message: Claude Code must have taken it in first
-STILL_WORKING = 60, 120, 180, 240, 300, 300, 300, 300   # seconds without a word from Claude until Friday says that it goes on, each time
-ON_IT_SECONDS = 3       # a quick answer needs no "I'm on it"
 SHORT_ANSWER = 4        # seconds of speech; Claude Code does not send fewer than three words by itself
 TRANSCRIPT_SECONDS = 2.5
 LEARN_SECONDS, LEARN_AGAIN = 8, 180
-SPEED_STEP, FASTEST = 12, 48
-QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
-ANSWER_SECONDS = 9      # to say yes or no to a permission question
 LOAD_SECONDS = 60       # until speech-to-text is in memory
 OPEN_TRIES = 3          # the widget is not opened again and again when it cannot start
 ASLEEP = 5              # seconds without the clock and the sound moving together: the laptop slept
 SILENT, SILENT_AGAIN = 10, 60   # seconds of digital silence, which no working microphone gives, until it is opened again
 STUCK = 60              # a voice that made no progress for so long will not go on
-FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
 
 
 def microphone(blocks):
@@ -55,50 +45,11 @@ def in_background(work, *details):
     threading.Thread(target=run, daemon=True).start()
 
 
-CLAUDE_TAKES_IT_BACK = 0.6   # seconds until Claude Code has dropped the words "cancel that" themselves
 TRIED_LATELY = 120   # seconds in which a message that was not taken counts as a first try of the next one
 CARRIED_ON = 25       # pieces of sound after a message was sent in which going on means that it was sent too early
-REMINDERS_EVERY = 1  # seconds
-SOFTER = 0.6         # how loud Friday speaks late in the evening and at night
 
 
-class Varied:
-    """Picks a sentence, each one once before any comes again and never the same twice in a row."""
-
-    def __init__(self):
-        self.left, self.last = {}, {}
-
-    def pick(self, choices):
-        key = tuple(choices)
-        if not self.left.get(key):
-            self.left[key] = random.sample(key, len(key))
-            if len(key) > 1 and self.left[key][-1] == self.last.get(key):
-                self.left[key].reverse()
-        self.last[key] = self.left[key].pop()
-        return self.last[key]
-
-
-def open_questions(kinds=('asked', 'shown', 'voice')):
-    """Claude Code windows where a permission question may be on the screen."""
-    found = []
-    for file in state.ASKING.glob('*'):
-        if state.question_kind(file) in kinds:
-            found.append(file)
-    return found
-
-
-def question_times():
-    """When each open question was last marked, to notice the ones that come while you speak."""
-    found = {}
-    for file in open_questions():
-        try:
-            found[file] = file.stat().st_mtime_ns
-        except OSError:   # answered at this moment
-            pass
-    return found
-
-
-class Listener:
+class Listener(Speaking):
     def __init__(self):
         self.missed, self.from_elsewhere = [], False   # when your messages were not taken; whether you called from another program
         self.target, self.interrupted, self.speaking = None, threading.Event(), threading.Event()
@@ -108,6 +59,7 @@ class Listener:
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
         self.varied, self.reminded = Varied(), 0.0
+        self.just_missed = missed.JustMissed()
         self.after_sending = None   # the sound just after a message was sent, see watch_for_more
         self.widget, self.opened, self.look_at = None, 0, 0.0   # its program, how often it was opened, the next check_up
         self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
@@ -352,6 +304,13 @@ class Listener:
             state.log('learned from the way you just called')
             self.loaded = None  # load again before the next message
 
+    def learn_what_you_say_was_you(self, call):
+        result = learn_confirmed(call)
+        if result == 'learned':
+            state.log('learned from a call that you said was yours')
+            self.loaded = None
+        return result
+
     def learn_voice(self, owner, audio):
         speech = Speech()
         blocks = [audio[i:i + BLOCK] for i in range(0, len(audio) - BLOCK + 1, BLOCK)]
@@ -359,176 +318,6 @@ class Listener:
         if spoken and learn_from(owner.voices, np.concatenate(spoken)):
             state.log(f'learned a little more about your voice; it knows {tones_known()} of your tones now')
             self.loaded = None
-
-    # Speaking to you
-
-    def next_item(self):
-        """What to say next as (audio pieces, whether to listen afterwards), or None."""
-        entry = LANGUAGES[self.config['language']]
-        waiting = sorted(state.QUEUE.glob('*.json'))
-        if waiting:
-            text = waiting[0].read_text(encoding='utf-8')
-            state.remove(waiting[0])   # first of all: a damaged one must not come again and again
-            item = json.loads(text)
-            if 'command' in item:
-                return self.obey(item['command'], bool(item.get('working')))
-            if 'question' in item:
-                too_late = str(item['reply']).isdigit() and time.time_ns() - int(item['reply']) > (QUESTION_SECONDS * 10 ** 9)
-                if not str(item['reply']).isdigit():
-                    return None
-                if self.answers is None or too_late:
-                    self.reply('none', item['reply'])
-                    return None
-                return self.ask(item, voice.phrase(entry[item['question']], self.config)), False
-            if 'text' in item:
-                if self.sent_at:
-                    state.log(f'answered after {time.monotonic() - self.sent_at:.0f} s')
-                    self.sent_at = None
-                state.write_atomic(state.LAST, item['text'])
-                return voice.synthesize(item['text'], self.config), True
-            self.again = bool(item.get('again'))
-            return iter([voice.phrase(entry[item['phrase']], self.config)]), self.again
-        try:
-            due = time.time() - state.ON_IT.stat().st_mtime >= ON_IT_SECONDS
-        except FileNotFoundError:
-            due = False
-        if due:
-            state.remove(state.ON_IT)
-            return iter([voice.phrase(self.varied.pick(entry['on_it']), self.config)]), False
-        if time.monotonic() - self.reminded >= REMINDERS_EVERY and not state.PAUSED.exists():
-            self.reminded = time.monotonic()
-            if reminder := reminders.due():
-                state.log('a reminder was due')
-                return voice.synthesize(entry['reminder'].format(text=reminder), self.config), False
-        news = self.progress.news() if self.config['updates'] else None
-        if news:
-            return voice.synthesize(news, self.config), False
-        return (iter([voice.phrase(self.varied.pick(entry['still_working']), self.config)]), False) if self.config['updates'] and self.takes_long() else None
-
-    def takes_long(self):
-        """Whether you have been waiting for a spoken answer without hearing anything, so that silence never looks like a failure."""
-        if state.PAUSED.exists() or open_questions():
-            return False
-        began = 0
-        for turn in state.TURNS.glob('*'):
-            try:
-                began = max(began, turn.stat().st_mtime)
-            except OSError:
-                pass
-        waited = time.time() - began
-        told, times = self.assured if self.assured[0] == began else (began, 0)
-        if waited > FORGOTTEN or times >= len(STILL_WORKING):
-            return False
-        if min(waited, time.monotonic() - self.said_at) < STILL_WORKING[times]:
-            return False
-        self.assured = told, times + 1
-        state.log(f'no answer for {waited:.0f} s; said that it is still working')
-        return True
-
-    def send_now(self):
-        """Claude Code keeps a message until its present step is over. This makes it read yours at once; a running command goes on in the background."""
-        try:
-            age = time.time() - state.SEND_NOW.stat().st_mtime
-        except OSError:
-            return
-        if age < SEND_NOW_AFTER:
-            return
-        ready = window.claude_window() == self.target and self.target and not open_questions() and not self.conversation.capturing
-        if ready or age > SEND_NOW_UNTIL:
-            state.remove(state.SEND_NOW)
-        if ready:
-            state.log('Claude was busy; asked it to read your message now' if window.press_with_control('X', 'S') else 'Windows refused the keys for "send now"')
-
-    def ask(self, item, audio):
-        yield audio
-        voice.tone(880, 1175)   # your turn
-        self.answers.reset()
-        self.answer_time, self.question = ANSWER_SECONDS, item['reply']
-
-    @staticmethod
-    def reply(answer, name):
-        state.write_atomic(state.ANSWERS / name, answer)
-
-    def hear_answer(self, block):
-        """Your yes or no. The question on the screen stays open when neither is heard."""
-        answer = self.answers.heard_in(block)
-        self.answer_time -= len(block) / RATE
-        if answer or self.answer_time <= 0:
-            state.log(f'your answer to the permission question: {answer or "not heard"}; {self.answers.details()}')
-            self.reply(answer or 'none', self.question)
-            voice.tone(*{'yes': (880, 1175), 'no': (440, 330)}.get(answer, (300,)))
-            self.question = None
-            self.conversation.wake.reset()
-
-    def cancel_work(self, working):
-        """Escape stops Claude, as if you had pressed it. Only in the window you just spoke to, and never into a question."""
-        time.sleep(CLAUDE_TAKES_IT_BACK)
-        if not working or open_questions() or window.claude_window() != self.target:
-            return False
-        state.log('you cancelled the work')
-        self.sent_at = None
-        return window.press(window.VK_ESCAPE)
-
-    def obey(self, command, working=False):
-        entry, answer, listen = LANGUAGES[self.config['language']], 'okay', True
-        if command == 'repeat':
-            if state.LAST.exists():
-                return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
-            answer = 'nothing_to_repeat'
-        elif command == 'cancel':
-            answer = 'cancelled' if self.cancel_work(working) else 'nothing_to_cancel'
-        elif command == 'settings':
-            subprocess.Popen(state.python('app', 'open', window=True), cwd=state.ROOT, close_fds=True)
-            listen = False
-        elif command == 'sleep':
-            answer, listen = 'sleeping', False
-        elif command == 'off':
-            answer, listen, self.leaving = 'switched_off', False, True
-        elif command in ('slower', 'faster', 'normal_speed'):
-            change = {'slower': -SPEED_STEP, 'faster': SPEED_STEP, 'normal_speed': -self.config['speed']}[command]
-            self.config = state.save_config(speed=max(-FASTEST, min(FASTEST, self.config['speed'] + change)))
-        elif command in ('me', 'friends', 'everyone'):
-            state.save_config(listen_to=command)
-        return iter([voice.phrase(entry[answer], self.config)]), listen
-
-    def speak_forever(self):
-        me = self.speaker = object()
-        while self.speaker is me:   # otherwise another one took over, see check_up
-            if self.conversation.capturing or self.question:
-                time.sleep(0.05)
-                continue
-            try:
-                item = self.next_item()
-                if item is None:
-                    time.sleep(0.05)
-                    continue
-                pieces, listen = item
-                first = next(pieces, np.zeros(0, dtype=np.float32))
-                while self.conversation.capturing:
-                    time.sleep(0.05)
-                self.interrupted.clear()
-                self.talking_over.reset()
-                self.progressed = self.said_at = time.monotonic()
-                self.speaking.set()
-                softer = SOFTER if state.is_late() else 1
-                to_the_end = voice.play((piece * softer for piece in itertools.chain([first], pieces)), self.interrupted,
-                                        self.sounded)
-                time.sleep(ECHO_SECONDS)
-                if listen or not to_the_end:
-                    self.reply_finished.set()
-            except Exception as error:
-                state.log(f'could not speak: {error!r}')
-                voice.tone(300, 300)
-            finally:
-                if self.speaker is me:
-                    self.speaking.clear()
-                if self.leaving:   # also when the goodbye could not be spoken
-                    state.remove(state.WANTED)
-                    state.write_atomic(state.STOP, '')
-
-    def sounded(self, level, pitches):
-        self.progressed = time.monotonic()
-        self.live.show('speaking', level, pitches)
 
     def check_up(self):
         """Every few seconds: nothing that went wrong may leave Friday deaf or silent for good."""
@@ -580,6 +369,8 @@ class Listener:
             state.remove(state.HUSH)
             self.interrupted.set()
             self.talking = False
+        if state.MINE.exists():
+            self.just_missed.answer(self.learn_what_you_say_was_you)
         self.send_now()
         if time.monotonic() > self.look_at:
             self.look_at = time.monotonic() + 3
@@ -734,6 +525,7 @@ class Listener:
         if wake.near_miss and wake.closest > wake.threshold + 0.15:
             state.log(f'almost woke up (distance {wake.near_miss:.2f}, limit {wake.threshold:.2f})')
             wake.near_miss = None
+            self.just_missed.add(wake.missed[-1][1])
 
 
 def hand_over_space(on):
@@ -756,7 +548,7 @@ def main():
     if lock is None:
         return
     listener = None
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH, state.SEND_NOW):
+    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH, state.SEND_NOW, state.NEAR, state.MINE):
         state.remove(old)
     for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):
@@ -778,7 +570,7 @@ def main():
     finally:
         if listener:
             listener.live.end()
-        for mark in (state.STOP, state.PAUSED):
+        for mark in (state.STOP, state.PAUSED, state.NEAR):
             state.remove(mark)
         hand_over_space(False)
         lock.close()

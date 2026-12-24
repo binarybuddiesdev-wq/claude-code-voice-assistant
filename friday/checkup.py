@@ -1,0 +1,92 @@
+"""Is everything all right? Each part is looked at by itself, and each problem comes with what to do about it. Sends nothing."""
+import socket
+import time
+
+from friday import claude_settings, state
+
+LISTEN_SECONDS, TOO_QUIET = 2, 0.0005
+WENT_WRONG = ('failed:', 'because of an error', 'could not', 'problem while listening', 'is damaged')
+SERVICES = {'Microsoft': 'speech.platform.bing.com', 'Sarvam': 'api.sarvam.ai'}
+
+
+def microphone():
+    import queue
+    from friday.listener import microphone as opened
+    blocks = queue.Queue()
+    try:
+        with opened(blocks):
+            sound = [blocks.get(timeout=3) for _ in range(LISTEN_SECONDS * 10)]
+    except Exception:
+        return False, 'It could not be opened. Plug it in, or allow it in Windows: Settings, Privacy, Microphone, desktop apps.'
+    loudest = max(float(abs(block).max()) for block in sound)
+    if not loudest:
+        return False, 'It gives no sound at all. Look for a mute key on the laptop, and in Windows under Settings, System, Sound.'
+    return True, 'Works, but it is very quiet here. If I hear you badly, raise its volume in Windows.' if loudest < TOO_QUIET else 'Works.'
+
+
+def name():
+    from friday import wake
+    try:
+        known = len(wake.load_templates())
+    except Exception:
+        return False, 'The recordings of my name are damaged. Teach me the name again on the Names page.'
+    return (True, f'I know it from {known} recordings of yours.') if known else (False, 'Teach me a name on the Names page.')
+
+
+def your_voice():
+    from friday import speaker
+    if not speaker.VOICEPRINT.exists():
+        return False, 'I do not know your voice, so anybody can talk to me. Teach me on the People page.'
+    try:
+        speaker.load_owner('me')
+    except Exception:
+        return False, 'What I know about your voice is damaged. Teach me again on the People page.'
+    return True, 'I know it.' if state.load_config()['listen_to'] != 'everyone' else 'I know it, but you let me listen to everyone.'
+
+
+def claude_code():
+    try:
+        settings = claude_settings.read()
+    except (OSError, ValueError):
+        return False, 'Its settings file cannot be read. The guide "When something does not work" says how to bring back a backup.'
+    if not claude_settings.connected(settings):
+        return False, 'I am not connected to it. Double-click install.cmd in my folder, then open Claude Code again.'
+    if state.is_running() and not state.load_config()['private'] and not (settings.get('voice') or {}).get('enabled'):
+        return False, 'Its voice input is off. Turn me off and on again.'
+    return True, 'Connected.'
+
+
+def speaking():
+    from friday import offline, sarvam
+    config = state.load_config()
+    if config['local_voice']:
+        return (True, 'With the voice on this computer.') if offline.can_speak(config['language']) else (False, 'There is no voice on this computer for this language. Switch "Speak without internet" off.')
+    service = 'Sarvam' if sarvam.is_one(config['voice']) else 'Microsoft'
+    try:
+        socket.create_connection((SERVICES[service], 443), 5).close()
+    except OSError:
+        return False, f'The voice service of {service} cannot be reached. Check the internet; until then the plainer voice on this computer speaks, where there is one.'
+    return True, f'The voice service of {service} can be reached.'
+
+
+def lately():
+    """Only how many: the log itself can hold details that are nobody else's business."""
+    since, found = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 86400)), 0
+    if state.LOG.exists():
+        found = sum(line[:19] >= since and any(words in line for words in WENT_WRONG) for line in state.LOG.read_text(encoding='utf-8', errors='replace').splitlines())
+    return (True, 'Nothing went wrong in the last 24 hours.') if not found else (None, f'{found} small {"problem" if found == 1 else "problems"} in the last 24 hours. If something bothers you, ask Claude why I am not working.')
+
+
+PARTS = {'Microphone': microphone, 'My name': name, 'Your voice': your_voice, 'Claude Code': claude_code, 'Speaking': speaking, 'Lately': lately}
+
+
+def everything():
+    """[title, True | False | None for a remark, words]"""
+    found = []
+    for title, look in PARTS.items():
+        try:
+            found.append([title, *look()])
+        except Exception as error:   # one part that cannot be looked at must not hide the others
+            state.log(f'the check of "{title}" failed: {error!r}')
+            found.append([title, False, 'This could not be checked. Ask Claude why I am not working.'])
+    return found

@@ -1,7 +1,7 @@
 """Words that speech-to-text often gets wrong for you, and what you really said. Claude adds them when you correct it. Standard library only."""
 import json
 
-from friday.state import HOME, write_atomic
+from friday.state import HOME, one_at_a_time, write_atomic
 
 FILE = HOME / 'misheard.json'
 MOST, LONGEST = 60, 60
@@ -25,13 +25,15 @@ def remember(wrong, right):
     wrong, right = clean(wrong), clean(right)
     if not wrong or not right or wrong.lower() == right.lower():
         return False
-    known = {key: value for key, value in words().items() if key.lower() != wrong.lower()}
-    write_atomic(FILE, json.dumps(dict([*known.items(), (wrong, right)][-MOST:]), ensure_ascii=False, indent=2) + '\n')
+    with one_at_a_time():   # Claude and the window may both add a word
+        known = {key: value for key, value in words().items() if key.lower() != wrong.lower()}
+        write_atomic(FILE, json.dumps(dict([*known.items(), (wrong, right)][-MOST:]), ensure_ascii=False, indent=2) + '\n')
     return True
 
 
 def forget(wrong):
-    known = words()
-    kept = {key: value for key, value in known.items() if key.lower() != clean(wrong).lower()}
-    write_atomic(FILE, json.dumps(kept, ensure_ascii=False, indent=2) + '\n')
+    with one_at_a_time():
+        known = words()
+        kept = {key: value for key, value in known.items() if key.lower() != clean(wrong).lower()}
+        write_atomic(FILE, json.dumps(kept, ensure_ascii=False, indent=2) + '\n')
     return len(kept) < len(known)

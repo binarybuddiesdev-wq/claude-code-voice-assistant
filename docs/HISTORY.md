@@ -33,6 +33,9 @@
     10 times and the voice check stopped 7. Two of the others passed because a second call within ten seconds always counts, which stays, so that you are
     never locked out. Very clear calls no longer pass in any voice. The wait after your last word went from about 1.6 to 1.2 seconds, and
     grows by itself when it cuts you off. New: "cancel that", reminders, what was finished today, and a locked backup.
+18. **Help, Today, skills.** The log showed 305 "almost woke up" in two days, but only 21 of them within ten seconds before a real call, so most were noise and
+    a looser wake word would have been wrong. Instead you can say "that was me". The voice check was looked at in the same way and left alone: of 37 messages refused, the five close to your
+    voice were all from before the noon change of 24 December. The two refused after it had 0.36 and 0.22, and your own usually have 0.67 or more.
 
 ## Tried and dropped
 

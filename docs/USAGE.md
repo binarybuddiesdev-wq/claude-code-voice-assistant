@@ -48,9 +48,20 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 - **"Cancel that"** (or "క్యాన్సిల్ చెయ్యి", "పని ఆపు"): call Friday, then say only this. It presses Escape for you, so Claude stops. What Claude had already changed stays changed.
   Only your own voice can do it, only in the window you are talking to, and not while a permission question is open.
 - **"Remind me in 20 minutes to check the tests"**: Claude notes it and Friday says it aloud once, at that time. If Friday is off or paused then, it says it when it is on again.
-  See and delete reminders on the History page or with `friday remind`.
+  "Every day at nine", "on weekdays" or "every week" works, too. Days on which Friday was off are not made up for: it says it once and goes on.
+- **"Snooze"** (or "remind me again", "మళ్ళీ గుర్తు చెయ్యి"): the last reminder once more in ten minutes. For another time, say it: "remind me again in half an hour".
+  Add, see and delete reminders on the app's Today page or with `friday remind`.
 - **"What did we finish today?"**: Claude looks at what the spoken answers of all your Claude Code windows reported, kept for a week. Work you only typed is not in it, unless Friday spoke the answer.
+  The Today page of the app shows the same, by project.
 - **Wrong wake-ups**: the History page says how often Friday woke up today, how often for nothing, and how often it kept quiet for another voice.
+- **Quiet hours** (General page, or `friday quiet 22:00-07:00`): then Friday speaks only to answer you, and for your reminders. No news during long work, and nothing about work you typed.
+
+## When it did not hear you
+
+- **"That was me"**: the app's Help page lists the sounds of the last ten minutes that were almost the name. Press the button beside the one that was you, and Friday learns it.
+  It refuses a sound that is too different from your recordings, or that ordinary talk comes close to. Leave a television's sounds alone.
+- **"Is everything all right?"**, on the same page, or `friday check`: looks at the microphone, the name, your voice, Claude Code and the voice service, and says what to do.
+  It opens the microphone for two seconds, also while Friday is off, and sends nothing.
 
 ## It gets used to you
 
@@ -61,7 +72,7 @@ With "Keep learning my voice and my way of talking" on (People page; it is on un
   you, just call again within ten seconds: the second call always counts.
 - **Your pauses:** if you often go on talking after a message was sent, it waits longer, up to twice as long, and slowly gets quicker again when that stops.
 - **Your words:** when speech-to-text writes a word wrong, correct Claude once ("not X, I said Y") and it is remembered. `friday heard` lists these words,
-  `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it.
+  `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it. They are on the People page, too.
 - **Your style:** Claude notes your slang, favourite words and how you like answers, for example short or detailed. You can say it, too: "remember that I like short answers".
   See and delete the notes on the People page, or with `friday style` and `friday style --forget "the note"` (or `everything`).
 - **Your mood:** Claude judges it from your words together with a few signs: you speak faster, louder, softer, higher or lower than usual, or had to say something again.
@@ -98,9 +109,11 @@ In any new terminal, or ask Claude to do it for you.
 | `friday replies voice` / `always` / `never` | When to speak |
 | `friday heard` | Words that speech-to-text gets wrong for you |
 | `friday style` | What is known about how you talk and like your answers |
-| `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` (or `everything`) removes |
+| `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` (or `everything`) removes. `--every day`, `weekday` or `week` repeats it, `--snooze 10` says the last one again |
+| `friday quiet 22:00-07:00` / `on` / `off` | Hours in which Friday speaks only to answer you, and for reminders |
+| `friday check` | Look for problems, with what to do about each |
 | `friday finished today` / `yesterday` / `week` | What the spoken answers reported; `friday finished --forget` deletes it |
-| `friday backup D:\` / `friday restore "D:\friday-....backup"` | Your names, voices, notes and settings in one file locked with a password; and back, on this or another computer |
+| `friday backup D:\` / `friday restore "D:\friday-....backup"` | Your names, voices, notes and settings in one file locked with a password; and back, on this or another computer. The Privacy page has a button for the backup |
 | `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |

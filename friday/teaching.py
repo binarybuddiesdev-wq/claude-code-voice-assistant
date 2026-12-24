@@ -1,0 +1,294 @@
+"""The commands with which you teach Friday: names, voices, and your yes and no. Guided by voice, so they also work when Claude runs them for you."""
+import os
+import queue
+import sys
+import time
+
+from friday import identity, state
+from friday.languages import LANGUAGES
+
+TAKES = 3
+LEARN_SECONDS = 20
+
+
+def record_take():
+    """One spoken phrase, or None when nothing was said for six seconds."""
+    import numpy as np
+    from friday.listener import microphone
+    from friday.wake import RATE, Speech
+    blocks, speech, heard, spoke, quiet = queue.Queue(), Speech(), [], False, 0
+    with microphone(blocks):
+        for _ in range(60):
+            block = blocks.get(timeout=5)
+            heard.append(block)
+            if speech.active(block):
+                spoke, quiet = True, 0
+            elif spoke:
+                quiet += len(block) / RATE
+                if quiet > 0.6:
+                    break
+    return np.concatenate(heard) if spoke else None
+
+
+def name(phrase, again=False):
+    """Changes the wake word. The names before it stop working but stay in the list, so going back needs no recording."""
+    from friday import wake
+    phrase = saved_or_learned(phrase, again)
+    wake.use_saved(phrase)
+    wake.forget_extra_names()
+    state.save_config(wake_phrase=phrase, also_called=[])
+    title = follow_name()
+    print(f'Done. The wake phrase is now "{phrase}". In the Start menu: {title}.\nSaved names: {", ".join(wake.saved_names().values())}')
+    speak_aloud('name_learned', name=phrase)
+
+
+def follow_name():
+    """The icon and the Start menu take the new name. A problem there must not stop the name itself."""
+    try:
+        return identity.follow_name()
+    except Exception as error:
+        state.log(f'the Start menu could not follow the name: {error!r}')
+        return 'as before'
+
+
+def also(phrase, again=False):
+    """Adds one more name; the others keep working."""
+    from friday import wake
+    if not wake.TEMPLATES.exists():
+        sys.exit('Teach me my first name: friday name "Hey Friday"')
+    phrase = saved_or_learned(phrase, again)
+    if phrase == state.load_config()['wake_phrase']:
+        sys.exit(f'I already answer to "{phrase}".')
+    wake.use_saved(phrase, extra=True)
+    others = [other for other in state.load_config()['also_called'] if other.lower() != phrase.lower()]
+    config = state.save_config(also_called=[*others, phrase])
+    print(f'Done. I answer to "{state.names(config)}".')
+    speak_aloud('name_learned', name=phrase)
+
+
+def saved_or_learned(phrase, again):
+    from friday import wake
+    wake.keep_current_names(state.load_config())
+    saved = wake.find_saved(phrase)
+    if saved and not again:
+        print(f'"{saved}" is in the list, so no recording is needed. To record it afresh, add --again.')
+        return saved
+    phrase, templates = learn_name(phrase)
+    if saved:  # what was learned from the old recordings goes with them
+        (wake.NAMES / 'learned' / wake.file_name(phrase)).unlink(missing_ok=True)
+    wake.keep_name(phrase, templates)
+    return phrase
+
+
+def names():
+    from friday import wake
+    config = state.load_config()
+    wake.keep_current_names(config)
+    for saved in wake.saved_names().values():
+        print(('* ' if saved in (config['wake_phrase'], *config['also_called']) else '  ') + saved)
+    print('* = I answer to it now. Go back to another one with: friday name "..."')
+
+
+def not_called(phrase):
+    from friday import wake
+    names = state.load_config()['also_called']
+    kept = [other for other in names if other.lower() != phrase.strip().lower()]
+    if len(kept) == len(names):
+        sys.exit(f'Extra names: {", ".join(names) or "none"}. The first name is changed with: friday name')
+    wake.keep_current_names(state.load_config())
+    for file in (wake.extra_name_file(phrase), wake.learned_file(wake.extra_name_file(phrase))):
+        file.unlink(missing_ok=True)
+    print(f'I answer to "{state.names(state.save_config(also_called=kept))}".')
+
+
+def learn_name(phrase, request='learn_name'):
+    """Records a name three times. Guided by voice, so it also works when Claude runs it for you."""
+    from friday import voice, wake
+    phrase = ' '.join(phrase.split())
+    if not phrase:
+        sys.exit('Give a name, for example: friday name "Hey Jarvis"')
+    was_paused = state.PAUSED.exists()
+    if not was_paused:
+        state.write_atomic(state.PAUSED, str(os.getpid()))
+    try:
+        print(f'After each tone, say "{phrase}" once, the way you will normally say it. {TAKES} times.')
+        speak_aloud(request, name=phrase, times=TAKES)
+        takes, templates, attempts = [], None, 0
+        while not templates and attempts < TAKES * 3:
+            attempts += 1
+            time.sleep(0.4)
+            voice.tone(880)
+            time.sleep(0.25)
+            audio = record_take()
+            template = wake.make_template(audio) if audio is not None else None
+            if audio is None:
+                print('  I heard nothing.')
+            elif template is None:
+                print(f'  That was too short or too long ({len(wake.spoken_part(audio)) / wake.RATE:.1f} s). Say only the name.')
+            else:
+                alike = takes == [] or any(wake.agree(template, [other]) for other in takes)
+                takes.append(template)
+                templates = wake.matching(takes, TAKES)
+                print('  Good.' if alike else '  That sounded different from the ones before.')
+                if alike:
+                    continue
+            voice.tone(300)
+            time.sleep(0.3)
+        if not templates:
+            speak_aloud('name_failed' if request == 'learn_name' else 'voice_too_short')
+            sys.exit(f'I did not hear {TAKES} takes that sound alike.' + (' The old name still works.' if request == 'learn_name' else ''))
+        return phrase, templates
+    finally:
+        if not was_paused:
+            state.PAUSED.unlink(missing_ok=True)
+
+
+def learn_answers():
+    """Your own yes and no, for small permission questions."""
+    from friday import answers, speaker
+    if not speaker.VOICEPRINT.exists():
+        sys.exit('I need to know your own voice first: friday me')
+    if answers.known():
+        answers.forget()
+    for kind, words in zip(answers.KINDS, ('Yes, allow it', 'No, stop there')):
+        if not answers.files()[kind].exists():   # after a failed "no" the "yes" is not asked for again
+            answers.save({kind: learn_name(words, 'learn_answer')[1]})
+    if answers.too_similar(*answers.load()):
+        answers.forget()
+        speak_aloud('answers_alike')
+        sys.exit('Your yes and no sounded alike, so nothing was saved. Try again: friday answers')
+    state.save_config(voice_answers=True)
+    print('Done. Small permission questions can now be answered with "Yes, allow it" or "No, stop there".')
+    speak_aloud('answers_learned')
+
+
+def me():
+    """Learns your voice, so that other people are ignored."""
+    from friday import speaker, tuning
+    learn_voice('learn_voice', speaker.VOICEPRINT)
+    for learned in (speaker.LEARNED, tuning.FILE):   # it belongs to the recording before
+        learned.unlink(missing_ok=True)
+    state.save_config(listen_to='me')
+    print('Done. From now on only your voice counts. To undo: friday listen everyone')
+    speak_aloud('voice_learned')
+
+
+def friend(name):
+    """Learns a friend's voice, so that they can talk to Friday too."""
+    from friday import speaker
+    file = speaker.friend_file(name)
+    if not file or name.strip().lower() == 'me':
+        sys.exit('Give a name, for example: friday friend "Ravi"')
+    if not speaker.VOICEPRINT.exists():
+        sys.exit('I need to know your own voice first: friday me')
+    learn_voice('learn_friend', file, name=file.stem)
+    state.save_config(listen_to='friends')
+    print(f'Done. I now listen to you and: {", ".join(speaker.friends())}. Only you again: friday listen me')
+    speak_aloud('friend_learned', name=file.stem)
+
+
+def forget(name):
+    from friday import speaker
+    file = speaker.friend_file(name)
+    if not file or not file.exists():
+        sys.exit(f'I do not know that voice. I know: {", ".join(speaker.friends()) or "nobody but you"}')
+    file.unlink()
+    state.save_config()  # makes a running Friday load the voices again
+    print(f'Forgot {file.stem}.')
+
+
+def learn_voice(request, file, **details):
+    import numpy as np
+    from friday import speaker, voice
+    from friday.listener import microphone
+    from friday.wake import Speech, write_arrays
+    was_paused = state.PAUSED.exists()
+    if not was_paused:
+        state.write_atomic(state.PAUSED, str(os.getpid()))
+    try:
+        print(f'After the tone, talk normally for about {LEARN_SECONDS} seconds, about anything. Only you, in a quiet place.')
+        speak_aloud(request, seconds=LEARN_SECONDS, **details)
+        time.sleep(0.4)
+        voice.tone(880)
+        time.sleep(0.25)
+        blocks, speech, spoken = queue.Queue(), Speech(), []
+        with microphone(blocks):
+            for _ in range(450):
+                block = blocks.get(timeout=5)
+                if speech.active(block):
+                    spoken.append(block)
+                    if len(spoken) % 50 == 0:
+                        print(f'  {len(spoken) // 10} of {LEARN_SECONDS} seconds')
+                if len(spoken) >= LEARN_SECONDS * 10:
+                    break
+        voice.tone(660)
+        time.sleep(0.3)
+        if len(spoken) < LEARN_SECONDS * 10:
+            speak_aloud('voice_too_short')
+            sys.exit('I did not hear enough speech. Nothing was changed.')
+        voiceprint = speaker.Voices().learn(np.concatenate(spoken))
+        if voiceprint is None:
+            speak_aloud('voice_mixed')
+            sys.exit('That did not sound like one person. Try again in a quiet place. Nothing was changed.')
+        write_arrays(file, np.save, voiceprint)
+    finally:
+        if not was_paused:
+            state.PAUSED.unlink(missing_ok=True)
+
+
+def listen(who):
+    from friday import speaker
+    if who != 'everyone' and not speaker.VOICEPRINT.exists():
+        sys.exit('I need to know your voice first: friday me')
+    state.save_config(listen_to=who)
+    known = ', '.join(speaker.friends()) or 'nobody yet; add one with: friday friend "Ravi"'
+    print({'me': 'I listen only to you.', 'friends': f'I listen to you and your friends ({known}).',
+           'everyone': 'I listen to everyone.'}[who])
+
+
+def listens_to():
+    from friday import speaker
+    who = state.load_config()['listen_to']
+    if who == 'everyone' or not speaker.VOICEPRINT.exists():
+        return 'everyone'
+    return 'only you' if who == 'me' else 'you and ' + (', '.join(speaker.friends()) or 'no friends yet')
+
+
+def speak_aloud(message, **details):
+    try:
+        say(LANGUAGES[state.load_config()['language']][message].format(**details))
+    except Exception as error:  # the printed text says the same thing
+        state.log(f'could not speak: {error!r}')
+
+
+def test():
+    """Shows wake-ups without pressing any key."""
+    from friday.listener import SENSITIVITY, microphone
+    from friday.wake import listen_for_names
+    config, blocks = state.load_config(), queue.Queue()
+    wake = listen_for_names(SENSITIVITY[config['sensitivity']])
+    print(f'Say "{state.names(config)}" and other sentences for 30 seconds. Nothing is sent.')
+    loudest, count, nearest = 0.0, 0, 9.0
+    with microphone(blocks):
+        for _ in range(300):
+            block = blocks.get(timeout=5)
+            loudest = max(loudest, float(abs(block).max()))
+            if wake.heard_in(block):
+                count += 1
+                print(f'  woke up ({count}), distance {wake.closest:.2f}')
+            else:
+                nearest = min(nearest, wake.closest)
+    print(f'Finished: {count} wake-ups. Limit {wake.threshold:.2f}; closest other sound {nearest:.2f}.'
+          + (' The microphone was silent; check Windows settings.' if loudest < 0.01 else ''))
+
+
+def say(text):
+    import threading
+    from friday import voice
+    voice.play(voice.synthesize(text, state.load_config()), threading.Event())
+
+
+def repeat():
+    if not state.LAST.exists():
+        sys.exit('Nothing was said yet.')
+    say(state.LAST.read_text(encoding='utf-8'))

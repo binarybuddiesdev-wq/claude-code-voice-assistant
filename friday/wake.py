@@ -25,6 +25,7 @@ WINDOW = 76          # spectrogram frames behind each vector
 LOOSEST, STRICTEST, MARGIN = 0.46, 0.28, 0.06
 SAME_WORD = 0.42     # recordings of one wake word further apart than this are probably different words
 NEAR_MISS = 0.08
+CONFIRMED = 0.50     # the same for a call that you say was yours
 WEAK = 0.03          # a call that misses by this much counts when it is your voice
 CALLED_AGAIN = 1, 10   # two calls that just fail, this many seconds apart, in your voice: you are calling and I am not hearing it
 REST_OF_THE_NAME = 0.8   # seconds after waking up in which a sound may still be the end of the name
@@ -275,20 +276,30 @@ def load_learned():
 
 def learn_template(heard):
     """Keeps one real call as an extra example. The recordings you made yourself always stay."""
-    return any(_learn_for(file, heard) for file in (TEMPLATES, *ALSO.glob('*.npz')))
+    return any(_learn_for(file, heard) == 'learned' for file in (TEMPLATES, *ALSO.glob('*.npz')))
 
 
-def _learn_for(file, heard):
+def learn_confirmed(heard):
+    """A call that just failed and that you say was yours, so it may be a little less alike. 'learned', or why not."""
+    found = set()
+    for file in (TEMPLATES, *ALSO.glob('*.npz')):
+        found.add(_learn_for(file, heard, CONFIRMED))
+        if 'learned' in found:
+            break
+    return next(result for result in ('learned', 'known', 'too_common', 'too_different') if result in found)
+
+
+def _learn_for(file, heard, alike=SAME_WORD):
     original, learned = _saved(file), _learned(file)
-    if not min(len(t) for t in original) * 0.6 <= len(heard) <= max(len(t) for t in original) * 1.6 or not agree(heard, original):
-        return False
+    if not min(len(t) for t in original) * 0.6 <= len(heard) <= max(len(t) for t in original) * 1.6 or min(_closest(heard, other) for other in original) >= alike:
+        return 'too_different'
     if min(_closest(heard, other) for other in original + learned) < WELL_KNOWN:
-        return False
+        return 'known'
     background = _background()  # an example that ordinary speech comes close to would cause false wake-ups
     if _closest(heard, _unit(background['vectors'], background['centre'])) - MARGIN < strictness(original):
-        return False
+        return 'too_common'
     write_arrays(learned_file(file), np.savez, *[*learned, heard][-MOST_LEARNED:])
-    return True
+    return 'learned'
 
 
 def listen_for_names(leeway):
@@ -387,6 +398,7 @@ class Conversation:
             self.lately.append(block)
             if self.wake.heard_in(block) and self.may_be_you() or self.wake.weak and self.known_voice(self.wake.weak):
                 self.wake.reset()
+                self.wake.near_miss = None   # it came close on the way to waking up, which is no miss
                 self.call_voice = self.likeness(1.5) if self.owner.knows_voices else None
                 self.yours = self.call_voice is None or self.call_voice >= SURE_WHEN_TINY   # then it is worth telling you what went wrong
                 self.lately.clear()

@@ -1,0 +1,30 @@
+---
+name: friday-diagnose
+description: Use when Friday does not work as expected - it does not wake up, wakes up by itself, does not send, cuts the user off, stays silent, answers late, does not start, or the user asks "why isn't Friday working". Finds the cause before anything is changed.
+---
+
+# Finding out what is wrong with Friday
+
+Look first, then change. Nearly every fault so far left a line in the log.
+
+1. `friday status`: on, off or paused, the settings, the last lines. **Off is not a fault:** it stays off until the user turns it on. Do not turn it on yourself.
+2. `friday check`: microphone, name, voice, Claude Code, speech service. It opens the microphone for two seconds, so say that first, above all when Friday is off.
+3. The log, `%USERPROFILE%\.friday-voice\friday.log`, around the time the user means. Ask for the time if it is unclear. It holds no spoken words, but keep it here:
+   never copy it into a commit, an issue or a search. Look at nothing else in that folder without a reason.
+4. Find the line in `docs/TROUBLESHOOTING.md`. Common ones:
+
+| In the log | Means |
+|---|---|
+| no line at all when the user called | It did not come close to the name. Microphone, distance, or another way of saying it |
+| `almost woke up (distance a, limit b)` | Just missed. App, Help page: "That was me", within ten minutes. Many of these are only noise |
+| `something sounded like my name, but not in your voice` | The voice did not fit. Calling again within ten seconds always counts |
+| `that was not a voice I know (likeness x)` | Own messages usually have 0.67 or more; strangers mostly less than 0.35. In between: too short or noisy |
+| `sent`, but no answer | Claude is busy, or the hooks are not connected: `friday check` |
+| `you were still talking when I sent it` | It already waits longer by itself. Otherwise `friday silence 5` |
+| `hook failed` / `stopped because of an error` | A fault in the program. Find it in the code |
+
+5. Say the cause in one sentence, and how sure you are. With one single event you suspect; with several alike you know.
+6. **Settings before code.** A setting or a new recording that solves it is better than a change. Never loosen the voice check or `permission.py` to make something work.
+7. For a fault in the program use the skill `friday-change`: a test that fails first, then the fix. Add a line to `docs/TROUBLESHOOTING.md` when the user could meet it again.
+
+Judging many events needs numbers, not a feeling: count them with a small script that prints only numbers, and compare with the time after the last change to the program.

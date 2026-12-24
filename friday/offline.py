@@ -7,6 +7,10 @@ FOLDER = MODELS / 'offline'
 _loaded = {}
 
 
+def can_speak(language):
+    return (FOLDER / f'{language}.onnx').exists()
+
+
 def speak(text, language, rate):
     """The speech at `rate` samples a second, or None when there is no backup voice for the language."""
     model = FOLDER / f'{language}.onnx'

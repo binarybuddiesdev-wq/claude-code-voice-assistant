@@ -1,0 +1,26 @@
+---
+name: friday-setup
+description: Use when installing Friday on a new or another computer, moving its voice data there, repairing or updating an installation, or removing it. Says what Claude can do and what only the user can.
+---
+
+# Setting Friday up
+
+Follow `docs/INSTALL.md` in order; "Setting it up on a new computer" in `CLAUDE.md` says what you may run. Check each step before the next one.
+
+**You**
+1. Look, without changing anything: `claude --version`, `py -3 --version` (3.12 or newer), `git --version`. Is the folder in its final place, and not in OneDrive?
+2. `.\install.cmd --files-only` makes `venv` and loads the libraries. It takes some minutes.
+3. `venv\Scripts\python tools\run_tests.py`
+
+**Only the user** (each waits for a voice, a password or a click, so it hangs when you run it)
+4. Double-click `install.cmd`. Tell them the questions before: the name, 20 seconds of speech, start with Windows.
+5. Allow the microphone in Windows; sign in to Claude Code with a claude.ai account.
+6. Voice data from another computer, if they want it: `friday backup` there and `friday restore` here, in their own terminal. A new recording is usually better, because
+   each microphone sounds different. The password never belongs in the chat.
+
+**Together**
+7. Open Claude Code again. `friday check`: every line should say `ok`.
+8. The user says the name, waits for the two tones, and speaks a full sentence. Only this shows that it works.
+
+If a step fails: `docs/TROUBLESHOOTING.md`, then the skill `friday-diagnose`. Never remove the hashes from `requirements.txt` to get past an error.
+Updating: "Update" in `docs/INSTALL.md`. Removing: `friday uninstall` disconnects it; the voice data in `%USERPROFILE%\.friday-voice` is the user's to delete.

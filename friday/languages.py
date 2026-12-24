@@ -52,6 +52,8 @@ LANGUAGES = {
         'cancelled': 'సరే, ఆపేశాను. అప్పటిదాకా చేసిన పని అలాగే ఉంటుంది.',
         'nothing_to_cancel': 'ఆపడానికి ఇప్పుడు ఏ పనీ జరగట్లేదు.',
         'reminder': 'గుర్తు చేస్తున్నాను: {text}',
+        'snoozed': 'సరే, పది నిమిషాల్లో మళ్ళీ గుర్తు చేస్తాను.',
+        'nothing_to_snooze': 'మళ్ళీ గుర్తు చేయడానికి ఇప్పుడు reminder ఏదీ లేదు.',
         'may_look': 'ఒక file చూడడానికి permission కావాలి. ఇవ్వనా, వద్దా?',
         'may_look_outside': 'ఈ project బయట ఉన్న ఒక file చూడాలి. Permission ఇస్తారా, వద్దా?',
         'may_edit': 'ఈ project లో ఒక file మార్చాలి. Permission ఇస్తారా, వద్దా?',
@@ -111,6 +113,8 @@ LANGUAGES = {
         'cancelled': 'Okay, I stopped it. What was already done stays.',
         'nothing_to_cancel': 'Nothing is running right now.',
         'reminder': 'A reminder for you: {text}',
+        'snoozed': "Okay, I'll remind you again in ten minutes.",
+        'nothing_to_snooze': 'There is no reminder to repeat right now.',
         'may_look': "I need to look at a file. Can I go ahead?",
         'may_look_outside': 'I need to look at a file outside this project. Is that okay?',
         'may_edit': "I need to change a file in this project. Can I go ahead?",
@@ -166,6 +170,8 @@ LANGUAGES = {
         'cancelled': 'ठीक है, रोक दिया। जो हो चुका है, वो वैसा ही रहेगा।',
         'nothing_to_cancel': 'अभी कोई काम चल नहीं रहा है।',
         'reminder': 'याद दिला रही हूँ: {text}',
+        'snoozed': 'ठीक है, दस मिनट में फिर याद दिलाऊँगी।',
+        'nothing_to_snooze': 'अभी दोहराने के लिए कोई reminder नहीं है।',
         'may_look': 'मुझे एक file देखनी है। Permission दें?',
         'may_look_outside': 'इस project के बाहर की एक file देखनी है। Permission दें?',
         'may_edit': 'इस project की एक file बदलनी है। Permission दें?',
@@ -221,6 +227,8 @@ LANGUAGES = {
         'cancelled': 'சரி, நிறுத்திட்டேன். அதுவரை செஞ்சது அப்படியே இருக்கும்.',
         'nothing_to_cancel': 'இப்போ எந்த வேலையும் நடக்கல.',
         'reminder': 'நினைவுபடுத்துறேன்: {text}',
+        'snoozed': 'சரி, பத்து நிமிஷத்துல மறுபடியும் நினைவுபடுத்துறேன்.',
+        'nothing_to_snooze': 'மறுபடியும் சொல்ல இப்போ எந்த reminder-உம் இல்ல.',
         'may_look': 'ஒரு file பார்க்கணும். Permission தரலாமா?',
         'may_look_outside': 'இந்த project-க்கு வெளியே உள்ள ஒரு file பார்க்கணும். Permission தரீங்களா?',
         'may_edit': 'இந்த project-ல ஒரு file மாத்தணும். Permission தரலாமா?',
@@ -276,6 +284,8 @@ LANGUAGES = {
         'cancelled': 'ಸರಿ, ನಿಲ್ಲಿಸಿದೆ. ಅಲ್ಲಿವರೆಗೆ ಮಾಡಿದ್ದು ಹಾಗೇ ಇರುತ್ತೆ.',
         'nothing_to_cancel': 'ಈಗ ಯಾವ ಕೆಲಸವೂ ನಡೀತಿಲ್ಲ.',
         'reminder': 'ನೆನಪಿಸ್ತಿದ್ದೀನಿ: {text}',
+        'snoozed': 'ಸರಿ, ಹತ್ತು ನಿಮಿಷದಲ್ಲಿ ಮತ್ತೆ ನೆನಪಿಸ್ತೀನಿ.',
+        'nothing_to_snooze': 'ಮತ್ತೆ ಹೇಳೋಕೆ ಈಗ ಯಾವ reminder ಕೂಡ ಇಲ್ಲ.',
         'may_look': 'ಒಂದು file ನೋಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
         'may_look_outside': 'ಈ project ಹೊರಗಿನ ಒಂದು file ನೋಡಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
         'may_edit': 'ಈ project ನಲ್ಲಿ ಒಂದು file ಬದಲಾಯಿಸಬೇಕು. Permission ಕೊಡ್ತೀರಾ?',
@@ -286,7 +296,7 @@ LANGUAGES = {
     },
 }
 FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'open_claude',
-         'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'cancelled', 'nothing_to_cancel', 'may_look', 'may_look_outside', 'may_edit', 'may_run')
+         'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'cancelled', 'nothing_to_cancel', 'snoozed', 'nothing_to_snooze', 'may_look', 'may_look_outside', 'may_edit', 'may_run')
 
 # What you can say to Friday itself. Only a message that is nothing but one of these counts; the rest goes to Claude.
 COMMANDS = {
@@ -299,6 +309,8 @@ COMMANDS = {
     'sleep': ('go to sleep', 'sleep now', 'stop listening', 'stop talking', 'be quiet', 'పడుకో', 'सो जाओ'),
     'cancel': ('cancel that', 'cancel it', 'cancel', 'cancel this', 'cancel my last message', 'never mind', 'stop working', 'stop the work', 'cancel చెయ్యి', 'cancel చేయి',
                'అది cancel చెయ్యి', 'అది cancel చేయి', 'క్యాన్సిల్', 'క్యాన్సిల్ చెయ్యి', 'క్యాన్సిల్ చేయి', 'అది క్యాన్సిల్ చెయ్యి', 'అది క్యాన్సిల్ చేయి', 'పని ఆపు', 'ఆ పని ఆపు', 'रद्द करो', 'कैंसल करो', 'काम रोको'),
+    'snooze': ('snooze', 'snooze it', 'snooze that', 'remind me again', 'remind me later', 'remind me again later', 'remind me again in 10 minutes', 'remind me again in ten minutes',
+               'మళ్ళీ గుర్తు చెయ్యి', 'మళ్ళీ గుర్తు చేయి', 'తర్వాత గుర్తు చెయ్యి', 'తర్వాత గుర్తు చేయి', 'పది నిమిషాల తర్వాత గుర్తు చెయ్యి', 'स्नूज़', 'फिर से याद दिलाना', 'बाद में याद दिलाना'),
     'off': ('turn off', 'switch off', 'turn yourself off', 'turn off yourself', 'switch yourself off', 'switch off yourself', 'turn off completely',
             'completely turn off', 'ఆఫ్ అయిపో', 'ఆఫ్ అయిపోండి', 'off అయిపో', 'turn off అయిపో', 'పూర్తిగా ఆఫ్ అయిపో', 'కంప్లీట్ గా ఆఫ్ అయిపో',
             'కంప్లీట్గా ఆఫ్ అయిపో', 'టర్న్ ఆఫ్', 'స్విచ్ ఆఫ్', 'बंद हो जाओ'),

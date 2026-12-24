@@ -17,12 +17,21 @@ Follow `docs/INSTALL.md` in order and check each step before the next. What you 
 
 If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.friday-voice\friday.log`.
 
+## Skills
+
+The steps for the common jobs are in `.claude/skills`; the rules below hold for all of them.
+
+- `friday-setup`: install, move, update or remove it
+- `friday-diagnose`: something does not work; find the cause before changing anything
+- `friday-change`: add or change a setting, a command, a page, a language, or fix a fault
+- `friday-release`: everything before a commit or push
+
 ## Rules
 
 - **Never commit, upload, print or send anything from `%USERPROFILE%\.friday-voice`.** It holds voiceprints, names and keys.
 - Commit and push only when the user says so for that change.
-- Before each push, bring everything up to date: all guides, `CHANGELOG.md`, and the pictures in `docs/images` when a page they show has changed (taken with sample
-  data in a `FRIDAY_HOME` of their own). Read the guides, do not only run the tests.
+- Before each push, bring everything up to date: all guides, `CHANGELOG.md`, and the pictures in `docs/images` when a page they show has changed (`tools\pictures.py`
+  takes them with sample data). Read the guides, do not only run the tests.
 - Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
@@ -36,7 +45,7 @@ If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.frid
 ## Changing it
 
 - Set `FRIDAY_HOME` to an empty temporary folder for every experiment, so that the user's own data is not touched.
-- Run `venv\Scripts\python -m unittest discover tests` before and after. Add a test for each fixed fault.
+- Run `venv\Scripts\python tools\run_tests.py` before and after. Add a test for each fixed fault.
 - Mocked tests cannot show that a microphone, a window or a key press really works. Say what you could not check.
 - `friday off` and `friday on` load a change. It interrupts the user, so tell them.
 - A new setting goes into `DEFAULTS` in `state.py`, `SWITCHES` or a command in `cli.py`, the list in `app.py`, and the page in `ui/window.js`.

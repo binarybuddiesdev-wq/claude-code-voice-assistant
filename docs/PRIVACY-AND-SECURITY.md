@@ -45,6 +45,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   and a few words such as "faster than usual", "had to say it again", "called from another program" or "it is late".
   Your mood is never written down: Claude judges it anew from each message. `friday learn off` stops new notes, and the comparison with your usual way of talking.
 - What was finished (`days`): only the spoken line of each answer, with the time and the project's folder name, for seven days. It goes to Claude only when Claude looks it up for you.
+- Calls that just failed (for "That was me") are kept for some minutes in memory only, as numbers and not as sound. The file `near.json` holds only their times.
+- `friday check` opens the microphone for two seconds and looks only whether any sound arrives. It connects to the voice service to see whether it can be reached, and sends it nothing.
 - The text of a reminder is spoken like an answer: it goes to the speech service, unless `friday local-voice` is on. Addresses, paths and long numbers are taken out.
 - Claude Code's own voice input (the Space key) is a part of Claude Code. While Friday is off it works the way you had set it, for example hold Space
   and speak. In private mode it stays closed, because it sends your voice to Anthropic.
@@ -65,7 +67,7 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 - **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
 - **The notes about how you talk** work the same way. Notes with addresses, commands, or words about permission, deleting or sending are refused. See and delete them on
   the People page or with `friday style`.
-- **A backup** is encrypted with AES-256-GCM, with a key made from your password by scrypt, so guessing is slow. It asks for the password only in your own terminal, never in the chat.
+- **A backup** is encrypted with AES-256-GCM, with a key made from your password by scrypt, so guessing is slow. It asks for the password only in your own terminal, never in the chat or the app, which only lets you choose the folder and opens that terminal.
   Restoring checks everything in the file before it writes anything, and accepts only Friday's own kinds of files.
 - **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good
   imitation or recording of your voice may pass the voice check. So only small things can be allowed by voice. The largest is running a
