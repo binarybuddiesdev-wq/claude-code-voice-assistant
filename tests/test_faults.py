@@ -1,4 +1,5 @@
 """One test for each fault that the review of 24 December 2026 found, so that none of them comes back."""
+import ctypes
 import json
 import os
 import subprocess
@@ -158,6 +159,65 @@ class WordsInTheBox(unittest.TestCase):
         self.chat.wake = mock.Mock(near_miss=None, weak=None, closest=0.1, threshold=0.3, clock=1.0, heard_in=lambda _: True)
         self.chat.feed(BLOCK)
         self.assertFalse(self.chat.called)
+
+
+class SoundSystem:
+    """Stands in for Windows' sound system, with real tables of functions, so that it also works on a computer without a microphone. `microphones`: for each one [(program, does it record)]."""
+
+    def __init__(self, microphones):
+        self.kept, self.open = [], 0
+        self.devices = self.thing({3: self.hand_out(self.thing({3: self.say(len(microphones)), 4: self.choose([self.microphone(sessions) for sessions in microphones])}), 3)})
+
+    def microphone(self, sessions):
+        each = [self.thing({3: self.say(int(records)), 0: self.hand_out(self.thing({14: self.say(program)}), 2)}) for program, records in sessions]
+        return self.thing({3: self.hand_out(self.thing({5: self.hand_out(self.thing({3: self.say(len(each)), 4: self.choose(each)}), 1)}), 4)})
+
+    def thing(self, methods):
+        """An object as Windows makes them: it begins with the address of its table of functions."""
+        def release(_):
+            self.open -= 1
+            return 0
+        table = (ctypes.c_void_p * 15)()
+        methods = {2: ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(release), **methods}
+        for place, method in methods.items():
+            table[place] = ctypes.cast(method, ctypes.c_void_p)
+        made = ctypes.c_void_p(ctypes.addressof(table))
+        self.kept += [table, methods, made]   # as long as this stands in
+        return ctypes.addressof(made)
+
+    def give(self, thing, where):
+        self.open += 1
+        ctypes.c_void_p.from_address(where).value = thing
+        return 0
+
+    def hand_out(self, thing, details):
+        return ctypes.WINFUNCTYPE(ctypes.c_long, *[ctypes.c_void_p] * (details + 1))(lambda *given: self.give(thing, given[-1]))
+
+    def choose(self, things):
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p)(lambda _, which, where: self.give(things[which], where))
+
+    @staticmethod
+    def say(number):
+        def write(_, where):
+            ctypes.c_int.from_address(where).value = number
+            return 0
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(write)
+
+
+class WithoutAMicrophone(unittest.TestCase):
+    def ask(self, create):
+        from friday import recording
+        with mock.patch.object(recording.ctypes, 'OleDLL', return_value=mock.Mock(CoCreateInstance=create)):
+            return recording.programs()
+
+    def test_only_programs_that_record_now_count_and_all_is_given_back(self):
+        for microphones, expected in (([[(11, True), (12, False)], [(13, True)]], {11, 13}), ([[(12, False)], []], set()), ([], set())):
+            system = SoundSystem(microphones)
+            self.assertEqual(self.ask(lambda *given, system=system: system.give(system.devices, ctypes.addressof(given[-1]._obj))), expected)
+            self.assertEqual(system.open, 0)
+
+    def test_when_windows_does_not_tell_it_is_not_known(self):
+        self.assertIsNone(self.ask(mock.Mock(side_effect=OSError('no sound system'))))
 
 
 class WhoRecords(unittest.TestCase):

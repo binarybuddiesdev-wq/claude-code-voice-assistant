@@ -6,6 +6,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 
 **For whoever works on it**
 - The tests failed on GitHub after every push, though they were good here: two of them used a folder by its short name (`RUNNER~1`), which Friday refuses on purpose. The tests were wrong, not Friday.
+- Behind that stood a second fault: without a microphone the tests came through too little of `recording.py`. Now they bring a sound system of their own.
 - The skill for releasing now asks to look at the result on GitHub after each push.
 
 ## 24 December 2026, late evening (`2063e67`)
