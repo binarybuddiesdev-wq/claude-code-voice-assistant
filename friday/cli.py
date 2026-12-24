@@ -509,6 +509,17 @@ def misheard(wrong, right):
         print('\n'.join(f'"{one}" means "{other}"' for one, other in heard.words().items()) or 'Nothing yet.')
 
 
+def your_style(note, unwanted):
+    """`friday style` lists what is known about how you talk, a sentence adds to it, --forget removes one or everything."""
+    from friday import style
+    if unwanted:
+        print('Forgotten.' if style.forget(unwanted) else 'I do not know that one.')
+    elif note:
+        print('Noted.' if style.note(note) else 'Only a short note about how you talk or like your answers: no addresses, commands or permissions.')
+    else:
+        print('\n'.join(style.notes()) or 'Nothing yet.')
+
+
 def uninstall():
     off()
     startup.disable()
@@ -577,6 +588,9 @@ def main():
     hearing = commands.add_parser('heard', help='words that speech-to-text gets wrong for you: what it writes, and what you say')
     hearing.add_argument('wrong', nargs='?')
     hearing.add_argument('right', nargs='?')
+    styling = commands.add_parser('style', help='what is known about how you talk and like your answers')
+    styling.add_argument('note', nargs='?')
+    styling.add_argument('--forget', metavar='NOTE', help='remove one note, or: everything')
     commands.add_parser('say', help='speak a sentence').add_argument('text')
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
     options = parser.parse_args()
@@ -586,6 +600,8 @@ def main():
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
     if options.command == 'heard':
         misheard(options.wrong, options.right)
+    elif options.command == 'style':
+        your_style(options.note, options.forget)
     elif options.command in ('name', 'also'):
         {'name': name, 'also': also}[options.command](options.phrase, options.again)
     elif options.command in simple:

@@ -27,6 +27,8 @@
 15. **Second security review.** The whole program was read again and each fault reproduced before it was fixed: keys that could land in a permission question of
     another window, a recording that went on behind other windows, ways around the rules for permissions by voice, Windows programs taken from a project's
     folder, and small file clashes that could stop a part of Friday for good.
+16. **It fits itself to you.** Notes about your slang and how you like answers, your mood from words and voice together, and the moment (busy, late).
+    The filter for calls in other voices never came on in daily use, because one weak call was enough to block it; now one in eight does not count.
 
 ## Tried and dropped
 

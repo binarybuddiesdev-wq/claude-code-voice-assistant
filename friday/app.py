@@ -13,7 +13,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from friday import identity, live, state
+from friday import identity, live, state, style
 from friday.languages import LANGUAGES
 
 UI = state.ROOT / 'friday' / 'ui'
@@ -49,7 +49,7 @@ def picture():
     voices = {language: [[name, sarvam.is_one(voice) and not has_key] for name, voice in entry['voices'].items()] for language, entry in LANGUAGES.items()}
     config['voice'] = next((name for name, voice in LANGUAGES[config['language']]['voices'].items() if voice == config['voice']), '')
     return {**config, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
-            'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(),
+            'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': style.notes(),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
             'startup': startup.enabled(), 'has_key': has_key,
             'private_ready': all((state.HOME / 'speech-to-text' / name).exists() for name in ('model.int8.onnx', 'tokens.txt'))}
@@ -183,6 +183,10 @@ class Asked:
         if not re.fullmatch(r'[\x21-\x7e]{8,200}', str(key).strip()):
             return 'That does not look like a key.'
         sarvam.save_key(str(key))
+        self._app._look_again()
+
+    def forget_note(self, note):
+        style.forget(str(note))
         self._app._look_again()
 
     def forget_key(self):

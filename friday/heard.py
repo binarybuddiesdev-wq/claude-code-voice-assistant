@@ -7,8 +7,8 @@ FILE = HOME / 'misheard.json'
 MOST, LONGEST = 60, 60
 
 
-def clean(text):
-    return ' '.join(''.join(letter for letter in text if letter.isprintable() and letter not in '"“”<>{}').split())[:LONGEST]
+def clean(text, longest=LONGEST):
+    return ' '.join(''.join(letter for letter in text if letter.isprintable() and letter not in '"“”<>{}').split())[:longest]
 
 
 def words():

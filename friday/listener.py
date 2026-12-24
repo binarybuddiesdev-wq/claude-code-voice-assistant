@@ -55,6 +55,10 @@ def in_background(work, *details):
     threading.Thread(target=run, daemon=True).start()
 
 
+TRIED_LATELY = 120   # seconds in which a message that was not taken counts as a first try of the next one
+SOFTER = 0.6         # how loud Friday speaks late in the evening and at night
+
+
 class Varied:
     """Picks a sentence, each one once before any comes again and never the same twice in a row."""
 
@@ -93,6 +97,7 @@ def question_times():
 
 class Listener:
     def __init__(self):
+        self.missed, self.from_elsewhere = [], False   # when your messages were not taken; whether you called from another program
         self.target, self.interrupted, self.speaking = None, threading.Event(), threading.Event()
         self.talking, self.reply_finished, self.learned_at = False, threading.Event(), -LEARN_AGAIN
         self.turn, self.transcriber, self.progress = Turn(), None, Progress()
@@ -140,9 +145,10 @@ class Listener:
             state.log('woke up, but private mode is not ready on this computer: friday private on')
             voice.tone(300)
             return False
-        previous, self.target = self.target, window.claude_window()
+        previous, self.target, elsewhere = self.target, window.claude_window(), False
         if not self.target and self.config['any_window'] and not open_questions(('shown',)):
             self.target = window.go_to_claude(previous)
+            elsewhere = bool(self.target)
             state.log('brought Claude Code to the front' if self.target else 'no Claude Code window could be opened')
         if not self.target:
             state.log('woke up, but the active window is not running Claude Code')
@@ -153,7 +159,7 @@ class Listener:
             state.queue_speech(phrase='answer_first')
             return False
         state.log(f'woke up (distance {self.conversation.wake.closest:.2f}, limit {self.conversation.wake.threshold:.2f})')
-        self.asked_before = question_times()
+        self.asked_before, self.from_elsewhere = question_times(), elsewhere
         if not self.open_microphone():
             state.log('woke up, but Windows refused the key press')
             voice.tone(300)
@@ -164,7 +170,7 @@ class Listener:
 
     def begin_follow_up(self):
         """The next turn of a conversation: only in the window you were already talking to."""
-        self.asked_before = question_times()
+        self.asked_before, self.from_elsewhere = question_times(), False
         if open_questions(('shown',)) or not self.back_to_target() or not self.open_microphone():
             self.talking = False
             return False
@@ -222,6 +228,7 @@ class Listener:
             state.log('the active window changed while you were speaking; nothing was sent')
             self.talking = False
             self.cancel_recording()
+            self.missed += [time.monotonic()] * (spoke and mine)
             self.explain('window_changed')
             return
         if spoke and not mine:
@@ -230,6 +237,7 @@ class Listener:
                 window.press(window.VK_ESCAPE)
             if chat.called and (chat.yours or chat.owner.best >= CLEARLY_OTHER):   # it may well have been you: say so, and listen again
                 chat.yours = True
+                self.missed.append(time.monotonic())
                 self.explain('not_known')
             else:
                 voice.tone(440, 330)
@@ -250,16 +258,23 @@ class Listener:
         voice.tone(660)
 
     def notice_manner(self, chat):
-        """Lets Claude know when you talk clearly differently from your usual way. Judged on this computer; only a few words go along."""
+        """Lets Claude know what is special about this message, such as a faster way of talking. Judged on this computer; only a few words go along."""
         state.remove(state.MANNER)
-        if not self.config['learn'] or chat.owner.who != 'me':
+        tries, self.missed = sum(time.monotonic() - at < TRIED_LATELY for at in self.missed), []
+        if chat.owner.who not in ('me', ''):
             return
+        signs = []
         try:
-            manner = tuning.manner_of(np.concatenate(chat.recording[-300:]))
-            if manner:
-                state.write_atomic(state.MANNER, manner)
+            if self.config['learn'] and chat.owner.who == 'me' and (manner := tuning.manner_of(np.concatenate(chat.recording[-300:]))):
+                signs.append(f'they said this {manner} than usual')
         except Exception as error:   # your message matters more
             state.log(f'could not compare your way of talking: {error!r}')
+        if tries:
+            signs.append(f'this assistant did not take their last {"try" if tries == 1 else f"{tries} tries"}, so they had to say it again')
+        if self.from_elsewhere:
+            signs.append('they called while working in another program')
+        if signs:
+            state.write_atomic(state.MANNER, '; '.join(signs))
 
     def details(self):
         chat = self.conversation
@@ -455,7 +470,8 @@ class Listener:
                 self.talking_over.reset()
                 self.progressed = self.said_at = time.monotonic()
                 self.speaking.set()
-                to_the_end = voice.play(itertools.chain([first], pieces), self.interrupted,
+                softer = SOFTER if state.is_late() else 1
+                to_the_end = voice.play((piece * softer for piece in itertools.chain([first], pieces)), self.interrupted,
                                         self.sounded)
                 time.sleep(ECHO_SECONDS)
                 if listen or not to_the_end:

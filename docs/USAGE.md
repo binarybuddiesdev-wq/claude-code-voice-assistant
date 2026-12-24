@@ -45,14 +45,20 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 ## It gets used to you
 
-With "Keep learning my voice" on (People page), every message that was certainly yours teaches Friday something:
+With "Keep learning my voice and my way of talking" on (People page; it is on unless you switch it off), every message that was certainly yours teaches Friday something:
 
 - **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, which keeps other people out.
-- **Your calls:** after eight real calls it knows how your voice sounds when you say the name, and ignores a similar sound in another voice. If it ever ignores
+- **Your calls:** after eight real calls it knows how your voice sounds when you say the name (a single weak one does not matter), and ignores a similar sound in another voice. If it ever ignores
   you, just call again within ten seconds: the second call always counts.
 - **Your words:** when speech-to-text writes a word wrong, correct Claude once ("not X, I said Y") and it is remembered. `friday heard` lists these words,
   `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it.
-- **Your manner:** when you speak clearly faster, louder, softer, higher or lower than usual, Claude is told so and fits its spoken line to it.
+- **Your style:** Claude notes your slang, favourite words and how you like answers, for example short or detailed. You can say it, too: "remember that I like short answers".
+  See and delete the notes on the People page, or with `friday style` and `friday style --forget "the note"` (or `everything`).
+- **Your mood:** Claude judges it from your words together with a few signs: you speak faster, louder, softer, higher or lower than usual, or had to say something again.
+  When something keeps failing it is calm and starts with the fix; when you joke it is lighter. It is a guess, so it never tells you how you feel.
+- **The moment:** shorter when you called from another program; from ten in the evening until six in the morning Friday also speaks more softly.
+
+All of this happens by itself; there is nothing to switch on.
 
 ## Commands
 
@@ -81,6 +87,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday replies voice` / `always` / `never` | When to speak |
 | `friday heard` | Words that speech-to-text gets wrong for you |
+| `friday style` | What is known about how you talk and like your answers |
 | `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |

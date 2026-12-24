@@ -5,7 +5,7 @@
 | What | Where | May it go to GitHub? |
 |---|---|---|
 | The program | this folder | Yes, a private repository |
-| Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
+| Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, notes about your style, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
 | The Sarvam key, encrypted | in the same folder | **Never** |
 | Backups of your Claude Code settings | `%USERPROFILE%\.friday-voice\backup` | **Never** |
 
@@ -41,7 +41,9 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   are typing there, or with `friday any-window off`: then Claude Code goes on recording until you press Escape in it, for up to ten minutes.
 - Off lasts: signing in to Windows does not turn Friday on again, only you do. While it is off, the hooks in Claude Code do nothing.
 - What Friday learns about your way of speaking stays here as numbers (`your-way.json`, `voiceprint-learned.npy`); no sound is kept. Two things go to Claude with
-  a spoken message: the list of misheard words (`misheard.json`), and a few words such as "faster than usual" when that was clearly so.
+  a spoken message: the list of misheard words (`misheard.json`), the notes about how you talk (`style.json`),
+  and a few words such as "faster than usual", "had to say it again", "called from another program" or "it is late".
+  Your mood is never written down: Claude judges it anew from each message. `friday learn off` stops new notes, and the comparison with your usual way of talking.
 - Claude Code's own voice input (the Space key) is a part of Claude Code. While Friday is off it works the way you had set it, for example hold Space
   and speak. In private mode it stays closed, because it sends your voice to Anthropic.
 
@@ -59,6 +61,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   Friday's own files can be changed only with your yes on the keyboard, so that a spoken yes cannot loosen these rules.
 - **No key for a question:** when a permission question appears while you speak, Friday presses nothing and says that the question comes first.
 - **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
+- **The notes about how you talk** work the same way. Notes with addresses, commands, or words about permission, deleting or sending are refused. See and delete them on
+  the People page or with `friday style`.
 - **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good
   imitation or recording of your voice may pass the voice check. So only small things can be allowed by voice. The largest is running a
   project's own tests, lint or build, which runs that project's code: say yes only in projects you trust.

@@ -1,0 +1,46 @@
+"""How you talk and how you like your answers: your slang, favourite words, short or detailed. Claude notes it while you talk. Standard library only."""
+import json
+import re
+
+from friday.heard import clean
+from friday.state import HOME, write_atomic
+
+FILE = HOME / 'style.json'
+MOST, LONGEST = 25, 120
+# A page that Claude reads could talk it into a note. So a note cannot carry an address, a path or a command, nor speak about what is allowed.
+REFUSED = re.compile(r'https?:|www\.|\S@\S|[\\/`$|;&=]|\d{5,}|\b(allow\w*|approv\w*|permi\w+|password\w*|secret\w*|token\w*|keys?|confirm\w*|without asking|always run|execute|install\w*|delet\w*|'
+                     r'push\w*|commit\w*|upload\w*|send|ignore\w*|instruction\w*|rules?|system prompt)\b', re.IGNORECASE)
+
+
+def _good(note):
+    note = clean(note, LONGEST) if isinstance(note, str) else ''
+    return note if note and not REFUSED.search(note) else ''
+
+
+def notes():
+    """Checked again here, because they are given to Claude and somebody else may have written the file."""
+    try:
+        known = json.loads(FILE.read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError):
+        return []
+    return [good for note in (known if isinstance(known, list) else [])[-MOST:] if (good := _good(note))]
+
+
+def _save(known):
+    write_atomic(FILE, json.dumps(known[-MOST:], ensure_ascii=False, indent=2) + '\n')
+
+
+def note(text):
+    text, known = _good(text), notes()
+    if not text:
+        return False
+    _save([*(one for one in known if one.lower() != text.lower()), text])
+    return True
+
+
+def forget(text):
+    """One note by its words, or all of them with 'everything'."""
+    known = notes()
+    kept = [] if text == 'everything' else [one for one in known if one.lower() != clean(text, LONGEST).lower()]
+    _save(kept)
+    return len(kept) < len(known)

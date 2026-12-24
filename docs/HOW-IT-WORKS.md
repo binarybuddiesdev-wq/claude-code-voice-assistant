@@ -12,7 +12,8 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. **turn.py** judges whether your sentence sounds finished.
 5. When you stop, Friday presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead.
 6. Claude Code runs **hook.py** for each prompt. It adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
-   (**heard.py**), and a hint when you spoke clearly differently from usual. If Claude was still busy, the listener presses Claude Code's "send now" keys.
+   (**heard.py**), what is known about how you talk (**style.py**), and signs of the moment: you spoke differently from usual, had to say it again, called from
+   another program, or it is late. Claude judges your mood from your words together with these signs. If Claude was still busy, the listener presses Claude Code's "send now" keys.
 7. When Claude finishes, hook.py puts that line in a queue. The listener has it spoken by **voice.py**, then listens again for 12 seconds.
 
 With `friday private on`, steps 3 and 5 differ: Friday records by itself, **stt.py** turns speech into text on this computer, and Friday types it.
@@ -45,7 +46,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | `app.py`, `live.py`, `ui/` | The app window and the optional widget; its live picture of the sound |
 | `cli.py` | The `friday` command and the first setup |
 | `claude_settings.py` | Adds Friday to `~/.claude/settings.json` and takes it out again |
-| `tuning.py`, `heard.py` | Your usual way of talking and calling; words that are often misheard |
+| `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
 | `identity.py` | The name you gave: icon, title, task bar, Start menu |
 | `startup.py`, `secret.py` | Start with Windows; encryption of the Sarvam key |
 | `state.py` | Settings with their defaults, and the small files the parts use to talk to each other |

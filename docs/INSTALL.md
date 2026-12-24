@@ -105,7 +105,7 @@ Optional: `friday answers` teaches it your spoken "yes" and "no" for small permi
 Recording again on the new computer is better, because each microphone sounds different. If you still want to move it: run `friday off` on both,
 copy these from `%USERPROFILE%\.friday-voice` on a USB stick that you keep to yourself, then run `friday on`.
 
-`voiceprint.npy`, `voiceprint-learned.npy`, `wake.npz`, `wake-learned.npz`, `your-way.json`, `misheard.json`, `config.json` and the folders `names`, `wake-also`, `friends`, `answers`
+`voiceprint.npy`, `voiceprint-learned.npy`, `wake.npz`, `wake-learned.npz`, `your-way.json`, `misheard.json`, `style.json`, `config.json` and the folders `names`, `wake-also`, `friends`, `answers`
 
 Some may not exist, which is fine. Never send them by mail or chat, and never put them in Git. A saved Sarvam key cannot be moved; enter it again.
 

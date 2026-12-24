@@ -2,7 +2,18 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, later in the afternoon
+## 24 December 2026, mid-afternoon
+
+**New**
+- `friday style`: Claude notes your slang and how you like your answers. The notes are on the People page, where you can delete them.
+- Answers fit your mood, judged from your words together with how you speak and whether you had to say something again.
+- Answers fit the moment: shorter when you called from another program, and softer from ten in the evening until six.
+- All of it happens by itself, without a setting, and the answer follows your own way of talking.
+
+**Fixed**
+- Calls in other voices are now really ignored after eight calls of yours. One weak call could keep this switched off.
+
+## 24 December 2026, later in the afternoon (`8a6c10a`)
 
 **Safer**
 - Changes to Friday's own files always need the keyboard. A spoken yes cannot change what a spoken yes may do.

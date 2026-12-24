@@ -35,11 +35,12 @@ def call_was_yours(likeness):
 
 
 def voice_bar():
-    """How much a call has to sound like a known voice. None until enough real calls were heard, or when they do not tell voices apart."""
-    calls = load()['calls']
+    """How much a call has to sound like a known voice. None until enough real calls were heard, or when they do not tell voices apart.
+    The weakest one in eight does not count: a single call in a noisy moment would switch this off. Calling again always helps."""
+    calls = sorted(load()['calls'])
     if len(calls) < ENOUGH:
         return None
-    bar = min(min(calls) - ROOM, HIGHEST_BAR)
+    bar = min(calls[len(calls) // ENOUGH] - ROOM, HIGHEST_BAR)
     return bar if bar >= LOWEST_BAR else None
 
 
