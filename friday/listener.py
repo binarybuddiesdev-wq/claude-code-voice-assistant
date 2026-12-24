@@ -14,7 +14,7 @@ import sounddevice
 from friday import answers, claude_settings, live, state, stt, tuning, voice, window
 from friday.languages import LANGUAGES
 from friday.progress import Progress
-from friday.speaker import STILL_YOU, TalkingOver, learn_from, load_owner, tones_known
+from friday.speaker import CLEARLY_OTHER, STILL_YOU, TalkingOver, learn_from, load_owner, tones_known
 from friday.turn import Turn
 from friday.wake import RATE, Conversation, Speech, learn_template, listen_for_names
 
@@ -192,7 +192,8 @@ class Listener:
             state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}); nothing was sent; {self.details()}')
             if not self.private:
                 window.press(window.VK_ESCAPE)
-            if chat.called and chat.yours:
+            if chat.called and (chat.yours or chat.owner.best >= CLEARLY_OTHER):   # it may well have been you: say so, and listen again
+                chat.yours = True
                 self.explain('not_known')
             else:
                 voice.tone(440, 330)

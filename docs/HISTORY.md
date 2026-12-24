@@ -22,6 +22,8 @@
     silence is explained.
 13. **It gets used to you.** It used to remember only the last way you sounded. Now it keeps several of your tones, learns how your calls sound, remembers
     misheard words, and notices when you talk differently from usual. Sentences during long work no longer repeat.
+14. **Short sentences get through.** Messages of 2 to 5 seconds in your own voice were often written but not sent. They are now also judged as a whole.
+    About 1 % of strangers pass, instead of about 0.1 %.
 
 ## Tried and dropped
 
@@ -30,7 +32,8 @@
 | Private mode as the normal way | English words inside Telugu came out misspelled, and Claude Code's REC sign was missing. It is still there as a switch |
 | A REC strip of Friday's own, with a button "It was me, send" | Claude Code's own REC in the input box is clearer. Commit `63e7eaa`, taken back in `081302a` |
 | A widget that is always there | One window is enough. It is still there as a switch, off by default |
-| A looser voice check for short messages | Strangers score in the same range as very short messages of your own, so it would let them in |
+| A looser voice check for messages under 2 seconds | Strangers score in the same range as very short messages of your own, so it would let them in |
+| Judging a message together with the call before it | When you call and somebody else speaks, your call carries their message through (5 %) |
 | Mango-leaf and liquid-metal designs | The pin wall was liked better |
 
 ## Known limits

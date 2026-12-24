@@ -17,7 +17,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 |---|---|
 | It does not wake up, and the log says `almost woke up` | `friday sensitivity easy`, or record the name afresh: `friday name "Friday" --again` |
 | It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Friday" |
-| `that was not a voice I know` | Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
+| Your words appear in the input box but are not sent, and the log says `that was not a voice I know` | Friday was not sure that it was you. It says so and listens again. Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
 | Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
 | `the active window changed while you were speaking` | Stay in the Claude Code window until you finish |
 | Words are spelled wrongly | Tell Claude what you really said: it remembers the word for the next time (`friday heard` lists them). In private mode also try `friday private off`: Claude Code's own voice input is more exact |

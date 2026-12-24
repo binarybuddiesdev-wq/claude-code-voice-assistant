@@ -2,7 +2,13 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, late morning
+## 24 December 2026, noon
+
+**Fixed**
+- Short sentences in your own voice were often written but not sent. A message of 2 to 5 seconds is now also judged as a whole.
+- When Friday is not sure that it was you, it says so and listens again. Before, there was often only a low tone.
+
+## 24 December 2026, late morning (`86c7872`)
 
 **New**
 - Friday gets used to you: up to eight of your tones, how your calls sound, and whether you speak differently from usual.

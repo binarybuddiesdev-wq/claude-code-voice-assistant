@@ -9,7 +9,7 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
    knows how your calls sound, a similar sound in another voice is ignored.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
    The red REC appears. Two tones tell you to speak.
-4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. **turn.py** judges whether your sentence sounds finished.
+4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. **turn.py** judges whether your sentence sounds finished.
 5. When you stop, Friday presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead.
 6. Claude Code runs **hook.py** for each prompt. It adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
    (**heard.py**), and a hint when you spoke clearly differently from usual. If Claude was still busy, the listener presses Claude Code's "send now" keys.

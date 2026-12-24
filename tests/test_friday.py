@@ -412,8 +412,9 @@ class NeverSilent(unittest.TestCase):
         with mock.patch.object(self.chat, 'called_again', return_value=True):
             self.listener.end(True, True)
         self.assertEqual(self.said(), [('go_ahead', True)])
-        self.chat.yours = False          # the television called
-        self.listener.end(True, False)
+        self.chat.yours = False
+        with mock.patch.object(self.chat, 'owner', mock.Mock(best=0.2, who='', seconds=3.0)):   # the television called
+            self.listener.end(True, False)
         self.assertEqual(self.said(), [])
         self.listener.again = True
         self.listener.reply_finished.set()
@@ -910,6 +911,39 @@ class YourWay(unittest.TestCase):
         for file in (tuning.FILE, heard.FILE, speaker.VOICEPRINT, speaker.LEARNED, state.MANNER):
             file.unlink(missing_ok=True)
             self.addCleanup(file.unlink, missing_ok=True)
+
+    def judge(self, seconds, moment, whole):
+        """A message whose single moments and whole are this close to the voiceprint."""
+        voices = mock.Mock(describe=lambda audio: np.array([whole if len(audio) == int(seconds * 16000) else moment]))
+        owner = self.speaker.Owner(voices, {'me': np.array([[1.0]])})
+        for _ in range(int(seconds * 10)):
+            owner.listen(np.zeros(1600, dtype=np.float32))
+        owner.decide()
+        return owner
+
+    def test_a_short_sentence_is_also_judged_as_a_whole(self):
+        self.assertTrue(self.judge(2.5, 0.50, 0.56).heard)
+        self.assertFalse(self.judge(4, 0.50, 0.56).heard)           # strangers get closer in a longer one
+        self.assertTrue(self.judge(4, 0.50, 0.59).heard)
+        self.assertEqual(self.judge(2.5, 0.60, 0.56).who, 'me')
+        self.assertFalse(self.judge(2.5, 0.50, 0.52).heard)
+        self.assertFalse(self.judge(8, 0.50, 0.58).heard)           # a long one has enough moments of its own
+
+    def test_not_sure_is_said_aloud_and_a_clear_stranger_gets_a_tone(self):
+        from friday import listener
+        for best, said in ((0.54, True), (0.2, False)):
+            with self.subTest(best=best), mock.patch.object(listener, 'window'), mock.patch.object(listener, 'voice') as voice, \
+                    mock.patch.object(state, 'queue_speech') as queue:
+                chat = mock.Mock(called=True, yours=False, only_the_name=False, owner=mock.Mock(best=best))
+                chat.called_again.return_value = False
+                it = listener.Listener.__new__(listener.Listener)
+                it.conversation, it.private = chat, False
+                it.target = listener.window.claude_window.return_value
+                it.details = lambda: ''
+                it.end(True, False)
+                self.assertEqual(queue.called, said)
+                self.assertEqual(voice.tone.called, not said)
+                listener.window.press.assert_called_once_with(listener.window.VK_ESCAPE)
 
     def test_it_remembers_your_tones_and_nobody_elses(self):
         unit = lambda *v: np.array(v) / np.linalg.norm(v)
