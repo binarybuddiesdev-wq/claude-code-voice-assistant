@@ -41,7 +41,7 @@ DEFAULTS = {
     'on_it': True,              # a short "I'm on it" when the answer takes a while
     'voice_answers': True,      # small permission questions by voice, once you taught it with `friday answers`
     'alerts': True,             # say when Claude needs you, failed, or finished a long typed task
-    'widget': True,             # the small window in the corner
+    'widget': False,            # the small window in the corner
     'corner': 'right', 'on_top': True,
     'material': 'ultramarine', 'movement': 'full', 'text_size': 'normal',   # the looks, see CHOICES
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours

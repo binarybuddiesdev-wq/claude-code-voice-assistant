@@ -1,0 +1,38 @@
+# Instructions for an AI assistant working on Friday
+
+Friday is a Windows voice assistant for Claude Code, written in Python. `README.md` lists the guides; `docs/HOW-IT-WORKS.md` explains the parts and files.
+The user may speak Telugu mixed with English, and prompts may come from speech, so read odd words by their sound.
+
+## Setting it up on a new computer
+
+Follow `docs/INSTALL.md` in order and check each step before the next. What you can do, and what only the user can:
+
+1. Check, without changing anything: `claude --version`, `py -3 --version` (3.12 or newer), `git --version`, that the folder is in its final place,
+   and that it is not in OneDrive.
+2. You may run `.\install.cmd --files-only` in PowerShell. It only creates `venv` and installs the libraries. Allow it several minutes. Then run the tests.
+3. **The user must double-click `install.cmd` themselves.** It asks questions and records their voice, so it hangs when you run it. Tell them the
+   questions beforehand: the wake name, 20 seconds of speech, start with Windows.
+4. The user must also allow the microphone in Windows and sign in to Claude Code with a claude.ai account.
+5. Tell them to reopen Claude Code. Then check `friday status`, and offer the commands in step 7 of `docs/INSTALL.md`.
+
+If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.friday-voice\friday.log`.
+
+## Rules
+
+- **Never commit, upload, print or send anything from `%USERPROFILE%\.friday-voice`.** It holds voiceprints, names and keys.
+- Never delete saved wake names or voice data. Switch between them instead.
+- Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
+- Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
+- Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside Friday.
+- `state.py`, `languages.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
+- Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
+- Do not build a second recording sign or bring the widget back by default. See "Tried and dropped" in `docs/HISTORY.md`.
+
+## Changing it
+
+- Set `FRIDAY_HOME` to an empty temporary folder for every experiment, so that the user's own data is not touched.
+- Run `venv\Scripts\python -m unittest discover tests` before and after. Add a test for each fixed fault.
+- Mocked tests cannot show that a microphone, a window or a key press really works. Say what you could not check.
+- `friday off` and `friday on` load a change. It interrupts the user, so tell them.
+- A new setting goes into `DEFAULTS` in `state.py`, `SWITCHES` or a command in `cli.py`, the list in `app.py`, and the page in `ui/window.js`.
+- Keep the guides in step with the code, and add a line to `docs/HISTORY.md` for a larger change. A test checks the commands and links in the guides.

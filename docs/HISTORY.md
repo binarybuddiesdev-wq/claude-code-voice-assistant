@@ -1,0 +1,32 @@
+# What was built, and why
+
+23 and 24 December 2026. Every step is also in `git log`; `git tag -n` lists the versions to go back to.
+
+1. **First version.** Goal: talk to Claude Code hands-free, in Telugu mixed with English, for free, and hear short natural answers. Wake word,
+   voice check, Claude Code's own voice input for speech to text, Microsoft's voices for speaking. (tag `before-ten`)
+2. **Ten improvements.** Steadier voice check, calling from any window, news during long work, yes and no by voice for small permissions, optional
+   Sarvam voices, a settings window, an installer.
+3. **Names.** Any wake name in any language. Every name stays saved, so going back needs no recording. (tag `before-app`)
+4. **The app.** Three designs were made; the wall of 3D pins was chosen. One window with every setting, and an optional widget.
+5. **Security review.** Files protected from other accounts, projects cannot run code inside Friday, fingerprints for all downloads, encrypted
+   Sarvam key, stricter permissions by voice, a page without internet. See [PRIVACY-AND-SECURITY.md](PRIVACY-AND-SECURITY.md).
+6. **After the first night.** The laptop had slept, and calls ended in a beep without a reason. Now Friday opens the microphone again after sleep, starts
+   again after a crash, notices a new or dead microphone, says why a message was lost, and lets you say it again.
+7. **Back to Claude Code's own voice input.** See below. (tag `working-2026-12-24`)
+
+## Tried and dropped
+
+| Idea | Why it was dropped |
+|---|---|
+| Private mode as the normal way | English words inside Telugu came out misspelled, and Claude Code's REC sign was missing. It is still there as a switch |
+| A REC strip of Friday's own, with a button "It was me, send" | Claude Code's own REC in the input box is clearer. Commit `63e7eaa`, taken back in `081302a` |
+| A widget that is always there | One window is enough. It is still there as a switch, off by default |
+| A looser voice check for short messages | Strangers score in the same range as very short messages of your own, so it would let them in |
+| Mango-leaf and liquid-metal designs | The pin wall was liked better |
+
+## Known limits
+
+- One or two words are hard to recognise as your voice; a full sentence works better.
+- A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
+- `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.
+- Friday depends on Claude Code's voice input and hooks, so a large change there can need a change here.

@@ -1,0 +1,52 @@
+# Privacy and security
+
+## Where things are
+
+| What | Where | May it go to GitHub? |
+|---|---|---|
+| The program | this folder | Yes, a private repository |
+| Voiceprints, wake names, friends, your yes and no, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
+| The Sarvam key, encrypted | in the same folder | **Never** |
+| Backups of your Claude Code settings | `%USERPROFILE%\.friday-voice\backup` | **Never** |
+
+Voiceprints are number patterns, not recordings, but they are still personal. This folder's history contains the name and mail address
+of the person who made each saved version, as every Git history does. Keep that in mind before you make the repository public.
+
+## What goes online
+
+| | Normal (`friday private off`) | Private mode (`friday private on`) |
+|---|---|---|
+| Sound of your message | To Anthropic, through Claude Code's own voice input | Nowhere |
+| Text of your message | To Anthropic (Claude) | To Anthropic (Claude) |
+| The one spoken line of an answer | To Microsoft as text; to Sarvam with one of its voices | The same |
+| Listening for the name, voice check | On this computer | On this computer |
+
+`friday local-voice on` speaks with a plainer voice on this computer, so that no spoken line goes online.
+
+Private mode was tried in daily use and switched off again: plain Telugu was right, but English words were misspelled, and Claude Code's REC sign is not there.
+
+## Details
+
+- The wake phrase, voice check and end-of-sentence check run on this computer. Audio is never saved, only number patterns.
+- After the wake phrase, Claude Code's own voice input sends your speech to Anthropic, as it does when you press Space. In
+  private mode only the finished text goes there, Claude Code's own voice input is switched off, and Friday sends nothing at
+  all when its speech model is missing. Its text is plainer: English words in a Telugu sentence are written in
+  Telugu letters, and Claude is told to read them by sound.
+- Only the one line marked 🔊 in a reply is sent to Microsoft's online speech service. `friday replies never` stops that.
+  `edge-tts` is an unofficial client for that service, so it can stop working. Then, or without internet, a plainer voice on
+  this computer speaks (Telugu, English and Hindi).
+
+- Paused means that the microphone is really off, not only ignored.
+
+## Security
+
+- **The window** is a page from this folder without any way to the internet: name lookup is switched off in its browser part, its
+  content policy forbids connections, it cannot open another page, and it opens no network port. It can ask Friday only for a fixed
+  list of things, and every value is checked.
+- **Your Sarvam key** is encrypted with Windows' data protection, is sent only to Sarvam, and is never shown again.
+- **Libraries and the speech model** are installed only when they match the fingerprints published by their makers.
+- **Projects you work in** cannot run their own code inside Friday, even when Claude starts a `friday` command there.
+- **Permissions by voice** refuse other computers' addresses, disguised file names, links that lead elsewhere, and files with secrets.
+  For a file outside the project, the question says so.
+- **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good
+  imitation or recording of your voice may pass the voice check. So nothing risky can be allowed by voice.

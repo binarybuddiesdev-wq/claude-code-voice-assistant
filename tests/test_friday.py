@@ -438,6 +438,25 @@ class NeverSilent(unittest.TestCase):
         self.assertIsNotNone(one.weak)      # still only in your voice, see Conversation.feed
 
 
+class Guides(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parent.parent
+    TEXTS = {file: file.read_text(encoding='utf-8') for file in [*ROOT.glob('*.md'), *ROOT.glob('docs/*.md')]}
+
+    def test_every_command_in_the_guides_exists(self):
+        from friday import cli
+        with mock.patch('sys.argv', ['friday', '--help']), mock.patch('sys.stdout') as out, self.assertRaises(SystemExit):
+            cli.main()
+        known = set(re.search(r'\{([^}]+)\}', ''.join(call.args[0] for call in out.write.call_args_list)).group(1).replace('\n', '').split(','))
+        for file, text in self.TEXTS.items():
+            used = set(re.findall(r'(?:`|^)friday ([a-z][a-z-]*)', text, flags=re.MULTILINE))
+            self.assertLessEqual(used, known, file.name)
+
+    def test_every_link_between_the_guides_works(self):
+        for file, text in self.TEXTS.items():
+            for link in re.findall(r'\]\((?!http)([^)#]+)', text):
+                self.assertTrue((file.parent / link).exists(), f'{file.name}: {link}')
+
+
 class Languages(unittest.TestCase):
     def setUp(self):
         self.addCleanup(state.CONFIG.unlink, missing_ok=True)

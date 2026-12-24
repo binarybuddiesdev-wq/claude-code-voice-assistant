@@ -1,0 +1,128 @@
+# Set up Friday on a computer, step by step
+
+For a new computer, or the same one after Windows was reinstalled. Plan about 20 minutes, and a quiet room for steps 5 and 6.
+You can also open Claude Code in this folder and say: *"Read CLAUDE.md and help me set up Friday on this computer."*
+
+## 1. What you need
+
+| Needed | How to get it | How to check |
+|---|---|---|
+| Windows 11 (64-bit). Windows 10 was not tested | | Windows key, type `winver` |
+| A working microphone and speakers | | Settings → System → Sound: the bar moves when you talk |
+| Internet | | |
+| A paid claude.ai account for Claude Code | https://claude.ai | |
+| Claude Code | step 2 | `claude --version` (Friday was built with 2.1.357) |
+| Git, to download the code. Not needed with a zip | https://git-scm.com/download/win | `git --version` |
+| Python 3.12, 3.13 or 3.14 | `install.cmd` offers to install it | `py -3 --version` |
+| Microsoft Edge WebView2, which shows the app | Part of Windows 11. Otherwise https://developer.microsoft.com/microsoft-edge/webview2 | The app opens |
+| About 700 MB of free disk space, 1 GB with private mode | | |
+
+You do **not** need Node.js, a graphics card, an API key, or any paid voice service.
+
+## 2. Install Claude Code
+
+Open PowerShell (Windows key, type `PowerShell`) and run:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+Open a new PowerShell window, type `claude`, and sign in **with your claude.ai account**. An API key is not enough: Claude Code's own voice input, which
+turns your speech into text, needs the account. The current instructions are at https://code.claude.com/docs.
+
+**Check:** `claude` opens and answers when you type "hello".
+
+## 3. Get Friday
+
+Choose a folder that will stay where it is, such as `C:\friday-voice`. Not OneDrive, and not a USB stick.
+
+**With Git:**
+
+```powershell
+git clone <REPO-LINK> C:\friday-voice
+```
+
+The repository is private, so Git opens a browser window to sign in to GitHub the first time.
+
+**With a zip:** on the old computer run `friday export D:\` (any folder). Copy `friday-voice.zip` over and unzip it to `C:\friday-voice`.
+The zip contains the program and none of your voice data.
+
+**Check:** `C:\friday-voice\install.cmd` exists.
+
+## 4. Allow the microphone
+
+Settings → Privacy & security → Microphone: switch on **Microphone access** and **Let desktop apps access your microphone**.
+Then Settings → System → Sound → Input: choose the microphone you will use, and set its volume to about 80.
+
+## 5. Run the installer
+
+Double-click `install.cmd`. If Windows warns about an unknown program, choose "More info" and "Run anyway": the file is not signed.
+
+It does this, in this order:
+
+1. **Python:** if it is missing, it asks to install it. Press `Y`.
+2. **Libraries:** about a minute. Each one is checked against its maker's fingerprint. They go into the `venv` folder here, nowhere else.
+3. **Protection:** from now on only your Windows account can change these files.
+4. **The `friday` command and the Start menu entry** are added.
+5. **`Wake phrase [Hey Friday]:`** type `Friday` (or any name, in any language) and press Enter. Then say it once after each tone,
+   three times, the way you will normally call it. The guiding voice speaks Telugu until you change the language; the same instructions are on the screen.
+6. **Claude Code is connected** for every project. A backup of its settings is made first.
+7. **`Learn your voice now`:** `Y`. After the tone talk normally for 20 seconds, alone, about anything. This is why other people are ignored.
+8. **`Start Friday by itself when you sign in`:** `Y` if you want that.
+
+If something fails, the window says why. Fix it and double-click `install.cmd` again: it continues, and nothing is lost.
+
+## 6. Try it
+
+1. Close and reopen every Claude Code window.
+2. Say "Friday". Two rising tones play, and a red **REC** appears in Claude Code's input box.
+3. Say a full sentence of about five seconds, such as "Tell me in one sentence what this folder is for".
+4. Stop talking. Your words are sent, and Friday speaks the answer.
+
+If not, look at `friday status` in a new PowerShell window and at [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## 7. The same settings as the first computer
+
+Settings are personal and are not copied. These commands give the ones that worked well (December 2026). The app has them too.
+
+```powershell
+friday sensitivity easy      # wakes up more readily
+friday language telugu       # spoken answers in Telugu mixed with English words
+friday voice shruti
+friday listen me             # only your voice
+friday private off           # Claude Code's own voice input: the red REC, and the best spelling
+friday widget off            # only the app window, no small window in the corner
+friday material carbon       # the dark look
+friday startup on
+```
+
+Optional: `friday answers` teaches it your spoken "yes" and "no" for small permission questions, and `friday friend "Name"` adds another person.
+
+## Moving your voice data (optional)
+
+Recording again on the new computer is better, because each microphone sounds different. If you still want to move it: run `friday off` on both,
+copy these from `%USERPROFILE%\.friday-voice` on a USB stick that you keep to yourself, then run `friday on`.
+
+`voiceprint.npy`, `voiceprint-learned.npy`, `wake.npz`, `wake-learned.npz`, `config.json` and the folders `names`, `wake-also`, `friends`, `answers`
+
+Some may not exist, which is fine. Never send them by mail or chat, and never put them in Git. A saved Sarvam key cannot be moved; enter it again.
+
+## Update
+
+```powershell
+friday off
+git -C C:\friday-voice pull
+C:\friday-voice\install.cmd --files-only     # new libraries, no questions
+friday on
+```
+
+Restart Claude Code if the update changed how it is connected. **You moved the folder?** Double-click `install.cmd` in the new place, because the
+connection, the Start menu entry and the start with Windows point to the old one.
+
+**Go back to a version that worked:** `git tag -n` lists the saved ones. Then `friday off`, `git switch --detach working-2026-12-24`, `friday on`.
+`git switch main` returns to the newest.
+
+## Remove
+
+`friday uninstall` stops Friday, takes it out of Claude Code, the Start menu and the start with Windows, and puts Claude Code's earlier voice setting back.
+Then delete `C:\friday-voice`, and `%USERPROFILE%\.friday-voice` if you also want your voice data gone.

@@ -1,0 +1,59 @@
+# How Friday works
+
+Python 3.12 or newer, on Windows only. No server and no open network port.
+
+## One message, from start to end
+
+1. **listener.py** runs in the background and reads the microphone in pieces of 0.1 second.
+2. **wake.py** compares the sound with your three recordings of the name. Nothing is sent while it waits.
+3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
+   The red REC appears. Two tones tell you to speak.
+4. **speaker.py** checks all the time whether it is your voice. **turn.py** judges whether your sentence sounds finished.
+5. When you stop, Friday presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead.
+6. Claude Code runs **hook.py** for each prompt. It adds the request to end the answer with one line that starts with 🔊.
+7. When Claude finishes, hook.py puts that line in a queue. The listener has it spoken by **voice.py**, then listens again for 12 seconds.
+
+With `friday private on`, steps 3 and 5 differ: Friday records by itself, **stt.py** turns speech into text on this computer, and Friday types it.
+
+## Files
+
+| File in `friday/` | What it does |
+|---|---|
+| `run.py` | The only way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener` and `app` |
+| `listener.py` | The background program and its rules: when to listen, send, speak, recover |
+| `wake.py` | The wake name, saved names, speech detection, the class `Conversation` |
+| `speaker.py` | Voiceprints: you, friends, everybody else |
+| `turn.py` | Did the sentence end? |
+| `voice.py`, `offline.py`, `sarvam.py` | Speaking: Microsoft online, on this computer, Sarvam |
+| `stt.py` | Speech to text on this computer, for private mode |
+| `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question |
+| `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |
+| `progress.py` | Short news during long work |
+| `window.py` | Windows, keys, processes |
+| `app.py`, `live.py`, `ui/` | The app window and the optional widget; its live picture of the sound |
+| `cli.py` | The `friday` command and the first setup |
+| `claude_settings.py` | Adds Friday to `~/.claude/settings.json` and takes it out again |
+| `startup.py`, `secret.py` | Start with Windows; encryption of the Sarvam key |
+| `state.py` | Settings with their defaults, and the small files the parts use to talk to each other |
+| `languages.py` | Everything that differs per language |
+
+`models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB model of private mode.
+
+## What the installer changes outside this folder
+
+| Where | What |
+|---|---|
+| `%USERPROFILE%\.friday-voice` | Voice data, settings, log, backups |
+| `%USERPROFILE%\.claude\settings.json` | Hooks and voice input in "tap" mode |
+| `%USERPROFILE%\.local\bin` | The `friday` command; the folder is added to your PATH |
+| Start menu, and the start list of your Windows account if you agreed | Friday |
+
+## Working on it
+
+- Tests: `venv\Scripts\python -m unittest discover tests`. They use their own temporary folder and never your voice data.
+- To try a change by hand without touching your own data, set the environment variable `FRIDAY_HOME` to an empty folder first.
+- Restart after a change: `friday off`, then `friday on`.
+- `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
+  `npm install three@0.188 esbuild`, copy `src/wall.js` there, then
+  `npx esbuild wall.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline`, and copy `out.js` over `friday/ui/wall.js`.
+- A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`.

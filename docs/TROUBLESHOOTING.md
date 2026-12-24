@@ -1,0 +1,50 @@
+# When something does not work
+
+Start with `friday status` in a new PowerShell window. It shows whether Friday is on, and its last messages say what happened.
+The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words that you said.
+
+## What the tones mean
+
+| Tone | Meaning |
+|---|---|
+| Two rising | I am listening, speak now |
+| One middle | Your message is finished |
+| One low, or two falling | Nothing was sent; `friday status` says why |
+
+## While talking
+
+| What happens | What to do |
+|---|---|
+| It does not wake up, and the log says `almost woke up` | `friday sensitivity easy`, or record the name afresh: `friday name "Friday" --again` |
+| It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Friday" |
+| `that was not a voice I know` | Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
+| Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
+| `the active window changed while you were speaking` | Stay in the Claude Code window until you finish |
+| Words are spelled wrongly | `friday private off`. Claude Code's own voice input is more exact |
+| `the active window is not running Claude Code` | Open Claude Code first |
+| `a permission question is open` | Answer the question on the screen with the keyboard |
+| It cuts you off | `friday silence 5`, or `friday smart-end off` |
+| It answers in writing but not aloud | `friday replies voice`; it speaks only when *you* spoke. `friday test` checks the wake name, `friday say "hello"` the voice |
+| Its voice suddenly sounds plain | No internet, or Microsoft's voice service did not answer. The voice on this computer takes over |
+
+## Microphone
+
+| What happens | What to do |
+|---|---|
+| `microphone problem, trying again` | Another program may hold it, or it was unplugged. Friday tries again every few seconds |
+| `the microphone gives no sound at all` | The microphone is muted, by a key on the laptop or in Windows. Step 4 of [INSTALL.md](INSTALL.md) |
+| Nothing after the laptop slept | Friday opens the microphone again by itself within seconds. If not: `friday off`, then `friday on` |
+
+## Installing and starting
+
+| What happens | What to do |
+|---|---|
+| `friday` is not recognised | Open a new terminal. If it stays, run `install.cmd` again |
+| `Friday needs Python` although it is installed | It is older than 3.12, or "Add to PATH" was not ticked. Let `install.cmd` install it |
+| `THESE PACKAGES DO NOT MATCH THE HASHES` | A download was damaged or changed. Try again. Never remove the hashes to get past it |
+| No matching version of a library | Python is too new for it. Install Python 3.13 or 3.14, delete the `venv` folder, run `install.cmd` again |
+| `DLL load failed` | Install "Microsoft Visual C++ Redistributable" (x64) from Microsoft and try again |
+| `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
+| The app does not open | Install Microsoft Edge WebView2, see step 1 of [INSTALL.md](INSTALL.md) |
+| Nothing works after moving the folder | Run `install.cmd` in the new place |
+| Claude Code complains about its settings | Backups are in `%USERPROFILE%\.friday-voice\backup`; copy the newest good one to `%USERPROFILE%\.claude\settings.json` |
