@@ -166,7 +166,6 @@ def me():
     from friday import speaker
     learn_voice('learn_voice', speaker.VOICEPRINT)
     speaker.LEARNED.unlink(missing_ok=True)
-    speaker.CONFIRMED.unlink(missing_ok=True)
     state.save_config(listen_to='me')
     print('Done. From now on only your voice counts. To undo: friday listen everyone')
     speak_aloud('voice_learned')
@@ -518,7 +517,6 @@ SWITCHES = {
     'voice_answers': 'answer small permission questions by voice',
     'any_window': 'open Claude Code when you call from another window', 'updates': 'say short news during long work',
     'on_it': 'say "I\'m on it" when an answer takes a while', 'widget': 'show the small window in the corner',
-    'sign': 'show a REC sign while Friday hears you',
     'on_top': 'keep the widget above other windows', 'local_voice': 'speak only with the voice on this computer, never online',
     'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice while you use it',
     'private': 'turn speech into text on this computer',

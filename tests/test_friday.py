@@ -438,68 +438,6 @@ class NeverSilent(unittest.TestCase):
         self.assertIsNotNone(one.weak)      # still only in your voice, see Conversation.feed
 
 
-class RecordingSign(unittest.TestCase):
-    def setUp(self):
-        for name in ('window', 'voice'):
-            patch = mock.patch(f'friday.listener.{name}')
-            setattr(self, name, patch.start())
-            self.addCleanup(patch.stop)
-        self.window.claude_window.return_value, self.window.touched.return_value = 7, False
-        from friday.listener import Listener
-        self.listener = Listener()
-        self.listener.target, self.listener.private = 7, True
-        self.chat = self.listener.conversation
-        self.chat.reason, self.chat.total, self.chat.called, self.chat.yours, self.chat.talked_until = 'silence', 5.0, True, False, 3.0
-        self.chat.spoke, self.chat.recording = True, [BLOCK + 1]
-
-    def test_it_shows_when_to_speak_and_goes_away(self):
-        self.assertIsNone(self.listener.sign.now())
-        self.chat.capturing, self.chat.spoke = True, False
-        self.assertEqual(self.listener.sign.now()[:2], (True, 'Speak now'))
-        self.chat.spoke, self.chat.quiet = True, 0.0
-        self.assertEqual(self.listener.sign.now()[:2], (True, 'I hear you'))
-        self.chat.capturing = False
-        self.assertIsNone(self.listener.sign.now())
-        self.listener.config['sign'] = False
-        self.listener.sign.offer(20)
-        self.assertIsNone(self.listener.sign.now())
-
-    def test_only_a_click_sends_a_message_in_an_unknown_voice_and_only_once(self):
-        with mock.patch('friday.listener.in_background') as work, mock.patch.object(self.chat, 'called_again', return_value=False):
-            self.listener.end(True, False)
-            work.assert_not_called()
-            self.assertTrue(self.listener.sign.now()[3])
-            self.listener.hear(BLOCK)
-            work.assert_not_called()
-            self.listener.sign.click(None)
-            self.listener.hear(BLOCK)
-            self.assertEqual(work.call_args_list[0].args[0], self.listener.send_private)
-            self.listener.hear(BLOCK)
-            self.listener.sign.click(None)
-            self.listener.hear(BLOCK)
-            self.assertEqual(sum(call.args[0] == self.listener.send_private for call in work.call_args_list), 1)
-
-    def test_an_unused_message_is_forgotten(self):
-        self.listener.unsure = BLOCK
-        self.listener.sign.offered = time.monotonic() - 2
-        self.listener.hear(BLOCK)
-        self.assertIsNone(self.listener.unsure)
-
-    def test_a_click_teaches_your_voice_but_never_a_clearly_different_one(self):
-        from friday import speaker
-        me, other = np.eye(4)[0], np.eye(4)[1]
-        close = 0.5 * me + 0.75 ** 0.5 * other
-        with tempfile.TemporaryDirectory() as folder:
-            files = {'VOICEPRINT': Path(folder) / 'a.npy', 'CONFIRMED': Path(folder) / 'b.npy'}
-            with mock.patch.multiple(speaker, **files):
-                np.save(files['VOICEPRINT'], me)
-                self.assertFalse(speaker.confirm(mock.Mock(describe=lambda _: other), np.zeros(48000)))
-                self.assertFalse(speaker.confirm(mock.Mock(describe=lambda _: close), np.zeros(8000)))
-                for _ in range(8):
-                    self.assertTrue(speaker.confirm(mock.Mock(describe=lambda _: close), np.zeros(48000)))
-                self.assertEqual(len(np.load(files['CONFIRMED'])), speaker.MOST_CONFIRMED)
-
-
 class Languages(unittest.TestCase):
     def setUp(self):
         self.addCleanup(state.CONFIG.unlink, missing_ok=True)

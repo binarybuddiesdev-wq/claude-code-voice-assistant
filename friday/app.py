@@ -24,7 +24,7 @@ BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-network
 WIDGET = 344, 176
 EDGE = 20
 COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
-SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice', 'sign'}
+SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice'}
 OPTIONS = {**state.CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'),
            'listen_to': ('me', 'friends', 'everyone')}
 NUMBERS = {'speed': (-30, 30), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30)}

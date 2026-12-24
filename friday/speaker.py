@@ -8,7 +8,6 @@ from friday.state import FRIENDS, HOME
 from friday.wake import MODELS, RATE
 
 VOICEPRINT, LEARNED = HOME / 'voiceprint.npy', HOME / 'voiceprint-learned.npy'
-CONFIRMED = HOME / 'voiceprint-confirmed.npy'   # messages that you said were yours, by a click
 WINDOW, SHORTEST, STEP = 2 * RATE, RATE, RATE // 2
 # Similarity: 1 = identical. Measured on 30 Telugu speakers, in quiet and in noise.
 SURE, SURE_WHEN_SHORT, SURE_WHEN_TINY, ONE_PERSON = 0.64, 0.50, 0.42, 0.44
@@ -18,7 +17,6 @@ CLEARLY_OTHER = 0.35     # only this counts as silence: a soft or noisy moment o
 GIVE_UP_SECONDS = 15     # speech without a known voice in it; shorter would cut you off before the match is certain
 TALKING_OVER = 0.50      # your voice on top of Friday's own, twice in a row: its own voice alone never got there in 56 tries
 NOISE_DB = 8
-CONFIRM_SECONDS, MOST_CONFIRMED = 1.5, 5
 STILL_YOU, SAME_AS_BEFORE = 0.70, 0.75   # what it takes to learn from a message
 
 
@@ -172,21 +170,9 @@ def friends():
 def load_owner(listen_to):
     if listen_to == 'everyone' or not VOICEPRINT.exists():
         return Anyone()
-    prints = [_rows(path) for path in (VOICEPRINT, LEARNED, CONFIRMED) if path.exists()]
+    prints = [_rows(VOICEPRINT), *([_rows(LEARNED)] if LEARNED.exists() else [])]
     people = {'me': np.concatenate(prints)}
     return Owner(Voices(), {**people, **friends()} if listen_to == 'friends' else people)
-
-
-def confirm(voices, speech):
-    """A click said "it was me". Something that is clearly another voice is still not learned: it may have been the television."""
-    if len(speech) < CONFIRM_SECONDS * RATE:
-        return False
-    heard = voices.describe(speech)
-    if float((_rows(VOICEPRINT) @ heard).max()) < CLEARLY_OTHER:
-        return False
-    known = [*_rows(CONFIRMED)] if CONFIRMED.exists() else []
-    np.save(CONFIRMED, np.array([*known, heard][-MOST_CONFIRMED:]))
-    return True
 
 
 def learn_from(voices, speech):

@@ -345,7 +345,6 @@ class Conversation:
         self.wake, self.speech, self.owner, self.config, self.turn = wake, speech, owner, config, turn
         self.begin, self.end = begin, end
         self.capturing, self.called, self.yours = False, False, False
-        self.spoke, self.quiet, self.recording = False, 0.0, []
         self.lately = deque(maxlen=3 * RATE // 1600)
 
     def start(self, begin, patience):
