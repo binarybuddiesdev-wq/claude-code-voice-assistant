@@ -1,9 +1,9 @@
 ---
 name: friday-release
-description: Use when the user asks to commit, push, publish or release Friday, or asks whether everything is up to date before a push. Covers tests, guides, change list, pictures, the check for private data, and the question which branch.
+description: Use when the user asks to commit, push, publish or release the voice assistant, or asks whether everything is up to date before a push. Covers tests, guides, change list, pictures, the check for private data, and the question which branch.
 ---
 
-# Pushing Friday
+# Pushing a change
 
 Only for a change that the user asked to commit or push. "Build it" is not "push it".
 
@@ -28,4 +28,4 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
 9. **Afterwards.** The push starts the check "tests" on GitHub. Look at its result, about two minutes later: with `gh`, or in the user's Chrome if it is connected. Otherwise tell the user to look at the Actions tab.
    A red cross there is a fault to fix, also when all is good here: it once stayed unseen for eleven runs.
 
-Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If Friday was off before, it is still off.
+Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If the assistant was off before, it is still off.

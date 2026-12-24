@@ -8,16 +8,16 @@
    Sarvam voices, a settings window, an installer.
 3. **Names.** Any wake name in any language. Every name stays saved, so going back needs no recording. (tag `before-app`)
 4. **The app.** Three designs were made; the wall of 3D pins was chosen. One window with every setting, and an optional widget.
-5. **Security review.** Files protected from other accounts, projects cannot run code inside Friday, fingerprints for all downloads, encrypted
+5. **Security review.** Files protected from other accounts, projects cannot run code inside the assistant, fingerprints for all downloads, encrypted
    Sarvam key, stricter permissions by voice, a page without internet. See [PRIVACY-AND-SECURITY.md](PRIVACY-AND-SECURITY.md).
-6. **After the first night.** The laptop had slept, and calls ended in a beep without a reason. Now Friday opens the microphone again after sleep, starts
+6. **After the first night.** The laptop had slept, and calls ended in a beep without a reason. Now the assistant opens the microphone again after sleep, starts
    again after a crash, notices a new or dead microphone, says why a message was lost, and lets you say it again.
 7. **Back to Claude Code's own voice input.** See below. (tag `working-2026-12-24`)
 8. **Off means off.** "Turn off" on the Home page and by voice; it stays off after a restart; and switching off or pausing in the middle of a message also
    ends Claude Code's own recording.
 9. **Turning on shows at once.** It took 2.5 seconds without any sign, so people pressed again and hit Pause, which appears in the same place.
 10. **Its own name everywhere.** A new wake name also changes the title, the icon, the task bar, the Start menu and the messages.
-11. **Space is yours again while it is off.** Friday needs Claude Code's voice key in "tap" mode. Turning it off now gives you your own setting back.
+11. **Space is yours again while it is off.** The assistant needs Claude Code's voice key in "tap" mode. Turning it off now gives you your own setting back.
 12. **No waiting without a word.** Messages spoken while Claude worked sat in its queue for minutes, in silence. They now go in at once, and a long
     silence is explained.
 13. **It gets used to you.** It used to remember only the last way you sounded. Now it keeps several of your tones, learns how your calls sound, remembers
@@ -26,7 +26,7 @@
     About 1 % of strangers pass, instead of about 0.1 %.
 15. **Second security review.** The whole program was read again and each fault reproduced before it was fixed: keys that could land in a permission question of
     another window, a recording that went on behind other windows, ways around the rules for permissions by voice, Windows programs taken from a project's
-    folder, and small file clashes that could stop a part of Friday for good.
+    folder, and small file clashes that could stop a part of the assistant for good.
 16. **It fits itself to you.** Notes about your slang and how you like answers, your mood from words and voice together, and the moment (busy, late).
     The filter for calls in other voices never came on in daily use, because one weak call was enough to block it; now one in eight does not count.
 17. **Fewer wrong wake-ups, quicker sending, four new things.** In the log only 48 of 105 wake-ups led to a message. On 15 minutes of other people's Telugu a sound like the name came
@@ -36,19 +36,19 @@
 18. **Help, Today, skills.** The log showed 305 "almost woke up" in two days, but only 21 of them within ten seconds before a real call, so most were noise and
     a looser wake word would have been wrong. Instead you can say "that was me". The voice check was looked at in the same way and left alone: of 37 messages refused, the five close to your
     voice were all from before the noon change of 24 December. The two refused after it had 0.36 and 0.22, and your own usually have 0.67 or more.
-19. **Rules that check themselves.** The rules for changing Friday stood only in the guides, so keeping them depended on whoever read them. The ones that a program can check
+19. **Rules that check themselves.** The rules for changing the assistant stood only in the guides, so keeping them depended on whoever read them. The ones that a program can check
     are now tests, together with a code checker, and one command runs the same check here, before each commit and on GitHub. Not taken over: layout rules (they find no faults),
     a fixed share of tested lines (the microphone and window parts can only be imitated there), and a separate file per decision (this page does that).
 20. **A review of everything, with the real programs.** 14 faults, each reproduced first and now with a test in `tests/test_faults.py`. The three that mattered: with words already in Claude
-    Code's box, Friday's Enter could send them; signs such as `&` in a `friday` command could start another program, because it was a `.cmd` file; one damaged file kept Friday from
-    starting. Friday now asks Windows' sound system who records. The list of microphone use in Windows' settings (registry) was tried first and is no good: Claude Code is not in it.
-21. **Several people.** Claude Code's speech-to-text gives the words but not who said them, so Friday adds that: it describes every second and a half of the sound with the model that also checks your
+    Code's box, the assistant's Enter could send them; signs such as `&` in a `friday` command could start another program, because it was a `.cmd` file; one damaged file kept the assistant from
+    starting. The assistant now asks Windows' sound system who records. The list of microphone use in Windows' settings (registry) was tried first and is no good: Claude Code is not in it.
+21. **Several people.** Claude Code's speech-to-text gives the words but not who said them, so the assistant adds that: it describes every second and a half of the sound with the model that also checks your
     voice, sorts these into people, and gives each moment to the most likely one. Tried and dropped: judging each piece of speech by itself (50 to 70 % right in a room, when nobody pauses between two
     people), and taking the average voice off first (no better with other people than those it was made from).
 22. **Ideas from another project.** Its skills were compared with these. Taken over: kinds of errors with a rule for each, a list to fill in for every review, a table of what each change needs, rules for
     saved data, a table of dangers. The first two found a fault at once: a hook that stopped told Claude nothing. The share of tested lines, turned down in step 19, came back in another form: a floor that may not
     sink, highest for the parts about safety, not a goal for everything. Python counts the lines itself: the usual library (`coverage`) adds itself to every start of Python in `venv`, so also to
-    Friday's hook. Not taken over: helpers for each role, a fixed form for commit messages, and what belongs to web servers and databases.
+    the assistant's hook. Not taken over: helpers for each role, a fixed form for commit messages, and what belongs to web servers and databases.
 23. **The guides against the program.** Every sentence of the guides was compared with the code, with the drift report of Google's Elephant-Goldfish plugin. 17 differences, two of them faults in the program:
     a spoken yes could show `git diff`, and a switch that was off did not stop everything. Reading the guides by themselves had not shown them. Worth it before a larger release, too slow for every push.
 
@@ -57,7 +57,7 @@
 | Idea | Why it was dropped |
 |---|---|
 | Private mode as the normal way | English words inside Telugu came out misspelled, and Claude Code's REC sign was missing. It is still there as a switch |
-| A REC strip of Friday's own, with a button "It was me, send" | Claude Code's own REC in the input box is clearer. Commit `63e7eaa`, taken back in `081302a` |
+| A REC strip of the assistant's own, with a button "It was me, send" | Claude Code's own REC in the input box is clearer. Commit `63e7eaa`, taken back in `081302a` |
 | A widget that is always there | One window is enough. It is still there as a switch, off by default |
 | A looser voice check for messages under 2 seconds | Strangers score in the same range as very short messages of your own, so it would let them in |
 | Judging a message together with the call before it | When you call and somebody else speaks, your call carries their message through (5 %). What is done for a word or two is different: both are compared, and the average has a limit of its own (under 2 % of the strangers after your call, as without it) |
@@ -67,6 +67,6 @@
 
 - One or two words are hard to recognise as your voice: about half of those of half a second pass. A full sentence works better.
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
-- With several tabs or panes in one window, Friday cannot tell which one is in front.
+- With several tabs or panes in one window, the assistant cannot tell which one is in front.
 - `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.
-- Friday depends on Claude Code's voice input and hooks, so a large change there can need a change here.
+- The assistant depends on Claude Code's voice input and hooks, so a large change there can need a change here.

@@ -324,7 +324,7 @@ MEN = {'mohan', 'tarun', 'andrew', 'brian', 'prabhat', 'madhur', 'valluvar', 'ga
 FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'box_not_empty', 'settings_mended', 'open_claude',
          'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'cancelled', 'nothing_to_cancel', 'snoozed', 'nothing_to_snooze', 'may_look', 'may_look_outside', 'may_search', 'may_edit', 'may_run')
 
-# What you can say to Friday itself. Only a message that is nothing but one of these counts; the rest goes to Claude.
+# What you can say to the assistant itself. Only a message that is nothing but one of these counts; the rest goes to Claude.
 COMMANDS = {
     'repeat': ('repeat', 'repeat that', 'repeat it', 'repeat again', 'say that again', 'say it again', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు',
                'మళ్ళీ చెప్పండి', 'ఇంకోసారి చెప్పు', 'malli cheppu', 'फिर से बोलो', 'दोबारा बोलो'),
@@ -353,7 +353,7 @@ COMMANDS = {
 
 
 def command_in(text, names=()):
-    """The command this message is, or None. `names` are what you call Friday: they may be part of it."""
+    """The command this message is, or None. `names` are what you call the assistant: they may be part of it."""
     words = re.sub(r'[^\w\s\u0900-\u0d7f]', ' ', str(text).lower()).split()
     polite = {'please', 'friday', 'hey', 'okay', 'ok', *' '.join(names).lower().split()}
     said = ' '.join(word for word in words if word not in polite)

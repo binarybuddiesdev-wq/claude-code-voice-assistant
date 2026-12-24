@@ -1,4 +1,4 @@
-// The Friday window: every setting, connected to the real ones. A change here is saved at once; a change by voice shows up here.
+// The large window: every setting, connected to the real ones. A change here is saved at once; a change by voice shows up here.
 let tab = 'home', filter = 'all', log = [], busy = null, teaching = null, hoverName = null, waiting = false;
 const NAV = {home: 'Home', today: 'Today', names: 'Names', voice: 'Voice', people: 'People', listening: 'Listening', permissions: 'Permissions', history: 'History', privacy: 'Privacy', general: 'General', help: 'Help'};
 const VOICES = {
@@ -172,7 +172,7 @@ async function play(v) {
   if (!sound) { sound = new AudioContext(); meter = sound.createAnalyser(); meter.fftSize = 512; meter.smoothingTimeConstant = .55; bins = new Uint8Array(256); meter.connect(sound.destination); }
   sound.resume(); sound.createMediaElementSource(mine).connect(meter);
   mine.playbackRate = 1 + P.speed / 100; mine.onended = () => { if (audio == mine) { hush(); draw(); } };
-  playing = v; ask('sounding'); mark = setInterval(() => ask('sounding'), 250);   // so that Friday does not take it for you
+  playing = v; ask('sounding'); mark = setInterval(() => ask('sounding'), 250);   // so that the assistant does not take it for you
   mine.play().catch(() => { hush(); say('The example could not be played.'); });
   draw();
 }

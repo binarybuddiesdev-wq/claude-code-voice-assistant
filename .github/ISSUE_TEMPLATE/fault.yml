@@ -1,0 +1,40 @@
+name: Something does not work
+description: It does not wake up, does not send, stays silent, or does something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look in docs/TROUBLESHOOTING.md first. **A security problem does not belong here:** see SECURITY.md.
+        Never attach a recording of your voice, the folder `.friday-voice`, a key or a whole log.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can somebody else see it, step by step?
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: What does `friday check` say?
+      description: Read it before you paste it. Take out names.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: The lines of the log from that moment
+      description: Only a few lines from `friday status`. They hold no spoken words, but read them first.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Windows, Python (`py -3 --version`), Claude Code (`claude --version`), and `git log --oneline -1`
+    validations:
+      required: true

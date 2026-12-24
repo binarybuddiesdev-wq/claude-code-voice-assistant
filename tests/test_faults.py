@@ -220,6 +220,16 @@ class WithoutAMicrophone(unittest.TestCase):
         self.assertIsNone(self.ask(mock.Mock(side_effect=OSError('no sound system'))))
 
 
+class Installer(unittest.TestCase):
+    def test_it_suggests_no_name_and_asks_until_there_is_one(self):
+        from friday import upkeep
+        with mock.patch.object(upkeep, 'protect'), mock.patch.object(upkeep, 'shim'), mock.patch.object(upkeep, 'claude_settings'), mock.patch.object(upkeep, 'wanted', return_value=False), mock.patch.object(upkeep, 'on'), \
+                mock.patch.object(upkeep, 'name') as name, mock.patch('builtins.input', side_effect=['', '  ', ' Hey Nova ']) as asked, mock.patch('builtins.print'):
+            upkeep.setup()
+        name.assert_called_once_with('Hey Nova')
+        self.assertEqual(asked.call_count, 3)
+
+
 class WhoRecords(unittest.TestCase):
     def test_the_program_below_a_window_is_found(self):
         from friday import window

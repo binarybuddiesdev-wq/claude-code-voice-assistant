@@ -1,4 +1,4 @@
-"""The commands with which you teach Friday: names, voices, and your yes and no. Guided by voice, so they also work when Claude runs them for you."""
+"""The commands with which you teach the assistant: names, voices, and your yes and no. Guided by voice, so they also work when Claude runs them for you."""
 import os
 import queue
 import sys
@@ -55,7 +55,7 @@ def also(phrase, again=False):
     """Adds one more name; the others keep working."""
     from friday import wake
     if not wake.TEMPLATES.exists():
-        sys.exit('Teach me my first name: friday name "Hey Friday"')
+        sys.exit('Teach me my first name: friday name "Hey Nova"')
     phrase = saved_or_learned(phrase, again)
     if phrase == state.load_config()['wake_phrase']:
         sys.exit(f'I already answer to "{phrase}".')
@@ -174,7 +174,7 @@ def me():
 
 
 def friend(name):
-    """Learns a friend's voice, so that they can talk to Friday too."""
+    """Learns a friend's voice, so that they can talk to the assistant too."""
     from friday import speaker
     file = speaker.friend_file(name)
     if not file or name.strip().lower() == 'me':
@@ -193,7 +193,7 @@ def forget(name):
     if not file or not file.exists():
         sys.exit(f'I do not know that voice. I know: {", ".join(speaker.friends()) or "nobody but you"}')
     file.unlink()
-    state.save_config()  # makes a running Friday load the voices again
+    state.save_config()  # makes the running assistant load the voices again
     print(f'Forgot {file.stem}.')
 
 

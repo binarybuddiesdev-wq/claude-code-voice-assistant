@@ -16,7 +16,7 @@ CONFIG, LOG, LOCK = HOME / 'config.json', HOME / 'friday.log', HOME / 'running.l
 LAST_GOOD = HOME / 'config-last-good.json'   # a copy for the day on which the other one is damaged
 APP_LOCK, SHOW = HOME / 'app.lock', HOME / 'show-window'   # the widget and the window; asks it to open the window
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
-WANTED = HOME / 'wanted'   # Friday should be on; the hooks start it again if it is not
+WANTED = HOME / 'wanted'   # the assistant should be on; the hooks start it again if it is not
 SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
 HUSH = HOME / 'hush'   # the widget's stop button
 NEAR, MINE = HOME / 'near.json', HOME / 'that-was-me'   # when a call just failed; which one you say was yours, see missed.py
@@ -27,7 +27,7 @@ MANNER = HOME / 'manner'   # what was special about the message that is just bei
 ON_IT, LAST = HOME / 'on-it', HOME / 'last-reply.txt'
 FRIENDS = HOME / 'friends'
 ANSWERS = HOME / 'permission'   # one file for each question asked aloud, with your answer in it
-SPEAKING = HOME / 'speaking'   # touched all the time while any part of Friday makes a sound
+SPEAKING = HOME / 'speaking'   # touched all the time while any part of the assistant makes a sound
 
 CLOCK = r'(?:[01]\d|2[0-3]):[0-5]\d'
 
@@ -56,7 +56,7 @@ DEFAULTS = {
     'widget': False,            # the small window in the corner
     'corner': 'right', 'on_top': True,
     'material': 'ultramarine', 'movement': 'full', 'text_size': 'normal',   # the looks, see CHOICES
-    'quiet': False, 'quiet_from': '22:00', 'quiet_until': '07:00',   # hours in which Friday speaks only to answer you, and for reminders
+    'quiet': False, 'quiet_from': '22:00', 'quiet_until': '07:00',   # hours in which the assistant speaks only to answer you, and for reminders
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours
     'private': False,           # turn speech into text on this computer, see stt.py
     'local_voice': False,       # speak only with the plainer voice on this computer, never online
@@ -69,7 +69,7 @@ LIMITS = {'speed': (-48, 48), 'end_silence_seconds': (1, 15), 'follow_up_seconds
 
 
 def python(part, *arguments, window=False):
-    """The command line that starts one part of Friday, see run.py."""
+    """The command line that starts one part of the assistant, see run.py."""
     program = Path(sys.executable).with_name('pythonw.exe' if window else 'python.exe')
     return [str(program), '-I', '-X', 'utf8', str(ROOT / 'friday' / 'run.py'), part, *arguments]
 
@@ -85,7 +85,7 @@ def is_quiet(config, now=None):
 
 
 def patiently(work, *details, **more):
-    """Windows refuses a file for the moment in which another part of Friday has it open."""
+    """Windows refuses a file for the moment in which another part of the assistant has it open."""
     for _ in range(50):
         try:
             return work(*details, **more)
@@ -164,7 +164,7 @@ def mend_config():
         return True
     if wrong := [setting for setting, value in saved.items() if not fits(setting, value)]:
         log(f'these settings have a value that is not possible, so I use the usual one: {", ".join(wrong)[:200]}')
-        if CAREFUL.keys() & set(wrong):   # this may change what Friday does, so it is said aloud, and only once
+        if CAREFUL.keys() & set(wrong):   # this may change what the assistant does, so it is said aloud, and only once
             save_config()
             return True
     if saved and saved != _settings_in(LAST_GOOD):
@@ -276,7 +276,7 @@ def question_times():
 
 
 def forget_leftovers(running):
-    """Marks of programs that ended without tidying up. Without this, Friday could stay paused or wait for an old question for ever."""
+    """Marks of programs that ended without tidying up. Without this, the assistant could stay paused or wait for an old question for ever."""
     for mark, part in [(PAUSED, 0), *((mark, 1) for mark in ASKING.glob('*'))]:
         try:
             owner = mark.read_text(encoding='utf-8').split()[part:part + 1]
@@ -305,7 +305,7 @@ def log(message):
 
 
 def hold_lock(path=LOCK):
-    """Lock held for the life of the process, so a crash can never leave Friday looking 'on'."""
+    """Lock held for the life of the process, so a crash can never leave the assistant looking 'on'."""
     import msvcrt
     HOME.mkdir(parents=True, exist_ok=True)
     handle = open(path, 'a+b')

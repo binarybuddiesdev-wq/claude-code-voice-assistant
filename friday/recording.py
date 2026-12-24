@@ -1,6 +1,6 @@
 """Which programs have a microphone open at this moment, as Windows' own sound system knows it (Core Audio sessions). Nothing is recorded here.
 
-Without this Friday could only hope that its key press started a recording: with words already in Claude Code's box, Space types a space."""
+Without this the assistant could only hope that its key press started a recording: with words already in Claude Code's box, Space types a space."""
 import ctypes
 import uuid
 from ctypes import wintypes

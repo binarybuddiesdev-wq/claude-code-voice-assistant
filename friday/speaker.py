@@ -26,7 +26,7 @@ WORD = 2.0
 WORD_SECONDS, WORD_ALONE, WORD_AFTER_CALL = (0.65, 0.85, 1.1, 1.4, 1.9), (0.46, 0.47, 0.48, 0.51, 0.56), (0.44, 0.44, 0.45, 0.47, 0.50)
 CLEARLY_OTHER = 0.35     # only this counts as silence: a soft or noisy moment of your own voice must not end your message
 GIVE_UP_SECONDS = 15     # speech without a known voice in it; shorter would cut you off before the match is certain
-TALKING_OVER = 0.50      # your voice on top of Friday's own, twice in a row: its own voice alone never got there in 56 tries
+TALKING_OVER = 0.50      # your voice on top of the assistant's own, twice in a row: its own voice alone never got there in 56 tries
 NOISE_DB = 8
 STILL_YOU = 0.66         # what it takes to learn from a message
 # You sound different when you are tired, in a hurry or happy, so several of your tones are remembered. Measured on 22 Telugu speakers: in a slightly
@@ -168,7 +168,7 @@ class Anyone:
 
 
 class TalkingOver:
-    """Notices a known person speaking while Friday itself is speaking."""
+    """Notices a known person speaking while the assistant itself is speaking."""
 
     def __init__(self, owner, speech):
         self.owner, self.speech = owner, speech

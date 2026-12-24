@@ -1,11 +1,11 @@
 ---
 name: friday-upgrade
-description: Use when updating, adding or removing one of Friday's Python libraries, when GitHub's Dependabot opened a pull request for Friday, or when a library has a known security hole. Covers what to read, the fingerprints, and what the tests cannot show.
+description: Use when updating, adding or removing one of the voice assistant's Python libraries, when GitHub's Dependabot opened a pull request for the assistant, or when a library has a known security hole. Covers what to read, the fingerprints, and what the tests cannot show.
 ---
 
-# Newer libraries for Friday
+# Newer libraries
 
-Friday works without them. A reason is a security hole, a fault that hurts the user, or a new Python version. "There is a newer one" is not enough by itself.
+The assistant works without them. A reason is a security hole, a fault that hurts the user, or a new Python version. "There is a newer one" is not enough by itself.
 
 1. **Start clean:** nothing uncommitted, `venv\Scripts\python tools\check.py` good. Note `git rev-parse --short HEAD` as the way back.
 2. **Read what changed** between the two versions, at the library's own page. No notes found means "unknown", not "safe". Ask the user before a new first number, and

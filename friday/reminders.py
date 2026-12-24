@@ -1,4 +1,4 @@
-"""What Friday should remind you of, and when. Said once, by the listener. Standard library only."""
+"""What the assistant should remind you of, and when. Said once, by the listener. Standard library only."""
 import json
 import re
 import time
@@ -102,7 +102,7 @@ def said(one):
         known = waiting()
         if one in known:   # otherwise you deleted it meanwhile
             known.remove(one)
-            if every:   # days on which Friday was off are not made up for
+            if every:   # days on which the assistant was off are not made up for
                 at = datetime.fromtimestamp(when)
                 while at.timestamp() <= now:
                     at = _following(at, every)

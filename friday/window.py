@@ -54,7 +54,7 @@ kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 def system_program(name):
     """One of Windows' own programs with its full folder. By its name alone Windows would first look in the folder you happen to be in,
-    so a project with its own powershell.exe could run it inside Friday."""
+    so a project with its own powershell.exe could run it inside the assistant."""
     folder = ctypes.create_unicode_buffer(260)
     kernel32.GetSystemDirectoryW(folder, len(folder))
     return str(Path(folder.value, name))
@@ -142,7 +142,7 @@ def go_to_claude(preferred=None):
         return None
     window = preferred if preferred in windows else windows[0]
     ours, theirs = kernel32.GetCurrentThreadId(), user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
-    # Windows lets only the active program change the active window, so Friday joins it for a moment.
+    # Windows lets only the active program change the active window, so the assistant joins it for a moment.
     joined = theirs and theirs != ours and user32.AttachThreadInput(ours, theirs, True)
     try:
         if user32.IsIconic(window):

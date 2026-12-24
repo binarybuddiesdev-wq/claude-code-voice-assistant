@@ -1,4 +1,4 @@
-"""What Friday is doing at this moment, in a small piece of shared memory for the window. Nothing of it is written to disk, and of
+"""What the assistant is doing at this moment, in a small piece of shared memory for the window. Nothing of it is written to disk, and of
 your voice there is only the loudness, never the sound."""
 import mmap
 import os
@@ -10,7 +10,7 @@ import numpy as np
 MOODS = ('waiting', 'listening', 'thinking', 'speaking', 'asking', 'paused')
 BANDS, LOWEST, HIGHEST = 48, 180, 7600
 LAYOUT = struct.Struct(f'<d2B{BANDS}B')
-FRESH = 1.5   # seconds without news mean that Friday is off
+FRESH = 1.5   # seconds without news mean that the assistant is off
 NAME = 'Local\\friday-voice-' + (os.environ.get('FRIDAY_HOME') or 'now').replace('\\', '/').replace(':', '')
 
 
@@ -35,7 +35,7 @@ class Writer:
         self.memory, self.mood, self.ended = _memory(), 'waiting', False
 
     def end(self):
-        """Friday stops: the window knows it at once."""
+        """The assistant stops: the window knows it at once."""
         self.ended = True
         self.memory[:] = bytes(LAYOUT.size)
 
@@ -52,7 +52,7 @@ class Reader:
         self.memory = _memory()
 
     def now(self):
-        """(mood, loudness, pitches); the mood is 'off' when Friday is not running."""
+        """(mood, loudness, pitches); the mood is 'off' when the assistant is not running."""
         at, mood, level, *pitches = LAYOUT.unpack(self.memory[:])
         if not 0 <= time.time() - at < FRESH or mood >= len(MOODS):
             return 'off', 0, []

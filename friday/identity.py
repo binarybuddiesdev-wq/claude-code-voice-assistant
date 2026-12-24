@@ -66,7 +66,7 @@ LINK = ('$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); $
 
 
 def app_name(config=None):
-    """What it is called: "Hey Friday" is how you call it, its name is Friday."""
+    """What it is called: "Hey Nova" is how you call it, its name is Nova."""
     words = (config or state.load_config())['wake_phrase'].split()
     return ' '.join(words[1:] if len(words) > 1 and words[0].lower().strip(',') in GREETINGS else words)
 

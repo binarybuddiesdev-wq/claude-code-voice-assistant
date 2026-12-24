@@ -1,5 +1,5 @@
-"""Starts one part of Friday: run.py <part> [arguments]. Always used with `python -I`: then nothing is loaded from the folder you
-happen to be in, so a project that contains, say, its own json.py cannot run code inside Friday."""
+"""Starts one part of the assistant: run.py <part> [arguments]. Always used with `python -I`: then nothing is loaded from the folder you
+happen to be in, so a project that contains, say, its own json.py cannot run code inside the assistant."""
 import runpy
 import sys
 from pathlib import Path

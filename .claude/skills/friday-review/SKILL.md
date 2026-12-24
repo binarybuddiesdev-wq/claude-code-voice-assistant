@@ -1,9 +1,9 @@
 ---
 name: friday-review
-description: Use when asked to review, audit or double-check Friday's code, a branch, a pull request or a change before it is pushed, or to look for bugs, security holes or things to improve. Reads and reports only; it changes nothing.
+description: Use when asked to review, audit or double-check the voice assistant's code, a branch, a pull request or a change before it is pushed, or to look for bugs, security holes or things to improve. Reads and reports only; it changes nothing.
 ---
 
-# Reviewing Friday
+# Reviewing the program
 
 Change nothing while reviewing. The user decides what gets fixed; then use `friday-change`.
 
@@ -13,7 +13,7 @@ Change nothing while reviewing. The user decides what gets fixed; then use `frid
 4. **How deep?** The number of files says little; something new says a lot.
    - *Small:* a text, a colour, the same safe edit in many places. The list and the checks are enough. Say so.
    - *Everything else*, and always when it touches keys, voices, permission, private mode, on and off, or saved files: read the change and all that uses it, with the questions below.
-5. **Prove each finding** in a copy (`FRIDAY_HOME` set to an empty folder, before Friday's code is loaded). What you could not reproduce is a suspicion: call it that.
+5. **Prove each finding** in a copy (`FRIDAY_HOME` set to an empty folder, before the assistant's code is loaded). What you could not reproduce is a suspicion: call it that.
 6. **What was there before** the change goes into a part of its own, so that it is clear what the change itself did. Look at "Known limits" and "Tried and dropped" in `docs/HISTORY.md`
    first: what stands there is known.
 7. **Report**, the worst first: file and line, what happens to the user and when, how sure, the smallest fix. Then what you did not look at, and what only a real microphone

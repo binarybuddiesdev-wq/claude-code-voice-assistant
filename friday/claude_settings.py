@@ -1,4 +1,4 @@
-"""Adds Friday to your Claude Code user settings, which apply to every project, and takes it out again."""
+"""Adds the assistant to your Claude Code user settings, which apply to every project, and takes it out again."""
 import json
 import os
 import shutil
@@ -70,7 +70,7 @@ def connected(settings):
 
 
 def _yours(settings, previous):
-    """Your own voice setting. It is in the file `previous` as long as Friday's is in its place."""
+    """Your own voice setting. It is in the file `previous` as long as the assistant's is in its place."""
     return json.loads(previous.read_text(encoding='utf-8'))['voice'] if previous.exists() else settings.get('voice')
 
 
@@ -84,7 +84,7 @@ def install(path=SETTINGS, python=sys.executable):
 
 
 def follow_voice(on, private, path=SETTINGS, previous=PREVIOUS):
-    """The Space key of Claude Code is Friday's while Friday is on, and works your own way again while it is off.
+    """The Space key of Claude Code is the assistant's while the assistant is on, and works your own way again while it is off.
     In private mode Claude Code's voice input, which sends the sound to Anthropic, is closed in both cases."""
     settings = _read(path)
     if without_friday(settings) == settings:   # not installed

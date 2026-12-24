@@ -105,7 +105,7 @@ def _question(tool, details, folder):
     if tool in ('Edit', 'Write', 'NotebookEdit'):
         if not path or not folder or NETWORK.search(path) or not _inside(path, folder) or DISGUISED.search(path[2:] if path[1:2] == ':' else path):
             return None
-        if _inside(Path(folder, path), ROOT):   # Friday's own program: a spoken yes must not change what a spoken yes may do
+        if _inside(Path(folder, path), ROOT):   # the assistant's own program: a spoken yes must not change what a spoken yes may do
             return None
         return _change(path, folder)
     if tool in ('Bash', 'PowerShell'):

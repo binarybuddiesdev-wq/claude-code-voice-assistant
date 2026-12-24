@@ -1,9 +1,9 @@
 ---
 name: friday-test
-description: Use when testing a change in Friday, writing or changing one of its tests, deciding what has to be tried before a change is called finished, or when a test fails or says "all good" while Friday does not work. Says which check a change needs, and what a test cannot show.
+description: Use when testing a change in the voice assistant, writing or changing one of its tests, deciding what has to be tried before a change is called finished, or when a test fails or says "all good" while the assistant does not work. Says which check a change needs, and what a test cannot show.
 ---
 
-# Testing Friday
+# Testing the assistant
 
 ## What changed, and what it needs
 
@@ -24,18 +24,18 @@ description: Use when testing a change in Friday, writing or changing one of its
 
 ## What a green test does not prove
 
-The microphone, windows, key presses, Claude Code's box and the online voices are stand-ins in the tests. A green test shows that Friday does the right thing **if** they behave
+The microphone, windows, key presses, Claude Code's box and the online voices are stand-ins in the tests. A green test shows that the assistant does the right thing **if** they behave
 as we think. It does not show that a key arrives, that a sound is heard, or what a model really writes. Group mode was never tried with several real people.
 
 ## Writing one
 
-1. `FRIDAY_HOME` is set before Friday is loaded: import from `test_friday`, as the other files do. Never the user's own folder.
+1. `FRIDAY_HOME` is set before the assistant is loaded: import from `test_friday`, as the other files do. Never the user's own folder.
 2. **See it fail first, and for the right reason:** read the message. An error in the test itself looks like a success.
 3. Say in the name what the user gets: `test_a_friend_cannot_switch_it_off`.
 4. Test what comes out (a key, a word, what Claude is told), not how it is done inside.
 5. For everything about safety also the bad ways: a missing file, a damaged one, one in use, an error in the middle, a result that comes late.
 6. No waiting with `sleep` for something that can be asked for; no internet; no real key.
-7. Put back what you changed: `addCleanup`. A temporary folder that stands for a project gets its real name, `Path(tempfile.mkdtemp()).resolve()`: on GitHub it is a short one (`RUNNER~1`), and Friday refuses those.
+7. Put back what you changed: `addCleanup`. A temporary folder that stands for a project gets its real name, `Path(tempfile.mkdtemp()).resolve()`: on GitHub it is a short one (`RUNNER~1`), and the assistant refuses those.
 8. Proof that a test guards something: break the program in a copy, and see the test fail.
 
 ## Lines that no test runs

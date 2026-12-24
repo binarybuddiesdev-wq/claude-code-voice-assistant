@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOME = tempfile.mkdtemp(prefix='friday-pictures-')
-os.environ['FRIDAY_HOME'] = HOME   # before anything of Friday is loaded
+os.environ['FRIDAY_HOME'] = HOME   # before anything of the assistant is loaded
 sys.path.insert(0, str(ROOT))
 import ctypes  # noqa: E402
 from ctypes import wintypes  # noqa: E402
@@ -40,7 +40,7 @@ user32 = ctypes.windll.user32
 def sample_data():
     names = Path(HOME) / 'names'
     names.mkdir()
-    known = {'friday.npz': 'Friday', 'jarvis.npz': 'Jarvis', 'nakshatra.npz': 'నక్షత్ర'}
+    known = {'nova.npz': 'Nova', 'jarvis.npz': 'Jarvis', 'nakshatra.npz': 'నక్షత్ర'}
     (names / 'list.json').write_text(json.dumps(known), encoding='utf-8')
     for file in known:
         np.savez(names / file, np.zeros((9, 96), dtype='f4'))
@@ -48,7 +48,7 @@ def sample_data():
     (Path(HOME) / 'answers').mkdir()
     for kind in ('yes', 'no'):
         np.savez(Path(HOME) / 'answers' / f'{kind}.npz', np.zeros(3))
-    state.save_config(wake_phrase='Friday', material='carbon', language='english', voice='en-IN-NeerjaExpressiveNeural')
+    state.save_config(wake_phrase='Nova', material='carbon', language='english', voice='en-IN-NeerjaExpressiveNeural')
     today = time.localtime()
     for project, words in (('shop', 'The login page is ready, and all tests pass.'), ('shop', 'I fixed the total in the basket.'), ('notes', 'The search now finds Telugu words, too.')):
         diary.note(words, project, today)

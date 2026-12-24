@@ -28,7 +28,7 @@ class Sending:
     """A part of `Listener`, which holds everything that is shared with the listening and the speaking half."""
 
     def open_microphone(self):
-        """In private mode Friday records by itself, so Claude Code's voice input stays closed."""
+        """In private mode the assistant records by itself, so Claude Code's voice input stays closed."""
         self.recorded, self.since_key = None, 0.0
         return self.private or window.press()
 
@@ -40,7 +40,7 @@ class Sending:
         return None if programs is None else any(window.belongs_to(self.target, program) for program in programs)
 
     def records_by_now(self):
-        """The same, but a recording that you asked for only just now gets the time to begin. Otherwise it would begin after Friday looked, and nobody would end it."""
+        """The same, but a recording that you asked for only just now gets the time to begin. Otherwise it would begin after the assistant looked, and nobody would end it."""
         began = time.monotonic()
         while (now := self.records_now()) is False and not self.recorded and self.since_key + time.monotonic() - began < RECORDING_STARTS:
             time.sleep(0.05)
@@ -102,7 +102,7 @@ class Sending:
         """Until Claude Code has taken your message. When it never does, a prompt that you type later must not count as spoken.
         Presses Enter for a `short` one, such as a "yes", which Claude Code writes down but does not send, and for one whose recording ended by itself."""
         time.sleep(0.3)
-        window.touched(window.TYPING_KEYS)   # Friday's own keys
+        window.touched(window.TYPING_KEYS)   # the assistant's own keys
         began = time.monotonic()
         while state.VOICE_TURN.exists() and self.message == number:
             waited = time.monotonic() - began
@@ -154,7 +154,7 @@ class Sending:
 
     def send(self, chat, stopped):
         """The key that ends the recording also sends it. `stopped`: it ended by itself, then your words wait in the box for Enter.
-        A permission question ends it, too, and is known to Friday only a moment later. So that Enter is not pressed at once, see `follow_message`."""
+        A permission question ends it, too, and is known to the assistant only a moment later. So that Enter is not pressed at once, see `follow_message`."""
         self.tell_who_said_what(chat)
         if self.private:
             in_background(self.send_private, np.concatenate(chat.recording), chat.owner, chat.owner.who)

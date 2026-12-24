@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 call :find_python
 if defined PY goto :found
-echo Friday needs Python, a free program from python.org. It is not on this computer yet, or it is too old.
+echo The assistant needs Python, a free program from python.org. It is not on this computer yet, or it is too old.
 where winget >nul 2>nul || goto :no_python
 choice /c YN /m "Install Python now"
 if errorlevel 2 goto :no_python

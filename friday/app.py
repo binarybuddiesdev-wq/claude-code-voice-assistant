@@ -1,4 +1,4 @@
-"""The widget and the Friday window. A separate program from the listener: closing it, or a problem in it, never stops the voice part.
+"""The widget and the large window. A separate program from the listener: closing it, or a problem in it, never stops the voice part.
 
 The page is treated as untrusted. It is loaded from this folder only, has no way to the internet (see BROWSER and the page's
 Content-Security-Policy), and can ask for nothing but the methods of `Asked`, which check every value."""
@@ -199,7 +199,7 @@ class Asked:
         return ''
 
     def sounding(self):
-        """Called while an example plays, so that Friday does not take it for you."""
+        """Called while an example plays, so that the assistant does not take it for you."""
         state.mark_speaking()
 
     def history(self):

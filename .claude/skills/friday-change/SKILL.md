@@ -1,18 +1,18 @@
 ---
 name: friday-change
-description: Use when adding or changing anything in Friday's program - a setting, a command, a spoken command, a page of the app, a language, or a fix. Covers trying it without touching the user's voice data, every place a new setting has to be added, and the limits that must hold.
+description: Use when adding or changing anything in the program - a setting, a command, a spoken command, a page of the app, a language, or a fix. Covers trying it without touching the user's voice data, every place a new setting has to be added, and the limits that must hold.
 ---
 
-# Changing Friday
+# Changing the assistant
 
 `CLAUDE.md` has the rules, `docs/HOW-IT-WORKS.md` the parts. This is the way through them.
 
 ## Try it without touching the user's data
 
-Set `FRIDAY_HOME` to an empty temporary folder **before** Friday's code is loaded. Then settings, names, Claude Code's settings, the Start menu and the `friday` command
+Set `FRIDAY_HOME` to an empty temporary folder **before** the assistant's code is loaded. Then settings, names, Claude Code's settings, the Start menu and the `friday` command
 are all copies. `friday protect` is the exception.
 
-The hook runs from this folder on every prompt. **While Friday is on, a mistake in `hook.py`, or in a file that it loads, is live at once.** The rest is loaded with
+The hook runs from this folder on every prompt. **While the assistant is on, a mistake in `hook.py`, or in a file that it loads, is live at once.** The rest is loaded with
 `friday off` and `friday on`: tell the user first, and turn it on only if it was on before.
 
 ## Where a new thing goes
@@ -47,12 +47,12 @@ Decide for each error which kind it is, before you write `except`:
 
 Settings, voices, names and notes cannot be made again. For every change of a saved file or a setting:
 
-1. **Add, do not change.** A new setting has a usual value in `DEFAULTS` that keeps Friday as it was.
+1. **Add, do not change.** A new setting has a usual value in `DEFAULTS` that keeps the assistant as it was.
 2. **Never rename or remove in one step.** Read the old name, too, as `load_config` does with `only_me`, and write the new one.
 3. **A change to all saved data can run twice** and the second time does nothing. It touches only what still needs it, and keeps the old file until the new one is complete.
 4. **Old backups still open.** `tests/old` has one with everything in it, `tests/test_saved_data.py` opens it. Never make an old one again to get through. For a new format or a new kind of file add a new sample
    beside it, with made-up sounds and names only.
-5. An older Friday may meet the new file, after going back a version. It must not lose it.
+5. An older version may meet the new file, after going back a version. It must not lose it.
 6. The user's own data is no place to try something. Deleting any of it needs their yes.
 
 ## Order
@@ -62,7 +62,7 @@ Settings, voices, names and notes cannot be made again. For every change of a sa
 3. Try the real thing: the command in a copy, the page in a browser without a window. The table in `friday-test` says what each part needs, and what only the user can try. Say what you
    could not check.
 4. Thresholds (`speaker.py`, `wake.py`, `turn.py`, `group.py`) are measured, not guessed. Change one only with numbers for both sides: the user kept out, and strangers let in.
-   Write them beside it. Measure with the sound as Friday really cuts it, and with other people than those the limit was made from.
+   Write them beside it. Measure with the sound as the assistant really cuts it, and with other people than those the limit was made from.
    What a model writes or hears needs the real model, too: a test with an ideal text ("turn off") passes while the model writes "ternof".
 5. Guides and `CHANGELOG.md`. Do not commit unless asked; then use `friday-release`.
 

@@ -189,7 +189,7 @@ def main():
         'setup': 'learn your wake phrase and connect Claude Code', 'on': 'start listening', 'off': 'stop and release the microphone',
         'me': 'learn your voice and ignore other people', 'answers': 'learn your yes and no for small permission questions',
         'repeat': 'say the last reply again',
-        'settings': 'open the Friday window', 'protect': 'let nobody else change the program files', 'sarvam-key': 'save your key for the more natural Telugu voices',
+        'settings': 'open the window', 'protect': 'let nobody else change the program files', 'sarvam-key': 'save your key for the more natural Telugu voices',
         'names': 'every wake phrase you taught me', 'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
         'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
     }.items():

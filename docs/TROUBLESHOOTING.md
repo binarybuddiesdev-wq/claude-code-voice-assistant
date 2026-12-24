@@ -1,6 +1,6 @@
 # When something does not work
 
-Start with the Help page of the app, or `friday check`: it looks at every part and says what to do. Then `friday status` in a new PowerShell window. It shows whether Friday is on, and its last messages say what happened.
+Start with the Help page of the app, or `friday check`: it looks at every part and says what to do. Then `friday status` in a new PowerShell window. It shows whether the assistant is on, and its last messages say what happened.
 The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words that you said.
 
 ## What the tones mean
@@ -16,14 +16,14 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 
 | What happens | What to do |
 |---|---|
-| It does not wake up, and the log says `almost woke up` | Press "That was me" on the app's Help page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "Friday" --again` |
-| It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Friday" |
-| Your words appear while you speak but are not sent, and the log says `that was not a voice I know` | Friday was not sure that it was you. It says so and listens again. Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
+| It does not wake up, and the log says `almost woke up` | Press "That was me" on the app's Help page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "<your name for it>" --again` |
+| It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Nova" |
+| Your words appear while you speak but are not sent, and the log says `that was not a voice I know` | The assistant was not sure that it was you. It says so and listens again. Speak a full sentence: one or two words are hard to recognise. If it happens often, your voice or microphone sounds different now: `friday me` |
 | Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
 | "There may already be something in the input box", and the log says `Claude Code did not record` | Send or clear what is written there, then call again. The box is empty? Press Space in it: the red REC must appear. If not, see the row above |
 | `your message does not count as sent any more` | Claude Code did not take the words, or you began to type. Look into its input box: press Enter if they are there |
 | `the active window changed while you were speaking` | Stay in the Claude Code window until you finish |
-| `Claude Code may still be recording` | You were typing in another window, so Friday did not take the keyboard away. Go to Claude Code and press Escape if you see the red REC |
+| `Claude Code may still be recording` | You were typing in another window, so the assistant did not take the keyboard away. Go to Claude Code and press Escape if you see the red REC |
 | `a permission question came while you were speaking` | Answer it on the screen, then say your message again |
 | It does not tell you about finished work | Are these your quiet hours? `friday quiet off` |
 | Words are spelled wrongly | Tell Claude what you really said: it remembers the word for the next time (`friday heard` lists them). In private mode also try `friday private off`: Claude Code's own voice input is more exact |
@@ -32,35 +32,35 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `a permission question is open` | Answer the question on the screen with the keyboard |
 | It cuts you off | Go on talking: it notices and waits longer from then on. If that is not enough: `friday silence 5`, or `friday smart-end off` |
 | It answers in writing but not aloud | `friday replies voice`; it speaks only when *you* spoke. `friday test` checks the wake name, `friday say "hello"` the voice |
-| `is damaged and was left out` | Something Friday had learned by itself could not be read; it learns it again. For a friend's name: `friday friend "Ravi"` once more |
+| `is damaged and was left out` | Something the assistant had learned by itself could not be read; it learns it again. For a friend's name: `friday friend "Ravi"` once more |
 | "My settings file was damaged" | The last good settings are back. The damaged file is kept beside them in `%USERPROFILE%\.friday-voice`, with `damaged` in its name |
-| `these settings have a value that is not possible` | A setting was changed by hand to something that does not exist. Friday uses the usual value, and for private mode, the voice on this computer and answers by voice the careful one; choose again in the app |
+| `these settings have a value that is not possible` | A setting was changed by hand to something that does not exist. The assistant uses the usual value, and for private mode, the voice on this computer and answers by voice the careful one; choose again in the app |
 | In group mode it takes two people for one, or one for two | Sit closer to the microphone, one after the other. Teach it the voices that are often there: `friday friend "Ravi"`. The log says how many it found |
 | `could not tell who spoke` | Your message was sent all the same, only without names. In group mode a "turn off" in it is then not obeyed. If it comes again, see the rest of that line |
-| `hook failed` | A fault in the part between Friday and Claude Code. Claude still gets your message, but is told that it is not known who said it, so it may ask you once more. If it comes again, ask Claude to look at the rest of that line |
+| `hook failed` | A fault in the part between the assistant and Claude Code. Claude still gets your message, but is told that it is not known who said it, so it may ask you once more. If it comes again, ask Claude to look at the rest of that line |
 | Its voice suddenly sounds plain | No internet, or Microsoft's voice service did not answer. The voice on this computer takes over |
 
 ## Microphone
 
 | What happens | What to do |
 |---|---|
-| `microphone problem, trying again` | Another program may hold it, or it was unplugged. Friday tries again every few seconds |
+| `microphone problem, trying again` | Another program may hold it, or it was unplugged. The assistant tries again every few seconds |
 | `the microphone gives no sound at all` | The microphone is muted, by a key on the laptop or in Windows. Step 4 of [INSTALL.md](INSTALL.md) |
-| Nothing after the laptop slept | Friday opens the microphone again by itself within seconds. If not: `friday off`, then `friday on` |
+| Nothing after the laptop slept | The assistant opens the microphone again by itself within seconds. If not: `friday off`, then `friday on` |
 
 ## Installing and starting
 
 | What happens | What to do |
 |---|---|
 | `friday` is not recognised | Open a new terminal. If it stays, run `install.cmd` again |
-| `Friday needs Python` although it is installed | It is older than 3.12, or "Add to PATH" was not ticked. Let `install.cmd` install it |
+| `The assistant needs Python` although it is installed | It is older than 3.12, or "Add to PATH" was not ticked. Let `install.cmd` install it |
 | `THESE PACKAGES DO NOT MATCH THE HASHES` | A download was damaged or changed. Try again. Never remove the hashes to get past it |
 | No matching version of a library | Python is too new for it. Install Python 3.13 or 3.14, delete the `venv` folder, run `install.cmd` again |
 | `DLL load failed` | Install "Microsoft Visual C++ Redistributable" (x64) from Microsoft and try again |
 | `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
 | `friday uninstall` says that it still runs in the background | Everything else is removed. Sign out of Windows once |
-| Friday did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
-| You said "turn off" and it stays on | Two words are often too short to recognise your voice. After a call in your own voice Friday obeys them anyway, and the log says `not certain that it was you, but you called and said`. If you hear only a tone, it was not sure of the call either: call again, a little clearer. `friday off` and the button on the Home page always work |
+| The assistant did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
+| You said "turn off" and it stays on | Two words are often too short to recognise your voice. After a call in your own voice the assistant obeys them anyway, and the log says `not certain that it was you, but you called and said`. If you hear only a tone, it was not sure of the call either: call again, a little clearer. `friday off` and the button on the Home page always work |
 | "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it, except right after your own call. The button on the Home page always works |
 | It cannot be turned on by voice | It cannot hear while it is off. Use the app or `friday on` |
 | The app is not in the Start menu | It has the name you gave it last: search for that one. `friday settings` always opens it, and `friday off`, `friday on` makes the entry again |
@@ -68,5 +68,5 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | The app does not open | Install Microsoft Edge WebView2, see step 1 of [INSTALL.md](INSTALL.md) |
 | Nothing works after moving the folder | Run `install.cmd` in the new place |
 | You called, it took your message, but no answer comes | Claude is still busy. `friday status` shows "sent" when your message arrived, and "asked it to read your message now" when it was waiting. Needs Claude Code 2.1.275 or newer |
-| Space does not record while Friday is off | It works as you had set it before. Type `/voice hold` in Claude Code (hold Space, speak, let go, press Enter); Friday remembers it. In private mode it stays closed |
+| Space does not record while the assistant is off | It works as you had set it before. Type `/voice hold` in Claude Code (hold Space, speak, let go, press Enter); the assistant remembers it. In private mode it stays closed |
 | Claude Code complains about its settings | Backups are in `%USERPROFILE%\.friday-voice\backup`; copy the newest good one to `%USERPROFILE%\.claude\settings.json` |

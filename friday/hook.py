@@ -158,7 +158,7 @@ def known_style():
 
 
 def obey(command, who, data):
-    """A command for Friday itself is not sent to Claude."""
+    """A command for the assistant itself is not sent to Claude."""
     if command in ('friends', 'everyone', 'group', 'off', 'cancel') and who not in ('me', ''):
         return False  # only the owner may let more people in, switch it off or stop the work
     if command == 'cancel':
@@ -311,7 +311,7 @@ def main():
         if not state.is_running():
             if state.WANTED.exists() and sys.argv[1] == 'prompt':   # it stopped by accident
                 state.log('was not running any more; started again')
-                # `signin`: it ends by itself when you turn it off before it has started. Its folder is Friday's, or it would hold on to your project's.
+                # `signin`: it ends by itself when you turn it off before it has started. Its folder is the assistant's, or it would hold on to your project's.
                 subprocess.Popen(state.python('listener', 'signin', window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
             return

@@ -1,33 +1,33 @@
-# Using Friday
+# Using the assistant
 
 ## Talking
 
-Say your wake name, wait for the two rising tones, then speak. Friday sends your message about 1.2 seconds after a sentence
+Say your wake name, wait for the two rising tones, then speak. The assistant sends your message about 1.2 seconds after a sentence
 that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If it sends too early and you simply go on talking, it notices and waits longer from then on. After each spoken reply it listens again for
 12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too, but a word or two is not always recognised as your voice; say it again then, or a whole sentence.
 
-- **Interrupt:** start talking while Friday speaks, and go on for about two seconds, or press stop on the widget. This needs your voiceprint,
+- **Interrupt:** start talking while the assistant speaks, and go on for about two seconds, or press stop on the widget. This needs your voiceprint,
   and your voice must be about as loud as the speakers; with headphones it always works.
-- **Say to Friday itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "turn off", "listen only to me",
+- **Say to the assistant itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "turn off", "listen only to me",
   "listen to my friends", "listen to everyone", "group mode on", "group mode off". Anything else goes to Claude, which can also change these settings for you.
 - **Spoken alerts:** when Claude needs a permission, when a spoken task fails, and when a typed task took over two minutes.
 - **Small permission questions by voice:** teach it once with `friday answers`, then say "Yes, allow it" or "No, stop there". The yes counts only in *your*
-  voice; a no counts from anybody, because it allows nothing. Friday asks aloud only when it is going to speak the answer: for spoken requests, also a friend's, and with `friday replies always` for typed ones. And only to look at files, change a file inside the project, or run its tests, lint or build.
+  voice; a no counts from anybody, because it allows nothing. The assistant asks aloud only when it is going to speak the answer: for spoken requests, also a friend's, and with `friday replies always` for typed ones. And only to look at files, change a file inside the project, or run its tests, lint or build.
   Anything that deletes, pushes, installs, touches passwords and keys, or sets up what runs by itself stays on the keyboard, and
-  so does every change to Friday's own files and everything Friday does not recognise. The question is on the screen too: look there when in doubt.
-- **From any window:** when you call while another program is open, Friday brings Claude Code to the front (`friday any-window off` stops this).
-- **While Claude is working:** your spoken message does not wait in the queue. Friday presses Claude Code's "send now" keys (Ctrl+X, Ctrl+S): a running
+  so does every change to the assistant's own files and everything the assistant does not recognise. The question is on the screen too: look there when in doubt.
+- **From any window:** when you call while another program is open, the assistant brings Claude Code to the front (`friday any-window off` stops this).
+- **While Claude is working:** your spoken message does not wait in the queue. The assistant presses Claude Code's "send now" keys (Ctrl+X, Ctrl+S): a running
   command goes on in the background and Claude reads you at once; an answer it was just writing is interrupted. `friday send-now off` stops this.
-- **News during long work:** a short line about once a minute, when Claude has something to say. If you hear nothing for a minute, Friday says that Claude
+- **News during long work:** a short line about once a minute, when Claude has something to say. If you hear nothing for a minute, the assistant says that Claude
   is still working, then less and less often, in different words each time. `friday updates off` stops both.
 - A single low tone means nothing was sent; `friday status` says why.
 
 ## The app
 
-- **Widget (off unless you switch it on: `friday widget on`):** a small window in the corner that shows what Friday is doing. Drag it anywhere. Its microphone button switches the
-  microphone off and on; while Friday speaks there is a stop button. Click its picture to open the large window.
-- **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type Friday, click the
-  widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop Friday.
+- **Widget (off unless you switch it on: `friday widget on`):** a small window in the corner that shows what the assistant is doing. Drag it anywhere. Its microphone button switches the
+  microphone off and on; while the assistant speaks there is a stop button. Click its picture to open the large window.
+- **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type the name you gave it, click the
+  widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop the assistant.
 - **It goes by the name you give it.** The title, the icon with its first letter, the task bar, the Start menu entry and the messages follow the first
   wake name, in any script ("Hey Jarvis" becomes Jarvis). Press the Windows key and type the *new* name. Only the command stays `friday`. If you had pinned
   the app to the task bar, unpin the old one and pin it again. An added name (`friday also`) changes nothing here.
@@ -35,10 +35,10 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 
 ## Turning it off
 
-All three close the microphone at once, and Friday stays off, also after a restart, until you turn it on in the app or with `friday on`:
+All three close the microphone at once, and the assistant stays off, also after a restart, until you turn it on in the app or with `friday on`:
 
 - the app: **Turn off** on the Home page or under General;
-- your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). The call has to be in your voice. For these two words after it Friday is less strict, because so little speech is hard to
+- your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). The call has to be in your voice. For these two words after it the assistant is less strict, because so little speech is hard to
   recognise and turning off does no harm. That needs the speech-to-text model on this computer (`friday group on` or `friday private on` loads it; you can switch that off again at once);
 - the command `friday off`.
 
@@ -46,27 +46,27 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 ## Stop, remind, look back
 
-- **"Cancel that"** (or "క్యాన్సిల్ చెయ్యి", "పని ఆపు"): call Friday, then say only this. It presses Escape for you, so Claude stops. What Claude had already changed stays changed.
+- **"Cancel that"** (or "క్యాన్సిల్ చెయ్యి", "పని ఆపు"): call it, then say only this. It presses Escape for you, so Claude stops. What Claude had already changed stays changed.
   Only your own voice can do it (with `friday listen everyone` any voice), only in the window you are talking to, and not while a permission question is open.
-- **"Remind me in 20 minutes to check the tests"**: Claude notes it and Friday says it aloud once, at that time. If Friday is off or paused then, it says it when it is on again.
-  "Every day at nine", "on weekdays" or "every week" works, too. Days on which Friday was off are not made up for: it says it once and goes on.
+- **"Remind me in 20 minutes to check the tests"**: Claude notes it and the assistant says it aloud once, at that time. If the assistant is off or paused then, it says it when it is on again.
+  "Every day at nine", "on weekdays" or "every week" works, too. Days on which the assistant was off are not made up for: it says it once and goes on.
 - **"Snooze"** (or "remind me again", "మళ్ళీ గుర్తు చెయ్యి"): the last reminder once more in ten minutes. For another time, say it: "remind me again in half an hour".
   Add, see and delete reminders on the app's Today page or with `friday remind`.
-- **"What did we finish today?"**: Claude looks at what the spoken answers of all your Claude Code windows reported, kept for a week. Work you only typed is not in it, unless Friday spoke the answer.
+- **"What did we finish today?"**: Claude looks at what the spoken answers of all your Claude Code windows reported, kept for a week. Work you only typed is not in it, unless the assistant spoke the answer.
   The Today page of the app shows the same, by project.
-- **Wrong wake-ups**: the History page says how often Friday woke up today, how often for nothing, and how often it kept quiet for another voice.
-- **Quiet hours** (General page, or `friday quiet 22:00-07:00`): then Friday speaks only to answer you, and for your reminders. No news during long work, and nothing about work you typed.
+- **Wrong wake-ups**: the History page says how often the assistant woke up today, how often for nothing, and how often it kept quiet for another voice.
+- **Quiet hours** (General page, or `friday quiet 22:00-07:00`): then the assistant speaks only to answer you, and for your reminders. No news during long work, and nothing about work you typed.
 
 ## When it did not hear you
 
-- **"That was me"**: the app's Help page lists the sounds of the last ten minutes that were almost the name. Press the button beside the one that was you, and Friday learns it.
+- **"That was me"**: the app's Help page lists the sounds of the last ten minutes that were almost the name. Press the button beside the one that was you, and the assistant learns it.
   It refuses a sound that is too different from your recordings, or that ordinary talk comes close to. Leave a television's sounds alone.
 - **"Is everything all right?"**, on the same page, or `friday check`: looks at the microphone, the name, your voice, Claude Code and the voice service, and says what to do.
-  It opens the microphone for two seconds, also while Friday is off, and sends nothing.
+  It opens the microphone for two seconds, also while the assistant is off, and sends nothing.
 
 ## It gets used to you
 
-With "Keep learning my voice and my way of talking" on (People page; it is on unless you switch it off), every message that was certainly yours teaches Friday something. Switched off, it learns nothing new.
+With "Keep learning my voice and my way of talking" on (People page; it is on unless you switch it off), every message that was certainly yours teaches the assistant something. Switched off, it learns nothing new.
 It still uses the tones, words and style it knows, but no longer adapts to your pauses, compares you with your usual way of talking, or ignores calls in another voice:
 
 - **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, which keeps other people out.
@@ -79,7 +79,7 @@ It still uses the tones, words and style it knows, but no longer adapts to your 
   See and delete the notes on the People page, or with `friday style` and `friday style --forget "the note"` (or `everything`).
 - **Your mood:** Claude judges it from your words together with a few signs: you speak faster, louder, softer, higher or lower than usual, or had to say something again.
   When something keeps failing it is calm and starts with the fix; when you joke it is lighter. It is a guess, so it never tells you how you feel.
-- **The moment:** shorter when you called from another program; from ten in the evening until six in the morning Friday also speaks more softly.
+- **The moment:** shorter when you called from another program; from ten in the evening until six in the morning the assistant also speaks more softly.
 
 All of this happens by itself; there is nothing to switch on.
 
@@ -93,8 +93,8 @@ In any new terminal, or ask Claude to do it for you.
 | `friday startup on` / `off` | Start when you sign in to Windows, unless you turned it off |
 | `friday name "Jarvis"` | Another wake word, in any language. You say it three times, once; every name stays saved, so going back is instant |
 | `friday names` | Every name you taught, and which ones work now (`friday name "Jarvis" --again` records one afresh) |
-| `friday also "Friday"` / `friday not "Friday"` | Add one more wake word, or remove it |
-| `friday settings` | The Friday window |
+| `friday also "Nova"` / `friday not "Nova"` | Add one more wake word, or remove it |
+| `friday settings` | The window of the app |
 | `friday answers` | Learn your yes and no for small permission questions |
 | `friday sarvam-key` | Save a [Sarvam](https://www.sarvam.ai) key for the Telugu voices kavitha, pooja and tarun |
 | `friday me` | Learn your voice (20 seconds, alone, in a quiet place) |
@@ -104,9 +104,9 @@ In any new terminal, or ask Claude to do it for you.
 | `friday language telugu` | Also english, hindi, tamil, kannada |
 | `friday voice ava` / `friday speed slower` | Another voice, another speed |
 | `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
-| `friday local-voice on` / `off` | Speak only with the plainer voice on this computer; nothing Friday says goes online. Only Telugu, English and Hindi: in Tamil and Kannada Friday then stays silent, with two low tones |
+| `friday local-voice on` / `off` | Speak only with the plainer voice on this computer; nothing the assistant says goes online. Only Telugu, English and Hindi: in Tamil and Kannada the assistant then stays silent, with two low tones |
 | `friday material carbon` / `movement calm` / `text-size large` / `corner left` | How the window and the widget look |
-| `friday protect` | Let no other account on this computer change Friday's program files, administrators excepted (done by the installer) |
+| `friday protect` | Let no other account on this computer change the assistant's program files, administrators excepted (done by the installer) |
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday follow-up 20` | How many seconds it listens for you after an answer (5 to 30) |
@@ -114,7 +114,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday heard` | Words that speech-to-text gets wrong for you |
 | `friday style` | What is known about how you talk and like your answers |
 | `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` removes the next one with these words, `--forget everything` all. `--every day`, `weekday` or `week` repeats it, `--snooze 10` says the last one again |
-| `friday quiet 22:00-07:00` / `on` / `off` | Hours in which Friday speaks only to answer you, and for reminders |
+| `friday quiet 22:00-07:00` / `on` / `off` | Hours in which the assistant speaks only to answer you, and for reminders |
 | `friday check` | Look for problems, with what to do about each |
 | `friday finished today` / `yesterday` / `week` | What the spoken answers reported; `friday finished --forget` deletes it |
 | `friday backup D:\` / `friday restore "D:\friday-....backup"` | Your names, voices, notes and settings in one file locked with a password; and back, on this or another computer. The Privacy page has a button for the backup |
@@ -124,16 +124,16 @@ In any new terminal, or ask Claude to do it for you.
 
 ## Several people
 
-Say "group mode on" (or `friday group on`, or the switch on the People page) when two people or a whole table want to talk to Friday together. Then:
+Say "group mode on" (or `friday group on`, or the switch on the People page) when two people or a whole table want to talk to the assistant together. Then:
 
-- **You** call Friday. After that everybody can talk, up to nine and a half minutes. It sends the message after the longest pause (3.5 seconds, `friday silence`).
+- **You** call the assistant. After that everybody can talk, up to nine and a half minutes. It sends the message after the longest pause (3.5 seconds, `friday silence`).
 - Claude is told who said what: you, friends by their name (`friday friend "Ravi"`), and everybody else as person 1, person 2 and so on. They keep their number for an hour.
 - Afterwards it listens for the next message, as always. That one counts only when somebody talks in it whose voice counts (`friday listen`: only you, or friends, too), or when you call again.
 - Before Claude deletes, publishes, pays or changes settings, it asks for your own yes once more. "Turn off" and the like work only when nobody else talked in that message.
   When it is not clear who spoke, nobody's words count as yours. A single short word from somebody else can still be missed.
 
 It works best when one talks after the other. On recordings of Telugu speakers the right person was found for about 9 of 10 seconds with 2 to 5 people and 8 of 10 with 10 or 20; when two talk at once it gets
-only one of them, and similar voices or a loud room make it worse. "Group mode off" ends it. While it is on, Friday does not learn from what it hears.
+only one of them, and similar voices or a loud room make it worse. "Group mode off" ends it. While it is on, the assistant does not learn from what it hears.
 
 Without group mode, too, Claude is told when somebody else clearly talked in the middle of your message.
 
@@ -142,7 +142,7 @@ Without group mode, too, Claude is told when somebody else clearly talked in the
 A message in an unknown voice is thrown away. When a friend speaks, Claude is told who it was and asks for your own word before
 it deletes, publishes, pays or changes settings. That is a request to Claude, not a lock. Only you can let more people in by voice.
 
-Friday keeps learning from messages that are certainly yours, see [above](#it-gets-used-to-you). `friday me` learns your voice afresh.
+The assistant keeps learning from messages that are certainly yours, see [above](#it-gets-used-to-you). `friday me` learns your voice afresh.
 
 Limits: a very similar voice can get through, and this is a convenience, not a security lock. Without private mode, words that
 others say *while* you speak can end up in your message. Private mode cuts them out, unless you both talk at the same moment.

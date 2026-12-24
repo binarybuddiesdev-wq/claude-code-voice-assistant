@@ -173,7 +173,7 @@ def write_arrays(path, save, *arrays):
 
 
 def if_readable(read, path):
-    """For what was learned along the way: a damaged file must not keep Friday from starting. Never for your own voiceprint."""
+    """For what was learned along the way: a damaged file must not keep the assistant from starting. Never for your own voiceprint."""
     try:
         return read(path)
     except Exception as error:

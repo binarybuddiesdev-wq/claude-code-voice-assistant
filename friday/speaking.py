@@ -14,7 +14,7 @@ from friday.wake import RATE
 
 ECHO_SECONDS = 0.2      # the speakers and the room are still sounding just after playback
 SEND_NOW_AFTER, SEND_NOW_UNTIL = 0.5, 10   # seconds after your message: Claude Code must have taken it in first
-STILL_WORKING = 60, 120, 180, 240, 300, 300, 300, 300   # seconds without a word from Claude until Friday says that it goes on, each time
+STILL_WORKING = 60, 120, 180, 240, 300, 300, 300, 300   # seconds without a word from Claude until the assistant says that it goes on, each time
 ON_IT_SECONDS = 3       # a quick answer needs no "I'm on it"
 SPEED_STEP = 12
 QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
@@ -22,7 +22,7 @@ ANSWER_SECONDS = 9      # to say yes or no to a permission question
 CLAUDE_TAKES_IT_BACK = 0.6   # seconds until Claude Code has dropped the words "cancel that" themselves
 REMINDERS_EVERY = 1     # seconds
 REMINDER_AGAIN, REMINDER_RARELY = 60, 600   # seconds until a reminder that no voice could say is tried again: twice as long each time, up to the second
-SOFTER = 0.6            # how loud Friday speaks late in the evening and at night
+SOFTER = 0.6            # how loud the assistant speaks late in the evening and at night
 FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
 
 

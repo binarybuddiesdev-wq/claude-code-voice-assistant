@@ -263,7 +263,7 @@ class Listener(Sending, Speaking):
             self.loaded = None
 
     def learn(self, chat):
-        """A message that was certainly yours teaches Friday your voice and your way of calling it."""
+        """A message that was certainly yours teaches the assistant your voice and your way of calling it."""
         owner = chat.owner
         if not self.config['learn'] or self.config['group'] or owner.who != 'me' or owner.best < STILL_YOU:
             return
@@ -297,7 +297,7 @@ class Listener(Sending, Speaking):
             self.loaded = None
 
     def check_up(self):
-        """Every few seconds: nothing that went wrong may leave Friday deaf or silent for good."""
+        """Every few seconds: nothing that went wrong may leave the assistant deaf or silent for good."""
         if state.PAUSED.exists() or any(state.ASKING.glob('*')):
             state.forget_leftovers(window.processes())
         if self.speaking.is_set() and time.monotonic() - self.progressed > STUCK:   # for example a speaker that went away
@@ -376,7 +376,7 @@ class Listener(Sending, Speaking):
                         state.log(f'listening for "{state.names(self.config)}"')
                     self.listen(blocks)
                 self.start_sound_again()
-            except Exception as error:   # whatever it was, Friday must not stay deaf
+            except Exception as error:   # whatever it was, the assistant must not stay deaf
                 known = isinstance(error, (sounddevice.PortAudioError, queue.Empty))
                 if self.trouble != repr(error):   # not the same line every three seconds
                     self.trouble = repr(error)
@@ -463,7 +463,7 @@ class Listener(Sending, Speaking):
             self.watch_recording(block)
             self.live.show('listening', live.loudness(block))
         else:
-            # Friday's own voice can say the wake phrase and would wake it up again.
+            # The assistant's own voice can say the wake phrase and would wake it up again.
             if self.speaking.is_set():
                 self.conversation.wake.reset()
                 if not self.interrupted.is_set() and not state.PAUSED.exists() and self.talking_over.heard_in(block):
@@ -519,7 +519,7 @@ def main():
     if by_itself and not state.WANTED.exists():   # you switched it off, so it does not come on
         return
     lock = state.hold_lock()
-    for _ in range(10):   # another part may just be looking whether Friday runs, and holds it for a moment
+    for _ in range(10):   # another part may just be looking whether the assistant runs, and holds it for a moment
         if lock is None:
             time.sleep(0.05)
             lock = state.hold_lock()

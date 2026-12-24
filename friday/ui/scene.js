@@ -1,4 +1,4 @@
-// Shared by the window and the widget: what Friday tells the page, and what the wall of pins builds.
+// Shared by the window and the widget: what the assistant tells the page, and what the wall of pins builds.
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)], root = document.documentElement;
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -64,7 +64,7 @@ const orbit = s => (i, x, z, d, t) => {
 };
 const paint = (wall, now) => { const c = getComputedStyle(root), v = n => c.getPropertyValue(n).trim(); wall.colours(v('--field'), v('--top'), v('--far'), now); };
 
-// What Friday tells the page
+// What the assistant tells the page
 const friday = {
   live(...news) { const before = mood; [mood, level, pitches] = [news[0], news[1] / 255, news[2].map(v => v / 255)]; if (before != mood) page.mood(); },
   picture(p) { const old = P; P = p; if (!old || root.dataset.theme != p.material) { root.dataset.theme = p.material; page.repaint(!old || calm()); } page.picture(old); },

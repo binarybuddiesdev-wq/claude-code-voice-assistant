@@ -1,24 +1,24 @@
-# Friday: talk to Claude Code
+# A voice assistant for Claude Code
 
-Friday is a voice assistant for [Claude Code](https://code.claude.com) on Windows. Say "Friday", wait for two rising tones, speak, and
+Talk to [Claude Code](https://code.claude.com) on Windows. Give the assistant any name you like, say it, wait for two rising tones, speak, and
 hear a short spoken answer. It works in every project on the computer, in Telugu, English, Hindi, Tamil and Kannada, and it
 listens only to the voices you teach it.
 
-![The Friday app: the name built from yellow blocks on a dark wall, with the buttons for voice, people, repeat, turn off and pause](docs/images/home.jpg)
+![The app: the name built from yellow blocks on a dark wall, with the buttons for voice, people, repeat, turn off and pause](docs/images/home.jpg)
 
 ## Quick start
 
 1. Install Claude Code and sign in with a claude.ai account.
 2. Get this folder onto the computer, for example at `C:\friday-voice`.
-3. Double-click `install.cmd` and follow the questions. It takes about five minutes, most of it teaching Friday your voice.
+3. Double-click `install.cmd` and follow the questions. It takes about five minutes, most of it teaching the assistant your voice.
 4. Close and reopen Claude Code.
-5. Say "Friday", wait for the tones, and speak a full sentence.
+5. Say the name you gave it, wait for the tones, and speak a full sentence.
 
 New computer, or never done this before? Follow **[docs/INSTALL.md](docs/INSTALL.md)**, step by step.
 
 ## The app
 
-The wall of blocks shows what Friday is doing at this moment.
+The wall of blocks shows what the assistant is doing at this moment.
 
 | It listens to you | It answers |
 |---|---|
@@ -28,7 +28,7 @@ Every setting has its own page, and a change works at once.
 
 | Give it any name, in any script | Choose the language, the voice and the speed |
 |---|---|
-| ![The Names page with Friday, Jarvis and a Telugu name](docs/images/names.jpg) | ![The Voice page with a play button for each voice](docs/images/voice.jpg) |
+| ![The Names page with Nova, Jarvis and a Telugu name](docs/images/names.jpg) | ![The Voice page with a play button for each voice](docs/images/voice.jpg) |
 | **Say yes or no to small questions; risky ones need the keyboard** | **See what stays on the computer and what goes online** |
 | ![The Permissions page](docs/images/permissions.jpg) | ![The Privacy page](docs/images/privacy.jpg) |
 | **See what was finished, and add reminders** | **Teach it a call it missed, and check that everything works** |
@@ -43,10 +43,10 @@ Three looks: Carbon (above), Paper and Ultramarine.
 ## Every day
 
 - **Another name?** Change it on the app's Names page. The window, the icon and the Start menu then use the new name, so look for that one.
-- **Open the app:** press the Windows key, type **Friday**, press Enter. Every setting is there. Closing it does not stop Friday.
-- **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. Friday sends your message when you
+- **Open the app:** press the Windows key, type the name you gave it, press Enter. Every setting is there. Closing it does not stop the assistant.
+- **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. The assistant sends your message when you
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
-- **Talk while Claude is working:** you need not wait. Friday asks Claude to read your message at once, and says so when an answer takes long.
+- **Talk while Claude is working:** you need not wait. The assistant asks Claude to read your message at once, and says so when an answer takes long.
 - **It learns:** your tones, how you call it, and words that were written wrongly. Say "not X, I said Y" once and it is remembered.
 - **Interrupt:** just start talking while it speaks.
 - **Stop, remind, look back:** "cancel that" stops Claude, "remind me in 20 minutes to check the tests" is said aloud at that time (also "every day at nine"), and "what did we finish today?" sums up the day. The app's Today page shows both.
@@ -54,7 +54,7 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Several people:** say "group mode on", and two people or a whole table can talk to it together. Claude is told who said what.
 - **Take a break:** Pause and Resume on the app's Home page, or `friday pause` and `friday resume`.
 - **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
-  Friday stays off, also after a restart, until you press **Turn on** or run `friday on`.
+  the assistant stays off, also after a restart, until you press **Turn on** or run `friday on`.
   Meanwhile Claude Code's own voice key works your way again, for example hold Space and speak.
 - **It did not hear you:** press "That was me" on the app's Help page, and it learns how you called.
 - **Something is wrong:** the Help page, or `friday check`, looks at every part and says what to do. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
@@ -70,15 +70,38 @@ Three looks: Carbon (above), Paper and Ultramarine.
 | [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) | The parts, the files, one message from start to end |
 | [docs/HISTORY.md](docs/HISTORY.md) | What was built, in which order, what was tried and dropped, and why |
 | [CHANGELOG.md](CHANGELOG.md) | Every change, the newest first |
-| [CLAUDE.md](CLAUDE.md) | Instructions for an AI assistant that installs or changes Friday |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to report something or take part |
+| [SECURITY.md](SECURITY.md) | How to report a security problem |
+| [CLAUDE.md](CLAUDE.md) | Instructions for an AI assistant that installs or changes the assistant |
 
 **Your voice is not in this folder.** Voiceprints, wake names and settings are in `%USERPROFILE%\.friday-voice`. Never upload that one.
 
+## Help, report, take part
+
+A fault or an idea: open an issue. A security problem: [SECURITY.md](SECURITY.md), not an issue. Changing something: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+This is a project of its own. It is not made or approved by Anthropic; Claude and Claude Code are its names.
+
 ## Licences
 
-Window: [pywebview](https://pywebview.flowrl.com) (BSD-3) and [three.js](https://threejs.org) (MIT).
-Fonts: Host Grotesk and Anek Telugu (OFL). Wake word: Google's speech embedding model as packaged by
-[openWakeWord](https://github.com/dscripka/openWakeWord). Speech detection: Silero VAD. End of sentence:
-[Smart Turn](https://huggingface.co/pipecat-ai/smart-turn-v3) (BSD-2). Private mode, group mode and a short "turn off": Meta Omnilingual ASR through sherpa-onnx. Backup voices:
-[Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL); the Hindi one is for non-commercial use only. The example voices in
-`friday/ui/voices` were made with Microsoft's online voices. Check all licences before you publish this or use it commercially.
+The program is free software under the [GNU General Public License 3](LICENSE) or any later version, without any warranty. It has to be that one, because it uses
+[Piper](https://github.com/OHF-Voice/piper1-gpl), which has the same.
+
+These parts in this folder were made by others and keep their own terms. The texts are in [licenses](licenses):
+
+| Part | From | Terms |
+|---|---|---|
+| Wake word: `melspectrogram.onnx`, `embedding.onnx` | Google's speech embedding model, as packaged by [openWakeWord](https://github.com/dscripka/openWakeWord) | Apache 2.0 |
+| Speech detection: `silero_vad.onnx` | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT |
+| Whose voice: `speaker.onnx` | [3D-Speaker](https://github.com/modelscope/3D-Speaker) (CAM++) | Apache 2.0 |
+| End of a sentence: `turn.onnx` | [Smart Turn](https://huggingface.co/pipecat-ai/smart-turn-v3) | BSD-2 |
+| Voice without internet, English | [Piper voices](https://huggingface.co/rhasspy/piper-voices), ljspeech | Public domain |
+| Voice without internet, Telugu | Piper voices, padmavathi, from IndicVoices-R by AI4Bharat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Voice without internet, Hindi | Piper voices, priyamvada | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): **not for commercial use** |
+| The wall in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
+| Icons | [Lucide](https://lucide.dev) | ISC |
+| Fonts | Host Grotesk, Anek Telugu | OFL 1.1 |
+| Example voices in `friday/ui/voices` | Made with Microsoft's online voices | Microsoft's terms |
+
+The installer loads the libraries in `requirements.txt` from their makers, each with its own licence. Private mode, group mode and a short "turn off" load Meta's Omnilingual ASR, through sherpa-onnx, when you first use them.
+For commercial use take out the Hindi voice and the example voices, and check the rest yourself.

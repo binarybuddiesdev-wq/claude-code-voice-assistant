@@ -1,5 +1,5 @@
 """All tests in groups at the same time: venv\\Scripts\\python tools\\run_tests.py. Shows only what went wrong, the numbers, and which part of the program the tests run.
-Python itself counts the lines. The usual library for it would also start inside Friday, because it adds itself to every start of Python in venv."""
+Python itself counts the lines. The usual library for it would also start inside the assistant, because it adds itself to every start of Python in venv."""
 import json
 import os
 import re

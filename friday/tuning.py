@@ -1,4 +1,4 @@
-"""What Friday finds out about your way of speaking, from messages that were certainly yours. Numbers and words only, no sound,
+"""What the assistant finds out about your way of speaking, from messages that were certainly yours. Numbers and words only, no sound,
 and only on this computer: how your calls sound to the voice check, how you usually talk, and which words are often misheard."""
 import json
 import math
@@ -33,7 +33,7 @@ def _saved():
 
 
 def load():
-    """Only what can be used: a damaged file must not keep Friday from starting."""
+    """Only what can be used: a damaged file must not keep the assistant from starting."""
     saved = _saved() or {}
     calls, manner, slack = (saved.get(part) for part in ('calls', 'manner', 'slack'))
     return {'calls': [one for one in calls if _number(one)] if isinstance(calls, list) else [],

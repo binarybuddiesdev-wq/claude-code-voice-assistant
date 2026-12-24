@@ -1,4 +1,4 @@
-# How Friday works
+# How it works
 
 Python 3.12 or newer, on Windows only. No server and no open network port.
 
@@ -10,7 +10,7 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
    the message after it is checked in any case.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
    The red REC appears. Two tones tell you to speak. **recording.py** asks Windows' sound system whether Claude Code really has the microphone open. It has not when there are
-   words in its box already, because Space then types a space: Friday says so and presses nothing more.
+   words in its box already, because Space then types a space: the assistant says so and presses nothing more.
 4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. A word or two is judged
    without the silence around it, together with the call just before it. **turn.py** judges whether your sentence sounds finished.
    How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
@@ -22,18 +22,18 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
    another program, or it is late. Claude judges your mood from your words together with these signs. If Claude was still busy, the listener presses Claude Code's "send now" keys.
 7. When Claude finishes, hook.py puts that line in a queue. The listener has it spoken by **voice.py**, then listens again for 12 seconds.
 
-With `friday private on`, steps 3 and 5 differ: Friday records by itself, **stt.py** turns speech into text on this computer, and Friday types it.
+With `friday private on`, steps 3 and 5 differ: the assistant records by itself, **stt.py** turns speech into text on this computer, and the assistant types it.
 
 ## On and off
 
-The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday to be on. `friday on` leads to it, and every way of turning off removes it.
+The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the assistant to be on. `friday on` leads to it, and every way of turning off removes it.
 
 - Windows starts `run.py listener signin` when you sign in. With `signin` it ends at once when `wanted` is missing, so off stays off.
 - When the program died by accident, `wanted` is still there, and hook.py starts it again with your next prompt, also with `signin`: turning it off at that
   moment holds, too.
 - `listener.py` ends when the file `stop` appears. `let_go` then also ends Claude Code's recording.
 - "Turn off" by voice is one of the `COMMANDS` in `languages.py`. hook.py does not pass it on to Claude, and refuses it from a friend and from a group. It takes it from you, and
-  from anybody when Friday cannot know who speaks: with `friday listen everyone`, or before it has learned your voice.
+  from anybody when the assistant cannot know who speaks: with `friday listen everyone`, or before it has learned your voice.
   When the voice check is not certain of such a short word, but the call before it was yours, `perhaps_turn_off` in `listener.py` reads it on this computer and obeys only "turn off" and "go to sleep".
 
 ## Files
@@ -57,7 +57,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 | `cli.py`, `teaching.py`, `upkeep.py` | The `friday` command: its small settings; names, voices, yes and no; setup, on, off, backup, removal |
 | `shim.py` | Makes `friday.exe`, the command itself, with the same tool that pip uses |
 | `checkup.py`, `missed.py` | `friday check`; calls that just failed, for "That was me" |
-| `claude_settings.py` | Adds Friday to `~/.claude/settings.json` and takes it out again |
+| `claude_settings.py` | Adds the assistant to `~/.claude/settings.json` and takes it out again |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
 | `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
 | `backup.py` | Everything personal in one locked file, and back |
@@ -96,7 +96,7 @@ flowchart TD
 | Where | What |
 |---|---|
 | `%USERPROFILE%\.friday-voice` | Voice data, settings, log, backups |
-| `%USERPROFILE%\.claude\settings.json` | Hooks. While Friday is on, also voice input in "tap" mode; your own voice setting comes back when it goes off |
+| `%USERPROFILE%\.claude\settings.json` | Hooks. While the assistant is on, also voice input in "tap" mode; your own voice setting comes back when it goes off |
 | `%USERPROFILE%\.local\bin` | The `friday` command (`friday.exe`); the folder is added to your PATH. `friday uninstall` takes the folder out again only when nothing else is in it |
 | Start menu, and the start list of your Windows account if you agreed | An entry with the name you gave |
 
@@ -111,7 +111,7 @@ flowchart TD
 - One test presses a real key (F24, which no program uses). It is skipped unless you ask for it: set `FRIDAY_REAL_KEYS` to 1 first.
 - After every push GitHub runs the same check on fresh Windows computers with Python 3.12, 3.13 and 3.14 (`.github/workflows/tests.yml`, the Actions tab). It gets no voice data and no keys.
 - `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data. The window is in front for half a minute.
-- `tests/old` holds a locked backup with made-up data as Friday wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
+- `tests/old` holds a locked backup with made-up data as the assistant wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
 - Claude finds seven skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-upgrade`, `friday-release`.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:

@@ -1,7 +1,7 @@
-# Set up Friday on a computer, step by step
+# Set up the assistant on a computer, step by step
 
 For a new computer, or the same one after Windows was reinstalled. Plan about 20 minutes, and a quiet room for steps 5 and 6.
-You can also open Claude Code in this folder and say: *"Read CLAUDE.md and help me set up Friday on this computer."*
+You can also open Claude Code in this folder and say: *"Read CLAUDE.md and help me set up the assistant on this computer."*
 
 ## 1. What you need
 
@@ -11,7 +11,7 @@ You can also open Claude Code in this folder and say: *"Read CLAUDE.md and help 
 | A working microphone and speakers | | Settings → System → Sound: the bar moves when you talk |
 | Internet | | |
 | A paid claude.ai account for Claude Code | https://claude.ai | |
-| Claude Code | step 2 | `claude --version` (Friday was tested with 2.1.357 and 2.1.358) |
+| Claude Code | step 2 | `claude --version` (the assistant was tested with 2.1.357 and 2.1.358) |
 | Git, to download the code. Not needed with a zip | https://git-scm.com/download/win | `git --version` |
 | Python 3.12, 3.13 or 3.14 | `install.cmd` offers to install it | `py -3 --version` |
 | Microsoft Edge WebView2, which shows the app | Part of Windows 11. Otherwise https://developer.microsoft.com/microsoft-edge/webview2 | The app opens |
@@ -32,7 +32,7 @@ turns your speech into text, needs the account. The current instructions are at 
 
 **Check:** `claude` opens and answers when you type "hello".
 
-## 3. Get Friday
+## 3. Get the assistant
 
 Choose a folder that will stay where it is, such as `C:\friday-voice`. Not OneDrive, and not a USB stick.
 
@@ -42,7 +42,7 @@ Choose a folder that will stay where it is, such as `C:\friday-voice`. Not OneDr
 git clone https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant.git C:\friday-voice
 ```
 
-The repository is private, so Git opens a browser window to sign in to GitHub the first time.
+If Git opens a browser window to sign in to GitHub, do that once.
 
 **With a zip:** on the old computer run `friday export D:\` (any folder). Copy `friday-voice.zip` over and unzip it to `C:\friday-voice`.
 The zip contains the program and none of your voice data.
@@ -64,22 +64,22 @@ It does this, in this order:
 2. **Libraries:** about a minute. Each one is checked against its maker's fingerprint. They go into the `venv` folder here, nowhere else.
 3. **Protection:** from now on only your Windows account, administrators and Windows itself can change these files.
 4. **The `friday` command** is added.
-5. **`Wake phrase [Hey Friday]:`** type `Friday` (or any name, in any language) and press Enter. Then say it once after each tone,
+5. **`What do you want to call me?`** type any name, in any language, such as `Hey Nova`, and press Enter. Then say it once after each tone,
    three times, the way you will normally call it. The guiding voice speaks Telugu until you change the language; the same instructions are on the screen.
    The Start menu entry and the icon get this name.
 6. **Claude Code is connected** for every project. A backup of its settings is made first.
 7. **`Learn your voice now`:** `Y`. After the tone talk normally for 20 seconds, alone, about anything. This is why other people are ignored.
-8. **`Start Friday by itself when you sign in`:** `Y` if you want that. It then starts with Windows, except when you turned it off yourself.
+8. **`Start ... by itself when you sign in`:** `Y` if you want that. It then starts with Windows, except when you turned it off yourself.
 
 If something fails, the window says why. Fix it and double-click `install.cmd` again: it continues, and nothing is lost.
 
 ## 6. Try it
 
 1. Close and reopen every Claude Code window.
-2. Say "Friday". Two rising tones play, and a red **REC** appears in Claude Code's input box.
+2. Say the name. Two rising tones play, and a red **REC** appears in Claude Code's input box.
 3. Say a full sentence of about five seconds, such as "Tell me in one sentence what this folder is for".
-4. Stop talking. Your words are sent, and Friday speaks the answer.
-5. Open the app (Windows key, type the name you gave, such as `Friday`), press **Turn off** on the Home page, then **Turn on**. You control the microphone from here.
+4. Stop talking. Your words are sent, and the assistant speaks the answer.
+5. Open the app (Windows key, type the name you gave), press **Turn off** on the Home page, then **Turn on**. You control the microphone from here.
 
 If not, look at `friday status` in a new PowerShell window and at [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
@@ -110,7 +110,7 @@ friday backup D:\                        # on the old computer; D: is a USB stic
 friday restore "D:\friday-....backup"    # on the new one, then: friday on
 ```
 
-The file is locked. Without the password nobody can open it, not even you. Restoring first copies what was there to `before-restore` in Friday's own folder, and names
+The file is locked. Without the password nobody can open it, not even you. Restoring first copies what was there to `before-restore` in the assistant's own folder, and names
 taught on the new computer stay in the list. Not in the file: the Sarvam key (enter it again), the log, reminders and the notes of what was finished.
 Even locked, do not put the file in Git or a chat.
 
@@ -131,5 +131,5 @@ connection, the Start menu entry and the start with Windows point to the old one
 
 ## Remove
 
-`friday uninstall` stops Friday, takes it out of Claude Code, the Start menu and the start with Windows, and puts Claude Code's earlier voice setting back.
+`friday uninstall` stops the assistant, takes it out of Claude Code, the Start menu and the start with Windows, and puts Claude Code's earlier voice setting back.
 Then delete `C:\friday-voice`, and `%USERPROFILE%\.friday-voice` if you also want your voice data gone.

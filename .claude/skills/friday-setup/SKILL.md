@@ -1,9 +1,9 @@
 ---
 name: friday-setup
-description: Use when installing Friday on a new or another computer, moving its voice data there, repairing or updating an installation, or removing it. Says what Claude can do and what only the user can.
+description: Use when installing the voice assistant on a new or another computer, moving its voice data there, repairing or updating an installation, or removing it. Says what Claude can do and what only the user can.
 ---
 
-# Setting Friday up
+# Setting the assistant up
 
 Follow `docs/INSTALL.md` in order; "Setting it up on a new computer" in `CLAUDE.md` says what you may run. Check each step before the next one.
 

@@ -1,6 +1,7 @@
-# Instructions for an AI assistant working on Friday
+# Instructions for an AI assistant working on this project
 
-Friday is a Windows voice assistant for Claude Code, written in Python. `README.md` lists the guides; `docs/HOW-IT-WORKS.md` explains the parts and files.
+This is a Windows voice assistant for Claude Code, written in Python. Everyone gives it a name of their own, so call it "the assistant" in guides, texts and commits.
+Only its command and folders are called `friday`: renaming those would break what people have installed. `README.md` lists the guides; `docs/HOW-IT-WORKS.md` explains the parts and files.
 The user may speak Telugu mixed with English, and prompts may come from speech, so read odd words by their sound.
 
 ## Setting it up on a new computer
@@ -45,13 +46,15 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
 - Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
-- Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside Friday.
+- Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside the assistant.
 - `state.py`, `languages.py`, `heard.py`, `style.py`, `diary.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
-- Off must mean off. Nothing but the user turns Friday on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
+- Off must mean off. Nothing but the user turns the assistant on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
 - For everything about safety (who spoke, what is allowed, private or not, on or off) an error means **no** or "not known", never yes. The other kinds of errors are in `friday-change`.
 - What people have saved must still open after every change: add, never rename in one step, and never make the samples in `tests/old` again.
 - In group mode nobody's word counts as the user's when it is unclear who spoke. An error, a missing file or a late result must end in "not known", never in "it was the user".
+- Never write one user's name for the assistant into guides, texts or examples: "the assistant", and "Nova" where an example needs a name.
+- Something made by others, such as a model, a font or a sound, needs its line in the licence table of `README.md` and its text in `licenses`.
 - Do not build a second recording sign or bring the widget back by default. See "Tried and dropped" in `docs/HISTORY.md`.
 
 ## Changing it

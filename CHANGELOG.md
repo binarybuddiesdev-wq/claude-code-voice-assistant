@@ -2,17 +2,27 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
+## 24 December 2026, night: ready for others
+
+**New**
+- A licence for the program (GPL 3 or later), and a table of everything in it that others made, with their licence texts in `licenses`. The Hindi voice without internet is not for commercial use.
+- `SECURITY.md`, `CONTRIBUTING.md`, and forms on GitHub for faults, ideas and pull requests.
+
+**Changed**
+- The installer asks what you want to call the assistant, and no longer suggests a name of its own.
+- Guides, skills and texts speak of "the assistant", because everyone gives it a name of their own. The command `friday`, its folders and saved settings keep their name, so nothing that is installed breaks.
+
 ## 24 December 2026, night: the tests on GitHub
 
 **For whoever works on it**
-- The tests failed on GitHub after every push, though they were good here: two of them used a folder by its short name (`RUNNER~1`), which Friday refuses on purpose. The tests were wrong, not Friday.
+- The tests failed on GitHub after every push, though they were good here: two of them used a folder by its short name (`RUNNER~1`), which the assistant refuses on purpose. The tests were wrong, not the assistant.
 - Behind that stood a second fault: without a microphone the tests came through too little of `recording.py`. Now they bring a sound system of their own.
 - The skill for releasing now asks to look at the result on GitHub after each push.
 
 ## 24 December 2026, late evening (`2063e67`)
 
 **Fixed**
-- A spoken yes could allow `git diff` and `git show`, which print lines out of any file in git, although Friday only asked to look at "a file". They need the keyboard now; lists such as `git diff --stat` do not.
+- A spoken yes could allow `git diff` and `git show`, which print lines out of any file in git, although the assistant only asked to look at "a file". They need the keyboard now; lists such as `git diff --stat` do not.
 - With "Keep learning my voice and my way of talking" switched off, Claude still noted misheard words. Now it only uses those it knows.
 
 **Guides and app**
@@ -22,8 +32,8 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 ## 24 December 2026, after that (`da0a162`)
 
 **Fixed**
-- Group mode: a word or two of a friend whose voice Friday knows could count as yours. Claude is now told that it is not known who spoke.
-- When Friday had a fault just as your message arrived, for example a full disk, Claude was told nothing, and in a group somebody else's words looked like yours. Now it is told that this is not known.
+- Group mode: a word or two of a friend whose voice the assistant knows could count as yours. Claude is now told that it is not known who spoke.
+- When the assistant had a fault just as your message arrived, for example a full disk, Claude was told nothing, and in a group somebody else's words looked like yours. Now it is told that this is not known.
   The History page shows such a fault.
 - A question about a file whose place could not be found out was asked aloud. It now needs the keyboard.
 - `friday check` writes the cause into the log when the microphone, the name or your voice could not be looked at.
@@ -41,7 +51,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - Group mode: who said what in one message could, when it came late, be taken for the next one.
 
 **New**
-- The app's History page shows when several people spoke, and when Friday could not tell who.
+- The app's History page shows when several people spoke, and when the assistant could not tell who.
 
 **Guides**
 - A rule for whoever works on it: before every push of code all guides, all skills and the app are checked and brought up to date.
@@ -50,7 +60,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 ## 24 December 2026, late (`d9421d4`)
 
 **New**
-- Several people can talk to Friday together: "group mode on", `friday group on`, or the People page. You call, everybody talks, and Claude is told who said what: friends by name, others as person 1, 2, 3.
+- Several people can talk to the assistant together: "group mode on", `friday group on`, or the People page. You call, everybody talks, and Claude is told who said what: friends by name, others as person 1, 2, 3.
 - Without group mode, too, Claude is told when somebody else clearly talked in the middle of your message. Before, it all counted as yours.
 
 **Fixed**
@@ -61,10 +71,10 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 ## 24 December 2026, night (`dfaf958` and after)
 
 **Fixed**
-- Words that were already in Claude Code's box could be sent, or your spoken message got lost without a word. Friday now knows whether Claude Code really records, and tells you when not.
+- Words that were already in Claude Code's box could be sent, or your spoken message got lost without a word. The assistant now knows whether Claude Code really records, and tells you when not.
 - Signs such as `&` or `%` in a `friday` command could start another program. The command is now a real program, `friday.exe`.
-- A permission question that opened just while your message ended, or while you paused, could get Friday's key press. Friday looks for one last of all now.
-- A damaged settings file, or damaged notes about your way of talking, kept Friday from starting or made it deaf. The last good settings come back, and the damaged file is kept.
+- A permission question that opened just while your message ended, or while you paused, could get the assistant's key press. The assistant looks for one last of all now.
+- A damaged settings file, or damaged notes about your way of talking, kept the assistant from starting or made it deaf. The last good settings come back, and the damaged file is kept.
   Where it is not clear what you had chosen, private mode and the voice on this computer count as on, and answers by voice as off.
 - Permission by voice: searching a whole folder for lines, looking outside the project, and changing settings files or hidden files now need the keyboard. A search is called a search.
 - A reminder that no voice could say was lost. It stays now and is tried again. Forgetting one removes only that one, and "remind me again" works with a full list.
@@ -73,7 +83,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - Notes that were saved at the same moment could get lost. A list of saved names that was damaged is made again from the recordings.
 - From Pooja to another language gave a man's voice.
 - The app, the command and the voice have the same limits for speed and pauses. New: `friday follow-up 20`.
-- Turning off is in the log. `friday uninstall` goes on when Friday does not stop in time, and tidies the PATH.
+- Turning off is in the log. `friday uninstall` goes on when the assistant does not stop in time, and tidies the PATH.
 - A backup is kept out of Git and out of the zip for another computer, which now has the settings for GitHub in it.
 
 **For whoever works on it**
@@ -87,7 +97,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 ## 24 December 2026, evening (`dc04694`)
 
 **New**
-- The app's Help page: "That was me" teaches Friday a call that it just missed, and "Is everything all right?" checks the microphone, the name, your voice, Claude Code and the
+- The app's Help page: "That was me" teaches the assistant a call that it just missed, and "Is everything all right?" checks the microphone, the name, your voice, Claude Code and the
   voice service. Also `friday check`.
 - The app's Today page: what was finished, by project, and your reminders, which you can now also add there.
 - Reminders that come again: every day, on weekdays, every week. "Snooze" says the last one again in ten minutes.
@@ -97,7 +107,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - GitHub runs all tests after every push.
 
 **Fixed**
-- "Almost woke up" was also written down when Friday did wake up a moment later.
+- "Almost woke up" was also written down when the assistant did wake up a moment later.
 
 **Tidier**
 - The two largest program files are split: `speaking.py`, `teaching.py` and `upkeep.py` are new. Two tools: `tools/run_tests.py` and `tools/pictures.py`.
@@ -112,10 +122,10 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - The History page counts today's wake-ups, the wrong ones, and the sounds in other voices that were kept out.
 
 **Quicker**
-- A message is sent about 1.2 seconds after a finished sentence instead of 1.6, and about 1.9 instead of 2.6 after one that is probably finished. If you go on talking, Friday notices and waits longer.
+- A message is sent about 1.2 seconds after a finished sentence instead of 1.6, and about 1.9 instead of 2.6 after one that is probably finished. If you go on talking, the assistant notices and waits longer.
 
 **Fixed**
-- A sound very much like the name woke Friday in any voice. Now it has to resemble yours, too.
+- A sound very much like the name woke the assistant in any voice. Now it has to resemble yours, too.
 
 ## 24 December 2026, mid-afternoon (`b81c35e`)
 
@@ -131,36 +141,36 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 ## 24 December 2026, later in the afternoon (`8a6c10a`)
 
 **Safer**
-- Changes to Friday's own files always need the keyboard. A spoken yes cannot change what a spoken yes may do.
+- Changes to the assistant's own files always need the keyboard. A spoken yes cannot change what a spoken yes may do.
 - The test that presses a real key runs only when asked for, with `FRIDAY_REAL_KEYS`.
 
 ## 24 December 2026, afternoon (`b5ba583`)
 
 **Safer**
-- A key press in one Claude Code window no longer counts as the answer to a question in another, and Friday presses no key when a question appears while you speak.
-- When another window comes to the front while you speak, Friday ends Claude Code's recording there. Before, it went on for up to ten minutes.
+- A key press in one Claude Code window no longer counts as the answer to a question in another, and the assistant presses no key when a question appears while you speak.
+- When another window comes to the front while you speak, the assistant ends Claude Code's recording there. Before, it went on for up to ten minutes.
 - Permissions by voice: `env:`, the registry, hidden parts of files and links to secrets are refused, and more files that set something up need the keyboard,
   such as `Dockerfile`, `.bashrc`, `pytest.ini` and `.gitlab-ci.yml`.
-- A project with its own `powershell.exe` or `icacls.exe` cannot run it inside Friday.
-- Off also holds in the moment in which Friday was just starting again by itself.
+- A project with its own `powershell.exe` or `icacls.exe` cannot run it inside the assistant.
+- Off also holds in the moment in which the assistant was just starting again by itself.
 - The zip of `friday export` leaves out `.env`, `.claude` and other hidden files. The spoken line leaves out more kinds of paths.
 - `FRIDAY_HOME` now also keeps the `friday` command and the start list untouched.
 
 **Fixed**
-- Two parts using the same small file at the same time could freeze the app or stop Friday's own recovery. They now wait for each other.
-- A damaged file of something Friday had learned by itself no longer keeps it from starting.
+- Two parts using the same small file at the same time could freeze the app or stop the assistant's own recovery. They now wait for each other.
+- A damaged file of something the assistant had learned by itself no longer keeps it from starting.
 - A download for private mode that starts again from the beginning is no longer thrown away.
 
 ## 24 December 2026, noon
 
 **Fixed**
 - Short sentences in your own voice were often written but not sent. A message of 2 to 5 seconds is now also judged as a whole.
-- When Friday is not sure that it was you, it says so and listens again. Before, there was often only a low tone.
+- When the assistant is not sure that it was you, it says so and listens again. Before, there was often only a low tone.
 
 ## 24 December 2026, late morning (`86c7872`)
 
 **New**
-- Friday gets used to you: up to eight of your tones, how your calls sound, and whether you speak differently from usual.
+- The assistant gets used to you: up to eight of your tones, how your calls sound, and whether you speak differently from usual.
 - `friday heard`: words that speech-to-text gets wrong for you. Claude adds them when you correct it.
 - This list of changes, and tests that keep the guides complete.
 
@@ -172,7 +182,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 
 **New**
 - A new wake name also changes the title, the icon, the task bar, the Start menu and the messages.
-- While Friday is off, the Space key of Claude Code works the way you had set it.
+- While the assistant is off, the Space key of Claude Code works the way you had set it.
 - A spoken message goes to Claude at once while it is working (`friday send-now`), and a long silence is explained.
 - Pictures of the app in the README.
 

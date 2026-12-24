@@ -1,4 +1,4 @@
-"""The commands around Friday itself: setting it up, on and off, how it is, backup and removal."""
+"""The commands around the assistant itself: setting it up, on and off, how it is, backup and removal."""
 import json
 import os
 import subprocess
@@ -17,7 +17,7 @@ NOT_EXPORTED, HIDDEN_BUT_NEEDED = {'venv', '__pycache__', 'export'}, {'.gitignor
 def on():
     from friday.wake import TEMPLATES
     if not TEMPLATES.exists():
-        sys.exit('Teach me my name first: friday name "Hey Friday"')
+        sys.exit('Teach me my name first: friday name "Hey Nova"')
     startup.refresh()
     follow_name()
     if state.is_running():
@@ -86,17 +86,20 @@ def wanted(question):
 
 
 def protect():
-    """Only you may change Friday's program files. Folders outside your user folder can be changed by every account on the computer."""
+    """Only you may change the assistant's program files. Folders outside your user folder can be changed by every account on the computer."""
     user = f'{os.environ["USERDOMAIN"]}\\{os.environ["USERNAME"]}'
     done = subprocess.run([system_program('icacls.exe'), str(state.ROOT), '/inheritance:r', '/grant:r', f'{user}:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F',
                            '*S-1-5-32-544:(OI)(CI)F', '/Q'], capture_output=True, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
-    print('Only you can change Friday\'s files now.' if done.returncode == 0 else 'Windows did not let me protect the Friday folder.')
+    print('Only you can change the program files now.' if done.returncode == 0 else 'Windows did not let me protect the program folder.')
 
 
 def setup():
     protect()
     shim.add()
-    name(input('Wake phrase [Hey Friday]: ').strip() or 'Hey Friday')
+    phrase = ''
+    while not phrase:   # there is no usual name: everyone chooses one
+        phrase = input('What do you want to call me? Any name, in any language, for example Hey Nova: ').strip()
+    name(phrase)
     claude_settings.install()
     print('\nClaude Code is connected for all projects. While I am on, use the wake phrase, or press Space once to start and once '
           'to send.\nWhile I am off, Space works the way you had set it.\n')
@@ -198,7 +201,7 @@ def export(folder):
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
         for file in sorted(state.ROOT.rglob('*')):
             relative = file.relative_to(state.ROOT)
-            ours = HIDDEN_BUT_NEEDED | ({'.claude'} if relative.parts[1:2] == ('skills',) else set())   # what Claude should know about Friday
+            ours = HIDDEN_BUT_NEEDED | ({'.claude'} if relative.parts[1:2] == ('skills',) else set())   # what Claude should know about the assistant
             hidden = {part for part in relative.parts if part.startswith('.')} - ours   # .env, .claude, .git: yours, not the program's
             if file.is_file() and not hidden and not NOT_EXPORTED & set(relative.parts) and file.suffix not in ('.zip', '.backup'):
                 archive.write(file, Path('friday-voice') / relative)
