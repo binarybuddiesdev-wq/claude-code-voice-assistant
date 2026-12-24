@@ -37,6 +37,8 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   this computer speaks (Telugu, English and Hindi).
 
 - Paused and off both mean that the microphone is really closed, not only ignored. Both also end a recording that Claude Code had just begun for Friday.
+- When another window comes to the front while you speak, Friday goes back, ends Claude Code's recording and asks you to say it again. It does not do that while you
+  are typing there, or with `friday any-window off`: then Claude Code goes on recording until you press Escape in it, for up to ten minutes.
 - Off lasts: signing in to Windows does not turn Friday on again, only you do. While it is off, the hooks in Claude Code do nothing.
 - What Friday learns about your way of speaking stays here as numbers (`your-way.json`, `voiceprint-learned.npy`); no sound is kept. Two things go to Claude with
   a spoken message: the list of misheard words (`misheard.json`), and a few words such as "faster than usual" when that was clearly so.
@@ -50,8 +52,14 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   list of things, and every value is checked.
 - **Your Sarvam key** is encrypted with Windows' data protection, is sent only to Sarvam, and is never shown again.
 - **Libraries and the speech model** are installed only when they match the fingerprints published by their makers.
-- **Projects you work in** cannot run their own code inside Friday, even when Claude starts a `friday` command there.
-- **Permissions by voice** refuse other computers' addresses, disguised file names, links that lead elsewhere, and files with secrets.
-  For a file outside the project, the question says so.
+- **Projects you work in** cannot run their own code inside Friday, even when Claude starts a `friday` command there. Windows' own programs are started by
+  their full path, so a `powershell.exe` in a project is never used.
+- **Permissions by voice** refuse other computers' addresses, disguised file names, links to secrets, files with secrets, environment variables and
+  the registry, and files that set up what runs by itself. For a file outside the project, also through a link, the question says so.
+- **No key for a question:** when a permission question appears while you speak, Friday presses nothing and says that the question comes first.
+- **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
 - **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good
-  imitation or recording of your voice may pass the voice check. So nothing risky can be allowed by voice.
+  imitation or recording of your voice may pass the voice check. So only small things can be allowed by voice. The largest is running a
+  project's own tests, lint or build, which runs that project's code: say yes only in projects you trust.
+- **Several tabs in one window:** Friday sees which window has Claude Code in it, not which tab or pane. Keep Claude Code's tab in front when you call. This matters
+  most in private mode, where Friday types your words and presses Enter.

@@ -22,7 +22,8 @@ With `friday private on`, steps 3 and 5 differ: Friday records by itself, **stt.
 The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday to be on. `friday on` leads to it, and every way of turning off removes it.
 
 - Windows starts `run.py listener signin` when you sign in. With `signin` it ends at once when `wanted` is missing, so off stays off.
-- When the program died by accident, `wanted` is still there, and hook.py starts it again with your next prompt.
+- When the program died by accident, `wanted` is still there, and hook.py starts it again with your next prompt, also with `signin`: turning it off at that
+  moment holds, too.
 - `listener.py` ends when the file `stop` appears. `let_go` then also ends Claude Code's recording.
 - "Turn off" by voice is one of the `COMMANDS` in `languages.py`. hook.py accepts it only from the owner's voice and does not pass it on to Claude.
 
@@ -64,7 +65,9 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want Friday 
 ## Working on it
 
 - Tests: `venv\Scripts\python -m unittest discover tests`. They use their own temporary folder and never your voice data.
-- To try a change by hand without touching your own data, set the environment variable `FRIDAY_HOME` to an empty folder first.
+- To try a change by hand without touching your own data, set the environment variable `FRIDAY_HOME` to an empty folder first. Then Claude Code's settings, the Start
+  menu, the `friday` command and the start list stay as they are, too. `friday protect` still changes who may write to the folder it is run from.
+- One test presses a real key: F24, which no program uses.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
   `npm install three@0.188 esbuild`, copy `src/wall.js` there, then

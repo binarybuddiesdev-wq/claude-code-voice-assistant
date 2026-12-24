@@ -2,6 +2,23 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
+## 24 December 2026, afternoon
+
+**Safer**
+- A key press in one Claude Code window no longer counts as the answer to a question in another, and Friday presses no key when a question appears while you speak.
+- When another window comes to the front while you speak, Friday ends Claude Code's recording there. Before, it went on for up to ten minutes.
+- Permissions by voice: `env:`, the registry, hidden parts of files and links to secrets are refused, and more files that set something up need the keyboard,
+  such as `Dockerfile`, `.bashrc`, `pytest.ini` and `.gitlab-ci.yml`.
+- A project with its own `powershell.exe` or `icacls.exe` cannot run it inside Friday.
+- Off also holds in the moment in which Friday was just starting again by itself.
+- The zip of `friday export` leaves out `.env`, `.claude` and other hidden files. The spoken line leaves out more kinds of paths.
+- `FRIDAY_HOME` now also keeps the `friday` command and the start list untouched.
+
+**Fixed**
+- Two parts using the same small file at the same time could freeze the app or stop Friday's own recovery. They now wait for each other.
+- A damaged file of something Friday had learned by itself no longer keeps it from starting.
+- A download for private mode that starts again from the beginning is no longer thrown away.
+
 ## 24 December 2026, noon
 
 **Fixed**

@@ -24,6 +24,9 @@
     misheard words, and notices when you talk differently from usual. Sentences during long work no longer repeat.
 14. **Short sentences get through.** Messages of 2 to 5 seconds in your own voice were often written but not sent. They are now also judged as a whole.
     About 1 % of strangers pass, instead of about 0.1 %.
+15. **Second security review.** The whole program was read again and each fault reproduced before it was fixed: keys that could land in a permission question of
+    another window, a recording that went on behind other windows, ways around the rules for permissions by voice, Windows programs taken from a project's
+    folder, and small file clashes that could stop a part of Friday for good.
 
 ## Tried and dropped
 
@@ -40,5 +43,6 @@
 
 - One or two words are hard to recognise as your voice; a full sentence works better.
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
+- With several tabs or panes in one window, Friday cannot tell which one is in front.
 - `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.
 - Friday depends on Claude Code's voice input and hooks, so a large change there can need a change here.
