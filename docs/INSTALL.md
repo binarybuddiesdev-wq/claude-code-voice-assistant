@@ -39,7 +39,7 @@ Choose a folder that will stay where it is, such as `C:\friday-voice`. Not OneDr
 **With Git:**
 
 ```powershell
-git clone <REPO-LINK> C:\friday-voice
+git clone https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant.git C:\friday-voice
 ```
 
 The repository is private, so Git opens a browser window to sign in to GitHub the first time.

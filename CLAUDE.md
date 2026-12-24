@@ -20,6 +20,7 @@ If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.frid
 ## Rules
 
 - **Never commit, upload, print or send anything from `%USERPROFILE%\.friday-voice`.** It holds voiceprints, names and keys.
+- Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
 - Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
