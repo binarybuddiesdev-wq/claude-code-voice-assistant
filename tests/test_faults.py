@@ -109,6 +109,18 @@ class WordsInTheBox(unittest.TestCase):
         work(*details)
         self.assertEqual((self.keys(), self.said(), state.VOICE_TURN.exists()), ([], ['answer_first'], False))
 
+    def test_a_question_that_comes_while_friday_waits_gets_no_key(self):
+        for stop in (lambda: self.listener.end(True, True), lambda: self.listener.end(True, False), self.listener.let_go, self.listener.cancel_recording):
+            asked = []
+            self.chat.capturing, self.listener.recorded, self.listener.since_key = True, None, 0.1
+
+            def programs(asked=asked):   # the question opens during the look at the microphone
+                asked.append(1)
+                return {1}
+            with mock.patch('friday.sending.recording.programs', programs), mock.patch.object(self.listener, 'asked_meanwhile', lambda asked=asked: bool(asked)):
+                stop()
+            self.assertEqual(self.keys(), [])
+
     def test_a_pause_right_after_the_call_ends_the_recording_that_is_just_beginning(self):
         for stop in (self.listener.let_go, self.listener.cancel_recording):
             self.window.press.reset_mock()

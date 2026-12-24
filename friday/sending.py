@@ -76,6 +76,8 @@ class Sending:
         here = window.claude_window() == self.target
         if not here and self.target and self.config['any_window'] and not window.touched(window.TYPING_KEYS):
             here = window.go_to_claude(self.target) == self.target
+        if self.asked_meanwhile():   # it ended the recording, and Escape would answer it
+            return
         if here:
             window.press(window.VK_ESCAPE)
         else:   # you are typing somewhere else: do not take the keyboard away

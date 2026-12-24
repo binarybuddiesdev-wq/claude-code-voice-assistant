@@ -2180,7 +2180,7 @@ class AnyWindow(unittest.TestCase):
 class Startup(unittest.TestCase):
     def test_on_and_off(self):
         from friday import startup
-        with mock.patch.object(startup, 'KEY', r'Software\FridayTest'):
+        with mock.patch.object(startup, 'KEY', rf'Software\FridayTest-{os.getpid()}'):
             self.assertFalse(startup.enabled())
             startup.enable()
             self.assertTrue(startup.enabled())

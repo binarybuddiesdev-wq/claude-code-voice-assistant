@@ -145,13 +145,13 @@ class Listener(Sending, Speaking):
     def end(self, spoke, mine):
         self.talking = spoke and mine
         chat = self.conversation
+        now = None if self.private else self.records_by_now()   # this may wait, so it comes before the look for a question
         if not self.private and self.asked_meanwhile():
             state.log('a permission question came while you were speaking; nothing was sent')
             self.talking = False
             if spoke and mine:
                 state.queue_speech(phrase='answer_first')
             return
-        now = None if self.private else self.records_by_now()
         if now is False and not self.recorded:
             self.not_recording()
             return
