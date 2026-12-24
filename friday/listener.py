@@ -10,10 +10,10 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import answers, live, state, stt, voice, window
+from friday import answers, live, sign, state, stt, voice, window
 from friday.languages import LANGUAGES
 from friday.progress import Progress
-from friday.speaker import STILL_YOU, TalkingOver, learn_from, load_owner
+from friday.speaker import STILL_YOU, Anyone, TalkingOver, confirm, learn_from, load_owner
 from friday.turn import Turn
 from friday.wake import RATE, Conversation, Speech, learn_template, listen_for_names
 
@@ -33,6 +33,7 @@ OPEN_TRIES = 3          # the widget is not opened again and again when it canno
 ASLEEP = 5              # seconds without the clock and the sound moving together: the laptop slept
 SILENT, SILENT_AGAIN = 10, 60   # seconds of digital silence, which no working microphone gives, until it is opened again
 STUCK = 60              # a voice that made no progress for so long will not go on
+OFFER_SECONDS = 20      # to click "It was me, send"
 FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
 
 
@@ -68,6 +69,8 @@ class Listener:
         self.turn, self.transcriber, self.progress = Turn(), None, Progress()
         self.live, self.sent_at = live.Writer(), None
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
+        self.level, self.unsure = 0.0, None   # how loud it is; a message that may have been yours
+        self.sign = sign.Sign(self.look, lambda: self.config['sign'])
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.load()
 
@@ -110,10 +113,12 @@ class Listener:
             state.log('brought Claude Code to the front' if self.target else 'no Claude Code window could be opened')
         if not self.target:
             state.log('woke up, but the active window is not running Claude Code')
+            self.sign.note('open_claude')
             self.explain('open_claude', again=False)
             return False
         if open_questions(('shown',)):  # the voice key would answer the question
             state.log('woke up, but a permission question is open')
+            self.sign.note('answer_first')
             state.queue_speech(phrase='answer_first')
             return False
         state.log(f'woke up (distance {self.conversation.wake.closest:.2f}, limit {self.conversation.wake.threshold:.2f})')
@@ -142,6 +147,37 @@ class Listener:
             return False   # you are typing somewhere else: do not take the keyboard away
         return window.go_to_claude(self.target) == self.target
 
+    def look(self):
+        """For the recording sign."""
+        chat = self.conversation
+        return ('listening', self.level, chat.spoke and not chat.quiet) if chat.capturing else None
+
+    def send_unsure(self):
+        """You clicked "It was me, send". A click is as good as a known voice: whoever can click can also type."""
+        audio, self.unsure, self.again = self.unsure, None, False
+        self.interrupted.set()        # Friday may still be asking you to say it again
+        self.conversation.capturing = self.conversation.called = False
+        self.conversation.wake.reset()
+        if audio is None:
+            return
+        state.log('you said that it was you; sent')
+        self.talking = True
+        in_background(self.send_private, audio, Anyone(), 'me')
+        if self.conversation.owner.knows_voices:
+            in_background(self.learn_confirmed, self.conversation.owner.voices, audio)
+
+    def learn_confirmed(self, voices, audio):
+        spoken = self.spoken(audio)
+        if len(spoken) and confirm(voices, np.concatenate(spoken)):
+            state.log('learned how your voice sounds now')
+            self.loaded = None
+
+    @staticmethod
+    def spoken(audio):
+        speech = Speech()
+        blocks = [audio[i:i + BLOCK] for i in range(0, len(audio) - BLOCK + 1, BLOCK)]
+        return [block for block in blocks if speech.active(block)]
+
     def explain(self, phrase, again=True):
         """Says why nothing happened, and listens once more. When it was not you who called, a tone is enough."""
         if self.conversation.called and self.conversation.yours:
@@ -153,22 +189,31 @@ class Listener:
         self.talking = spoke and mine
         chat = self.conversation
         again = chat.called and chat.called_again()
+        self.unsure = None
+        self.sign.withdraw()
         if again or chat.called and not mine and (not spoke or chat.only_the_name):
             state.log(f'{"you called again" if again else "you called, but I heard no message"}; {self.details()}')
             self.talking = False
             if not self.private and window.claude_window() == self.target:
                 window.press(window.VK_ESCAPE)
+            self.sign.note('go_ahead' if again else 'not_caught')
             self.explain('go_ahead' if again else 'not_caught')
             return
         if not self.private and window.claude_window() != self.target:
             state.log('the active window changed while you were speaking; nothing was sent')
             self.talking = False
+            self.sign.note('window_changed')
             self.explain('window_changed')
             return
         if spoke and not mine:
             state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}); nothing was sent; {self.details()}')
             if not self.private:
                 window.press(window.VK_ESCAPE)
+            if self.private and self.config['sign']:
+                self.unsure = np.concatenate(chat.recording)
+                self.sign.offer(OFFER_SECONDS)
+            else:
+                self.sign.note('not_known')
             if chat.called and chat.yours:
                 self.explain('not_known')
             else:
@@ -177,6 +222,7 @@ class Listener:
         if spoke:
             state.log(f'sent (likeness {chat.owner.best:.2f}{", " + chat.owner.who if chat.owner.who else ""}); {self.details()}')
             if self.private:
+                self.sign.note('writing', 20)
                 in_background(self.send_private, np.concatenate(chat.recording), chat.owner, chat.owner.who)
             else:
                 state.write_atomic(state.VOICE_TURN, chat.owner.who)
@@ -190,7 +236,9 @@ class Listener:
 
     def details(self):
         chat = self.conversation
-        return f'ended by {chat.reason} after {chat.total:.0f} s, {chat.owner.seconds:.0f} s of speech'
+        loud = max((live.loudness(block) for block in chat.recording), default=0.0) if chat.recording else 0.0
+        return (f'ended by {chat.reason} after {chat.total:.0f} s, {chat.owner.seconds:.0f} s of speech; loudest {loud:.2f}'
+                + (f', the call {"was" if chat.yours else "was not"} your voice' if chat.called else ''))
 
     def finish_short_answer(self, target):
         """Presses Enter for a "yes" that Claude Code wrote down but did not send."""
@@ -203,6 +251,7 @@ class Listener:
 
     def send_private(self, audio, owner, who):
         """Writes the words of known voices into Claude Code."""
+        self.sign.note('writing', 20)
         until = time.monotonic() + LOAD_SECONDS
         while self.transcriber is None:
             if time.monotonic() > until:
@@ -214,9 +263,11 @@ class Listener:
         why = 'not_caught' if not text else 'answer_first' if open_questions() else 'window_changed' if not self.back_to_target() else None
         if why:
             state.log('nothing was written: ' + ('no words were understood' if not text else 'another window or a question is open'))
+            self.sign.note(why)
             state.queue_speech(phrase=why, again=why != 'answer_first')   # it was your voice, so you should know
             return
         state.write_atomic(state.VOICE_TURN, who)
+        self.sign.note('writing', 0)
         if window.type_text(text):
             time.sleep(0.15)  # a terminal takes an Enter that comes at once for part of a pasted text
             window.press(window.VK_RETURN)
@@ -238,9 +289,7 @@ class Listener:
             self.loaded = None  # load again before the next message
 
     def learn_voice(self, owner, audio):
-        speech = Speech()
-        blocks = [audio[i:i + BLOCK] for i in range(0, len(audio) - BLOCK + 1, BLOCK)]
-        spoken = [block for block in blocks if speech.active(block)]
+        spoken = self.spoken(audio)
         if spoken and learn_from(owner.voices, np.concatenate(spoken)):
             state.log('learned a little more about your voice')
             self.loaded = None
@@ -413,6 +462,7 @@ class Listener:
         threading.Thread(target=self.speak_forever, daemon=True).start()
         in_background(self.keep_phrases_ready)
         in_background(self.show)
+        self.sign.start()
         while not state.STOP.exists():
             if state.PAUSED.exists():   # the microphone itself is off, not only ignored
                 time.sleep(0.1)
@@ -497,8 +547,13 @@ class Listener:
 
     def hear(self, block):
         self.watch_questions()
+        if self.sign.taken():
+            self.send_unsure()
+        elif self.unsure is not None and time.monotonic() > self.sign.offered + 1:
+            self.unsure = None   # not kept any longer than you can use it
         if self.conversation.capturing:
-            self.live.show('listening', live.loudness(block))
+            self.level = live.loudness(block)
+            self.live.show('listening', self.level)
         else:
             # Friday's own voice can say the wake phrase and would wake it up again.
             if self.speaking.is_set():
