@@ -107,7 +107,8 @@ def learn_name(phrase, request='learn_name'):
     if not phrase:
         sys.exit('Give a name, for example: friday name "Hey Jarvis"')
     was_paused = state.PAUSED.exists()
-    state.write_atomic(state.PAUSED, '')
+    if not was_paused:
+        state.write_atomic(state.PAUSED, str(os.getpid()))
     try:
         print(f'After each tone, say "{phrase}" once, the way you will normally say it. {TAKES} times.')
         speak_aloud(request, name=phrase, times=TAKES)
@@ -200,7 +201,8 @@ def learn_voice(request, file, **details):
     from friday.listener import microphone
     from friday.wake import RATE, Speech
     was_paused = state.PAUSED.exists()
-    state.write_atomic(state.PAUSED, '')
+    if not was_paused:
+        state.write_atomic(state.PAUSED, str(os.getpid()))
     try:
         print(f'After the tone, talk normally for about {LEARN_SECONDS} seconds, about anything. Only you, in a quiet place.')
         speak_aloud(request, seconds=LEARN_SECONDS, **details)
@@ -302,8 +304,10 @@ def on():
 
 def off():
     if not state.is_running():
+        state.WANTED.unlink(missing_ok=True)
         print('Friday is off.')
         return
+    state.WANTED.unlink(missing_ok=True)
     state.write_atomic(state.STOP, '')
     for _ in range(100):
         time.sleep(0.1)

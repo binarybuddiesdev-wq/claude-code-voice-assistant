@@ -155,7 +155,7 @@ class Hooks(unittest.TestCase):
         self.on()
         self.call('shown', session_id='p', notification_type='permission_prompt')
         self.assertEqual(self.queued(), [{'phrase': 'needs_you'}])
-        self.assertEqual((state.ASKING / 'p').read_text(), 'shown')
+        self.assertEqual(state.question_kind(state.ASKING / 'p'), 'shown')
         self.call('prompt', session_id='p', prompt='typed')
         self.assertFalse((state.ASKING / 'p').exists())
         self.call('stop', session_id='p', last_assistant_message='quick')
@@ -278,6 +278,164 @@ class FollowUp(unittest.TestCase):
     def test_does_not_listen_again_when_it_should_not(self):
         for case in ({'spoke': False}, {'same_window': False}, {'conversation': False}):
             self.assertFalse(self.after_reply(**case)[0], case)
+
+
+class NeverSilent(unittest.TestCase):
+    """You called and nothing seemed to happen: what the laptop's first morning taught."""
+
+    def setUp(self):
+        for folder in (state.ASKING, state.QUEUE):
+            for file in folder.glob('*'):
+                file.unlink()
+        self.addCleanup(state.PAUSED.unlink, missing_ok=True)
+        for name in ('window', 'voice'):
+            patch = mock.patch(f'friday.listener.{name}')
+            setattr(self, name, patch.start())
+            self.addCleanup(patch.stop)
+        self.window.claude_window.return_value, self.window.touched.return_value, self.window.press.return_value = 7, False, True
+        self.window.default_microphone.return_value = b'one'
+        from friday.listener import Listener
+        self.listener = Listener()
+        self.listener.target, self.chat = 7, self.listener.conversation
+        self.chat.reason, self.chat.total, self.chat.called, self.chat.yours, self.chat.talked_until = 'silence', 5.0, True, True, 3.0
+
+    def said(self):
+        found = [json.loads(file.read_text(encoding='utf-8')) for file in sorted(state.QUEUE.glob('*'))]
+        for file in state.QUEUE.glob('*'):
+            file.unlink()
+        return [(item.get('phrase'), item.get('again')) for item in found]
+
+    def test_the_end_of_the_name_does_not_use_up_your_time(self):
+        speech = mock.Mock()
+        speech.active.side_effect = [True] * 6 + [False] * 200
+        chat = Conversation(mock.Mock(near_miss=None), speech, Anyone(), lambda: True, mock.Mock(), state.DEFAULTS)
+        chat.called = True
+        chat.start(lambda: True, 8.0)
+        for _ in range(75):
+            chat.feed(BLOCK)
+        self.assertTrue(chat.capturing)   # 7.5 s: before, it gave up after 4
+        for _ in range(12):
+            chat.feed(BLOCK)
+        self.assertFalse(chat.capturing)
+
+    def test_every_lost_message_is_explained_and_you_can_say_it_again(self):
+        self.chat.spoke, self.chat.recording = True, [BLOCK]
+        for case, prepare, phrase in (('nothing said', (False, False), 'not_caught'), ('voice not known', (True, False), 'not_known')):
+            self.listener.end(*prepare)
+            self.assertEqual(self.said(), [(phrase, True)], case)
+        self.window.claude_window.return_value = 8
+        self.listener.end(True, True)
+        self.assertEqual(self.said(), [('window_changed', True)])
+        self.window.claude_window.return_value = 7
+        with mock.patch.object(self.chat, 'called_again', return_value=True):
+            self.listener.end(True, True)
+        self.assertEqual(self.said(), [('go_ahead', True)])
+        self.chat.yours = False          # the television called
+        self.listener.end(True, False)
+        self.assertEqual(self.said(), [])
+        self.listener.again = True
+        self.listener.reply_finished.set()
+        self.listener.talking = False
+        self.listener.hear(BLOCK)
+        self.assertTrue(self.chat.capturing)
+
+    def test_saying_the_name_again_is_noticed(self):
+        one = word(500, 900, 700)
+        blocks = [one[i:i + 1600] for i in range(0, len(one) - 1600, 1600)]
+        template = wake.make_template(one)
+        chat = Conversation(wake.WakeWord([template], 0.4), mock.Mock(), Anyone(), None, None, state.DEFAULTS)
+        chat.recording, chat.spoke = blocks, True
+        self.assertTrue(chat.called_again())
+        other = word(1500, 400, 2100)
+        chat.recording = [other[i:i + 1600] for i in range(0, len(other) - 1600, 1600)]
+        self.assertFalse(chat.called_again())
+
+    def test_private_words_survive_another_window_but_never_take_your_keyboard(self):
+        self.listener.private = True
+        self.listener.transcriber = type('Fake', (), {'text': lambda *_: 'hello there'})()
+        send = lambda: self.listener.send_private(np.zeros(16000), Anyone(), 'me')
+        self.window.claude_window.return_value, self.window.go_to_claude.return_value = 8, 7
+        send()
+        self.window.type_text.assert_called_once_with('hello there')
+        self.window.touched.return_value = True   # you are typing in the other window
+        send()
+        self.window.type_text.assert_called_once()
+        self.assertEqual(self.said(), [('window_changed', True)])
+
+    def listening(self, blocks, clock=None):
+        import queue as queues
+        waiting = queues.Queue()
+        for block in blocks:
+            waiting.put(block)
+        with mock.patch('friday.listener.time.time', side_effect=clock) if clock else mock.patch.object(self.listener, 'hear') as heard:
+            with mock.patch.object(self.listener, 'hear') as heard, mock.patch.object(self.listener, 'stop_listening') as stopped:
+                self.listener.listen(waiting)
+        return heard.call_count, stopped.called
+
+    def test_after_sleep_the_microphone_is_opened_again_and_half_a_message_is_thrown_away(self):
+        with mock.patch.object(state, 'log'):
+            self.assertEqual(self.listening([BLOCK + 1], clock=[100.0, 5000.0, 5000.0]), (0, True))
+
+    def test_a_dead_microphone_and_a_new_headset_are_noticed(self):
+        times = iter(np.arange(100, 200, 1.0))
+        with mock.patch.object(state, 'log'):
+            self.assertTrue(self.listening([BLOCK] * 30, clock=lambda: next(times))[1])
+            self.window.default_microphone.side_effect = [b'one', b'headset']
+            times = iter(np.arange(100, 200, 1.0))
+            self.assertEqual(self.listening([BLOCK + 1] * 30, clock=lambda: next(times)), (0, False))
+
+    def test_any_problem_leads_to_another_try(self):
+        self.addCleanup(state.STOP.unlink, missing_ok=True)
+        tries = []
+
+        def broken(_):
+            tries.append(1)
+            if len(tries) == 3:
+                state.write_atomic(state.STOP, '')
+            raise RuntimeError('something new')
+        with mock.patch.object(self.listener, 'listen', broken), mock.patch('friday.listener.microphone'), mock.patch('friday.listener.in_background'), \
+                mock.patch.object(self.listener, 'start_sound_again'), mock.patch('friday.listener.threading.Thread'), mock.patch('friday.listener.time.sleep'):
+            self.listener.run()
+        self.assertEqual(len(tries), 3)
+
+    def test_marks_of_programs_that_are_gone_are_forgotten(self):
+        state.write_atomic(state.PAUSED, '4242')
+        state.mark_question(state.ASKING / 'gone', 'shown', 4242)
+        state.mark_question(state.ASKING / 'here', 'shown', 77)
+        state.mark_question(state.ASKING / 'unknown', 'shown', 0)
+        state.forget_leftovers({77: ()})
+        self.assertFalse(state.PAUSED.exists())
+        self.assertEqual(sorted(file.name for file in state.ASKING.glob('*')), ['here', 'unknown'])
+        state.write_atomic(state.PAUSED, '')      # paused by you
+        state.forget_leftovers({})
+        self.assertTrue(state.PAUSED.exists())
+
+    def test_a_voice_that_got_stuck_does_not_make_friday_deaf(self):
+        self.listener.speaking.set()
+        self.listener.progressed = time.monotonic() - 100
+        with mock.patch('friday.listener.threading.Thread') as another:
+            self.listener.check_up()
+        self.assertFalse(self.listener.speaking.is_set())
+        another.assert_called_once()
+
+    def test_a_listener_that_died_is_started_by_the_next_prompt_unless_you_switched_it_off(self):
+        for wanted in (True, False):
+            state.write_atomic(state.WANTED, '') if wanted else state.WANTED.unlink(missing_ok=True)
+            with mock.patch.object(hook.subprocess, 'Popen') as started, mock.patch.object(hook.sys, 'argv', ['hook', 'prompt']), \
+                    mock.patch.object(hook.sys, 'stdin', mock.Mock(buffer=mock.Mock(read=lambda: b'{}'))), mock.patch.object(hook.sys, 'stdout'), \
+                    mock.patch.object(state, 'is_running', return_value=False):
+                hook.main()
+            self.assertEqual(started.called, wanted)
+
+    def test_calling_twice_counts_when_each_call_just_fails(self):
+        one = wake.WakeWord([np.zeros((4, 96))], 0.38)
+        one.ear, one.matchers = mock.Mock(hear=lambda _: [np.ones(96)]), [mock.Mock(distance=lambda _: self.distance, lengths=[4])]
+        self.distance = 0.44
+        one.heard_in(BLOCK)
+        self.assertIsNone(one.weak)
+        one.clock += 4
+        one.heard_in(BLOCK)
+        self.assertIsNotNone(one.weak)      # still only in your voice, see Conversation.feed
 
 
 class Languages(unittest.TestCase):

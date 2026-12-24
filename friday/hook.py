@@ -2,12 +2,13 @@
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from friday import permission, state  # noqa: E402
+from friday import permission, state, window  # noqa: E402
 from friday.languages import LANGUAGES, command_in  # noqa: E402
 
 VOICE_TURN_SECONDS = 20
@@ -140,12 +141,13 @@ def on_failed(data):
 def on_ask(data):
     """Also answers a small question for you when you say yes or no. Without an answer the question stays on the screen."""
     mark = state.session_file(state.ASKING, data)
-    state.write_atomic(mark, 'asked')
+    claude = window.claude_above(os.getppid())
+    state.mark_question(mark, 'asked', claude)
     question = permission.question_for(str(data.get('tool_name')), data.get('tool_input') or {}, str(data.get('cwd') or ''))
     ready = all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no'))
     if not (question and ready and state.load_config()['voice_answers'] and turn_file(data).exists()):
         return
-    state.write_atomic(mark, 'voice')
+    state.mark_question(mark, 'voice', claude)
     reply = state.ANSWERS / f'{time.time_ns()}'
     state.queue_speech(question=question, reply=reply.name)
     answer, until = None, time.monotonic() + ANSWER_SECONDS
@@ -156,7 +158,7 @@ def on_ask(data):
             reply.unlink()
     if answer not in ('yes', 'no'):
         if mark.exists():
-            state.write_atomic(mark, 'shown')
+            state.mark_question(mark, 'shown', claude)
             alert('needs_you')
         return
     mark.unlink(missing_ok=True)
@@ -166,9 +168,9 @@ def on_ask(data):
 
 def on_shown(data):
     mark = state.session_file(state.ASKING, data)
-    if mark.exists() and mark.read_text(encoding='utf-8') == 'voice':
+    if state.question_kind(mark) == 'voice':
         return  # it is being asked aloud right now
-    state.write_atomic(mark, 'shown')
+    state.mark_question(mark, 'shown', window.claude_above(os.getppid()))
     alert('needs_you')
 
 
@@ -180,6 +182,10 @@ def main():
         sys.stdout.reconfigure(encoding='utf-8')
         data = json.loads(sys.stdin.buffer.read().decode('utf-8'))
         if not state.is_running():
+            if state.WANTED.exists() and sys.argv[1] == 'prompt':   # it stopped by accident
+                state.log('was not running any more; started again')
+                subprocess.Popen(state.python('listener', window=True), close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
             return
         if not state.PAUSED.exists():
             EVENTS[sys.argv[1]](data)

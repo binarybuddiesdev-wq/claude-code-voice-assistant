@@ -24,6 +24,8 @@ LOOSEST, STRICTEST, MARGIN = 0.46, 0.28, 0.06
 SAME_WORD = 0.42     # recordings of one wake word further apart than this are probably different words
 NEAR_MISS = 0.08
 WEAK = 0.03          # a call that misses by this much counts when it is your voice
+CALLED_AGAIN = 1, 10   # two calls that just fail, this many seconds apart, in your voice: you are calling and I am not hearing it
+REST_OF_THE_NAME = 0.8   # seconds after waking up in which a sound may still be the end of the name
 GAP_INSIDE = 0.3     # seconds of silence that can still be inside one name
 WELL_KNOWN = 0.2     # an example this close to a known one teaches nothing new
 LEARNED = HOME / 'wake-learned.npz'
@@ -275,6 +277,7 @@ class WakeWord:
         self.extra = [limits[0] - limit for limit in limits] if limits else [0.0] * len(templates)
         self.centre, self.closest, self.near_miss = _background()['centre'], np.inf, None
         self.recent, self.heard, self.missed, self.clock = deque(maxlen=40), None, deque(maxlen=4), 0
+        self.misses = deque(maxlen=40)   # when something came close
         self.weak = None   # seconds since the start of a call that was not quite clear enough
 
     def reset(self):
@@ -296,9 +299,12 @@ class WakeWord:
             heard = np.array(self.recent)[-length:]
             if self.closest < self.threshold:
                 self.heard = heard
+                self.misses.clear()
                 self.reset()
                 return True
-            if self.closest < self.threshold + WEAK:
+            again = any(CALLED_AGAIN[0] <= self.clock - miss <= CALLED_AGAIN[1] for miss in self.misses)
+            self.misses.append(self.clock)
+            if self.closest < self.threshold + (NEAR_MISS if again else WEAK):
                 self.weak = (length + 4) * STEP / RATE
             if self.near_miss is None or self.closest < self.near_miss:
                 self.near_miss = self.closest
@@ -338,7 +344,7 @@ class Conversation:
     def __init__(self, wake, speech, owner, begin, end, config, turn=None):
         self.wake, self.speech, self.owner, self.config, self.turn = wake, speech, owner, config, turn
         self.begin, self.end = begin, end
-        self.capturing, self.called = False, False
+        self.capturing, self.called, self.yours = False, False, False
         self.lately = deque(maxlen=3 * RATE // 1600)
 
     def start(self, begin, patience):
@@ -346,21 +352,36 @@ class Conversation:
             self.speech.reset()
             self.owner.reset()
             self.capturing, self.spoke, self.quiet, self.total, self.patience = True, False, 0.0, 0.0, patience
-            self.recording, self.wait = [], None
+            self.recording, self.wait, self.talked_until = [], None, 0.0
 
     def feed(self, block):
         if not self.capturing:
             self.lately.append(block)
             if self.wake.heard_in(block) or self.wake.weak and self.known_voice(self.wake.weak):
                 self.wake.reset()
+                self.yours = not self.owner.knows_voices or self.known_voice(1.5)   # then it is worth telling you what went wrong
                 self.lately.clear()
                 self.called = True
                 self.start(self.begin, self.config['no_speech_seconds'])
             return
         self.listen(block)
 
+    @property
+    def only_the_name(self):
+        return self.called and self.talked_until <= REST_OF_THE_NAME
+
     def known_voice(self, seconds):
         return self.owner.knows(np.concatenate(self.lately)[-int(seconds * RATE):])
+
+    def called_again(self):
+        """Whether the whole short message was only the name once more, said because nothing seemed to happen."""
+        if not self.spoke or self.owner.seconds > 2:
+            return False
+        self.wake.reset()
+        found = any([self.wake.heard_in(block) or self.wake.weak for block in self.recording])
+        self.wake.reset()
+        self.wake.near_miss = None
+        return bool(found)
 
     def listen(self, block):
         self.recording.append(block)
@@ -371,13 +392,14 @@ class Conversation:
             self.owner.listen(block)
         # Somebody else talking counts as silence, so they cannot keep your message open.
         if talking and not self.owner.somebody_else:
-            self.spoke, self.quiet, self.wait = True, 0.0, None
+            self.spoke, self.quiet, self.wait, self.talked_until = True, 0.0, None, self.total
         else:
             self.quiet += seconds
             if self.wait is None and self.spoke and not talking:
                 longest = self.config['end_silence_seconds']
                 self.wait = self.turn.silence_needed(np.concatenate(self.recording[-80:]), longest) if self.turn else longest
-        limit = (self.wait or self.config['end_silence_seconds']) if self.spoke else self.patience
+        # The end of the name itself is not your message yet: you still get the full time to begin.
+        limit = (self.wait or self.config['end_silence_seconds']) if self.spoke and not self.only_the_name else self.patience
         if self.quiet >= limit or self.total >= 300 or self.owner.hopeless:
             self.capturing = False
             self.reason = 'silence' if self.quiet >= limit else 'too long' if self.total >= 300 else 'another voice'

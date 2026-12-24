@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG, LOG, LOCK = HOME / 'config.json', HOME / 'friday.log', HOME / 'running.lock'
 APP_LOCK, SHOW = HOME / 'app.lock', HOME / 'show-window'   # the widget and the window; asks it to open the window
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
+WANTED = HOME / 'wanted'   # Friday should be on; the hooks start it again if it is not
 HUSH = HOME / 'hush'   # the widget's stop button
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
@@ -118,6 +119,30 @@ def another_part_speaks(within):
 
 def session_file(folder, data):
     return folder / (''.join(c for c in str(data.get('session_id', 'unknown')) if c.isalnum() or c in '-_') or 'unknown')
+
+
+def mark_question(mark, kind, claude):
+    """With the number of its Claude Code program, so that a question of a closed window can be forgotten."""
+    write_atomic(mark, f'{kind} {claude}')
+
+
+def question_kind(mark):
+    try:
+        return (mark.read_text(encoding='utf-8').split() or [''])[0]
+    except OSError:
+        return ''
+
+
+def forget_leftovers(running):
+    """Marks of programs that ended without tidying up. Without this, Friday could stay paused or wait for an old question for ever."""
+    for mark, part in [(PAUSED, 0), *((mark, 1) for mark in ASKING.glob('*'))]:
+        try:
+            owner = mark.read_text(encoding='utf-8').split()[part:part + 1]
+        except OSError:
+            continue
+        if owner and owner[0].isdigit() and int(owner[0]) and int(owner[0]) not in running:
+            mark.unlink(missing_ok=True)
+            log(f'forgot a leftover mark: {mark.parent.name}')
 
 
 def queue_speech(**item):

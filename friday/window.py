@@ -122,6 +122,23 @@ def go_to_claude(preferred=None):
     return None
 
 
+def default_microphone():
+    """The name of the microphone that Windows uses now; it changes when you connect a headset."""
+    details = ctypes.create_string_buffer(80)
+    return details.raw[8:72] if ctypes.windll.winmm.waveInGetDevCapsW(0, details, 80) == 0 else b''
+
+
+def claude_above(pid):
+    """The Claude Code program that started this one, or 0."""
+    found, seen = processes(), set()
+    while pid in found and pid not in seen:
+        if found[pid][1] == 'claude.exe':
+            return pid
+        seen.add(pid)
+        pid = found[pid][0]
+    return 0
+
+
 def touched(keys):
     """Whether one of these keys was pressed since the last time this was asked."""
     return any([user32.GetAsyncKeyState(key) & 0x8001 for key in keys])

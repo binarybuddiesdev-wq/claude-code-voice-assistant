@@ -30,6 +30,9 @@ QUESTION_SECONDS = 10   # a question that had to wait longer than this is left t
 ANSWER_SECONDS = 9      # to say yes or no to a permission question
 LOAD_SECONDS = 60       # until speech-to-text is in memory
 OPEN_TRIES = 3          # the widget is not opened again and again when it cannot start
+ASLEEP = 5              # seconds without the clock and the sound moving together: the laptop slept
+SILENT, SILENT_AGAIN = 10, 60   # seconds of digital silence, which no working microphone gives, until it is opened again
+STUCK = 60              # a voice that made no progress for so long will not go on
 FORGOTTEN = 3600        # a turn that never ended, for example because its window was closed
 
 
@@ -53,11 +56,8 @@ def open_questions(kinds=('asked', 'shown', 'voice')):
     """Claude Code windows where a permission question may be on the screen."""
     found = []
     for file in state.ASKING.glob('*'):
-        try:
-            if file.read_text(encoding='utf-8') in kinds:
-                found.append(file)
-        except OSError:
-            pass
+        if state.question_kind(file) in kinds:
+            found.append(file)
     return found
 
 
@@ -67,6 +67,7 @@ class Listener:
         self.talking, self.reply_finished, self.learned_at = False, threading.Event(), -LEARN_AGAIN
         self.turn, self.transcriber, self.progress = Turn(), None, Progress()
         self.live, self.sent_at = live.Writer(), None
+        self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.load()
 
@@ -109,7 +110,7 @@ class Listener:
             state.log('brought Claude Code to the front' if self.target else 'no Claude Code window could be opened')
         if not self.target:
             state.log('woke up, but the active window is not running Claude Code')
-            voice.tone(300)
+            self.explain('open_claude', again=False)
             return False
         if open_questions(('shown',)):  # the voice key would answer the question
             state.log('woke up, but a permission question is open')
@@ -120,30 +121,58 @@ class Listener:
             state.log('woke up, but Windows refused the key press')
             voice.tone(300)
             return False
+        window.touched(window.TYPING_KEYS)   # from now on: did you type somewhere?
         voice.tone(880, 1175)
         return True
 
     def begin_follow_up(self):
         """The next turn of a conversation: only in the window you were already talking to."""
-        if window.claude_window() != self.target or open_questions(('shown',)) or not self.open_microphone():
+        if open_questions(('shown',)) or not self.back_to_target() or not self.open_microphone():
             self.talking = False
             return False
+        window.touched(window.TYPING_KEYS)
         voice.tone(880, 1175)
         return True
+
+    def back_to_target(self):
+        """In private mode your words are still here when another window came to the front, so nothing needs to be lost."""
+        if window.claude_window() == self.target:
+            return True
+        if not self.private or not self.config['any_window'] or not self.target or window.touched(window.TYPING_KEYS):
+            return False   # you are typing somewhere else: do not take the keyboard away
+        return window.go_to_claude(self.target) == self.target
+
+    def explain(self, phrase, again=True):
+        """Says why nothing happened, and listens once more. When it was not you who called, a tone is enough."""
+        if self.conversation.called and self.conversation.yours:
+            state.queue_speech(phrase=phrase, again=again)
+        else:
+            voice.tone(300)
 
     def end(self, spoke, mine):
         self.talking = spoke and mine
         chat = self.conversation
-        if window.claude_window() != self.target:
+        again = chat.called and chat.called_again()
+        if again or chat.called and not mine and (not spoke or chat.only_the_name):
+            state.log(f'{"you called again" if again else "you called, but I heard no message"}; {self.details()}')
+            self.talking = False
+            if not self.private and window.claude_window() == self.target:
+                window.press(window.VK_ESCAPE)
+            self.explain('go_ahead' if again else 'not_caught')
+            return
+        if not self.private and window.claude_window() != self.target:
             state.log('the active window changed while you were speaking; nothing was sent')
             self.talking = False
-            voice.tone(300)
+            self.explain('window_changed')
             return
         if spoke and not mine:
             state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}); nothing was sent; {self.details()}')
             if not self.private:
                 window.press(window.VK_ESCAPE)
-            voice.tone(440, 330)
+            if chat.called and chat.yours:
+                self.explain('not_known')
+            else:
+                voice.tone(440, 330)
             return
         if spoke:
             state.log(f'sent (likeness {chat.owner.best:.2f}{", " + chat.owner.who if chat.owner.who else ""}); {self.details()}')
@@ -182,9 +211,10 @@ class Listener:
                 return
             time.sleep(0.1)
         text = self.transcriber.text(stt.only_known(audio, owner))
-        if not text or window.claude_window() != self.target or open_questions():
+        why = 'not_caught' if not text else 'answer_first' if open_questions() else 'window_changed' if not self.back_to_target() else None
+        if why:
             state.log('nothing was written: ' + ('no words were understood' if not text else 'another window or a question is open'))
-            voice.tone(300)
+            state.queue_speech(phrase=why, again=why != 'answer_first')   # it was your voice, so you should know
             return
         state.write_atomic(state.VOICE_TURN, who)
         if window.type_text(text):
@@ -240,7 +270,8 @@ class Listener:
                     self.sent_at = None
                 state.write_atomic(state.LAST, item['text'])
                 return voice.synthesize(item['text'], self.config), True
-            return iter([voice.phrase(entry[item['phrase']], self.config)]), False
+            self.again = bool(item.get('again'))
+            return iter([voice.phrase(entry[item['phrase']], self.config)]), self.again
         try:
             due = time.time() - state.ON_IT.stat().st_mtime >= ON_IT_SECONDS
         except FileNotFoundError:
@@ -291,7 +322,8 @@ class Listener:
         return iter([voice.phrase(entry[answer], self.config)]), listen
 
     def speak_forever(self):
-        while True:
+        me = self.speaker = object()
+        while self.speaker is me:   # otherwise another one took over, see check_up
             if self.conversation.capturing or self.question:
                 time.sleep(0.05)
                 continue
@@ -306,9 +338,10 @@ class Listener:
                     time.sleep(0.05)
                 self.interrupted.clear()
                 self.talking_over.reset()
+                self.progressed = time.monotonic()
                 self.speaking.set()
                 to_the_end = voice.play(itertools.chain([first], pieces), self.interrupted,
-                                        lambda level, pitches: self.live.show('speaking', level, pitches))
+                                        self.sounded)
                 time.sleep(ECHO_SECONDS)
                 if listen or not to_the_end:
                     self.reply_finished.set()
@@ -316,7 +349,21 @@ class Listener:
                 state.log(f'could not speak: {error!r}')
                 voice.tone(300, 300)
             finally:
-                self.speaking.clear()
+                if self.speaker is me:
+                    self.speaking.clear()
+
+    def sounded(self, level, pitches):
+        self.progressed = time.monotonic()
+        self.live.show('speaking', level, pitches)
+
+    def check_up(self):
+        """Every few seconds: nothing that went wrong may leave Friday deaf or silent for good."""
+        if state.PAUSED.exists() or any(state.ASKING.glob('*')):
+            state.forget_leftovers(window.processes())
+        if self.speaking.is_set() and time.monotonic() - self.progressed > STUCK:   # for example a speaker that went away
+            state.log('the voice got stuck; started it again')
+            self.speaking.clear()
+            threading.Thread(target=self.speak_forever, daemon=True).start()
 
     def mood(self):
         if state.PAUSED.exists():
@@ -351,6 +398,7 @@ class Listener:
                 self.talking = False
             if time.monotonic() > look_at:
                 look_at = time.monotonic() + 3
+                self.check_up()
                 if self.config['widget'] and started < OPEN_TRIES and (widget is None or widget.poll() is not None):
                     if not state.is_running(state.APP_LOCK):
                         started += 1
@@ -372,12 +420,24 @@ class Listener:
             blocks = queue.Queue()
             try:
                 with microphone(blocks):
-                    state.log(f'listening for "{state.names(self.config)}"')
+                    if self.trouble != 'silent':
+                        state.log(f'listening for "{state.names(self.config)}"')
                     self.listen(blocks)
-            except (sounddevice.PortAudioError, queue.Empty) as error:
-                state.log(f'microphone problem, trying again: {error!r}')
                 self.start_sound_again()
+            except Exception as error:   # whatever it was, Friday must not stay deaf
+                known = isinstance(error, (sounddevice.PortAudioError, queue.Empty))
+                if self.trouble != repr(error):   # not the same line every three seconds
+                    self.trouble = repr(error)
+                    state.log(f'{"microphone problem" if known else "problem while listening"}, trying again: {error!r}')
+                self.recover()
                 time.sleep(3)
+
+    def recover(self):
+        try:
+            self.start_sound_again()
+            self.stop_listening()
+        except Exception as error:
+            state.log(f'could not start again yet: {error!r}')
 
     def start_sound_again(self):
         """Windows' list of microphones is read once; without this a newly plugged-in one is never found."""
@@ -396,11 +456,35 @@ class Listener:
             time.sleep(5)
 
     def listen(self, blocks):
+        """Until something calls for opening the microphone again."""
+        name, look_at, last, silent_since = window.default_microphone(), 0.0, time.time(), None
         while not state.STOP.exists():
             if state.PAUSED.exists():
                 self.stop_listening()
                 return
-            self.hear(blocks.get(timeout=5))
+            block = blocks.get(timeout=5)
+            now = time.time()
+            if now - last > ASLEEP and blocks.empty():
+                state.log('the laptop slept; the microphone is opened again')
+                self.stop_listening()   # half a message from before is not sent
+                return
+            last = now
+            if block.any():
+                silent_since, self.trouble = None, None
+            else:
+                silent_since = silent_since or now
+                if now - silent_since > (SILENT_AGAIN if self.trouble == 'silent' else SILENT):
+                    if self.trouble != 'silent':
+                        state.log('the microphone gives no sound at all; is it switched off?')
+                    self.trouble = 'silent'
+                    self.stop_listening()
+                    return
+            if now > look_at:
+                look_at = now + 3
+                if window.default_microphone() != name and not self.conversation.capturing:
+                    state.log('Windows uses another microphone now; so do I')
+                    return
+            self.hear(block)
             if not self.conversation.capturing and self.config_time() != self.loaded:
                 self.load()
 
@@ -432,7 +516,8 @@ class Listener:
                 return
             if self.reply_finished.is_set():
                 self.reply_finished.clear()
-                if self.talking and self.config['conversation']:
+                again, self.again = self.again, False
+                if again or self.talking and self.config['conversation']:
                     self.conversation.start(self.begin_follow_up, self.config['follow_up_seconds'])
         self.conversation.feed(block)
         self.report_near_miss()
@@ -462,6 +547,7 @@ def main():
             # A restart in the middle of a task must not make its reply silent.
             if folder not in (state.TURNS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
                 old.unlink()
+    state.write_atomic(state.WANTED, '')
     try:
         Listener().run()
     except Exception as error:
