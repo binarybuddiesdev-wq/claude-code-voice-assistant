@@ -2052,7 +2052,7 @@ class Permissions(unittest.TestCase):
     def test_other_ways_to_reach_a_secret_or_to_set_something_up(self):
         import _winapi
         from friday.permission import EDIT, LOOK, OUTSIDE, question_for
-        project, elsewhere = tempfile.mkdtemp(), tempfile.mkdtemp()
+        project, elsewhere = (str(Path(tempfile.mkdtemp()).resolve()) for _ in range(2))   # GitHub gives a short name, RUNNER~1, and such names are refused
         Path(elsewhere, 'secret').mkdir()
         _winapi.CreateJunction(elsewhere, str(Path(project, 'sub')))
         _winapi.CreateJunction(str(Path(elsewhere, 'secret')), str(Path(project, 'plain')))

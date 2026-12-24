@@ -25,6 +25,7 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
    - More than one line goes in through a file (`git commit -F`), because quotes, `$` and `!` get damaged behind `-m`.
    - A hook says no: put the cause right and commit again.
 8. **Push.** Then compare `git rev-parse HEAD origin/<branch>`: they must be equal.
-9. **Afterwards.** The push starts the check "tests" on GitHub. Without `gh`, tell the user where it is: the Actions tab.
+9. **Afterwards.** The push starts the check "tests" on GitHub. Look at its result, about two minutes later: with `gh`, or in the user's Chrome if it is connected. Otherwise tell the user to look at the Actions tab.
+   A red cross there is a fault to fix, also when all is good here: it once stayed unseen for eleven runs.
 
 Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If Friday was off before, it is still off.

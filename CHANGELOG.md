@@ -2,7 +2,13 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, late evening
+## 24 December 2026, night: the tests on GitHub
+
+**For whoever works on it**
+- The tests failed on GitHub after every push, though they were good here: two of them used a folder by its short name (`RUNNER~1`), which Friday refuses on purpose. The tests were wrong, not Friday.
+- The skill for releasing now asks to look at the result on GitHub after each push.
+
+## 24 December 2026, late evening (`2063e67`)
 
 **Fixed**
 - A spoken yes could allow `git diff` and `git show`, which print lines out of any file in git, although Friday only asked to look at "a file". They need the keyboard now; lists such as `git diff --stat` do not.

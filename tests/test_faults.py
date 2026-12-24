@@ -374,7 +374,7 @@ class NothingGetsLost(unittest.TestCase):
 
 class SmallPermissions(unittest.TestCase):
     def setUp(self):
-        self.project = tempfile.mkdtemp()
+        self.project = str(Path(tempfile.mkdtemp()).resolve())   # GitHub gives a short name, RUNNER~1, and such names are refused
         Path(self.project, 'a.txt').write_text('x')
 
     def ask(self, tool, **details):
