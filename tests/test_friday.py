@@ -1212,6 +1212,27 @@ class Permissions(unittest.TestCase):
                 (None, 'Bash', {'command': 'pnpm test', 'dangerouslyDisableSandbox': True}), (None, 'WebFetch', {'url': 'https://x'}), (None, 'mcp__x__y', {})):
             self.assertEqual(question_for(tool, details, here), expected, (tool, details))
 
+    def test_other_ways_to_reach_a_secret_or_to_set_something_up(self):
+        import _winapi
+        from friday.permission import EDIT, LOOK, OUTSIDE, question_for
+        project, elsewhere = tempfile.mkdtemp(), tempfile.mkdtemp()
+        Path(elsewhere, 'secret').mkdir()
+        _winapi.CreateJunction(elsewhere, str(Path(project, 'sub')))
+        _winapi.CreateJunction(str(Path(elsewhere, 'secret')), str(Path(project, 'plain')))
+        for command, expected in (('Get-ChildItem env:', None), ('dir Env:', None), ('cat env:PATH', None), (r'ls HKCU:\Software', None), ('ls Cert:', None), ('cat x.txt:hidden', None),
+                                  ('cat plain/a.txt', None), ('cat sub/x.txt', OUTSIDE), ('cat x.txt', LOOK), ('git status', LOOK), ('cat C:/work/a.txt', OUTSIDE)):
+            self.assertEqual(question_for('PowerShell', {'command': command}, project), expected, command)
+        for name in ('.env:x', 'x.txt:hidden', '.bash_history', 'terraform.tfstate', '.pypirc', 'key.jks', 'logins.json', 'accessKeys.csv'):
+            self.assertIsNone(question_for('Read', {'file_path': f'{project}/{name}'}, project), name)
+        for name in ('claude.local.md', 'pytest.ini', '.eslintrc.cjs', '.pre-commit-config.yaml', 'Dockerfile', '.gitlab-ci.yml', 'justfile', '.cargo/config.toml', 'build.gradle', 'pom.xml',
+                     'Directory.Build.props', '.yarnrc.yml', '.pnpmfile.cjs', '.devcontainer/devcontainer.json', 'x.pyw', 'x.hta', 'usercustomize.py', '.bashrc'):
+            self.assertIsNone(question_for('Edit', {'file_path': f'{project}/{name}'}, project), name)
+        for name in ('src/app.py', 'keyboard.md', 'x.js', 'docs/profile.md'):
+            self.assertEqual(question_for('Edit', {'file_path': f'{project}/{name}'}, project), EDIT, name)
+        self.assertIsNone(question_for('Edit', {'file_path': str(Path.home() / 'Documents' / 'a.txt')}, str(Path.home().parent)))   # not a project
+        with mock.patch('friday.permission._real', return_value=r'\\evil\share\x'):
+            self.assertIsNone(question_for('Read', {'file_path': project + '/link'}, project))
+
     def test_the_answer_reaches_claude_and_no_answer_leaves_the_question(self):
         from friday import answers
         lock = state.hold_lock()
