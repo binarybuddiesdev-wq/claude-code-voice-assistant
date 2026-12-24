@@ -117,4 +117,4 @@ flowchart TD
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
   `npm install three@0.188 esbuild`, copy `src/wall.js` there, then
   `npx esbuild wall.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline`, and copy `out.js` over `friday/ui/wall.js`.
-- A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.
+- A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones, also of its own tools for the tests (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.

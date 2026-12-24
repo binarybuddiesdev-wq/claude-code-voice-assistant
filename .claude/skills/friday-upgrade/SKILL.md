@@ -28,3 +28,11 @@ The assistant works without them. A reason is a security hole, a fault that hurt
 
 Adding a library: first look whether Python itself or one that is already there can do it. Each one is more to trust. `hook.py` and all that it loads may use none.
 A pull request of Dependabot is a suggestion: the same steps, and the user decides.
+
+## GitHub's own tools
+
+`actions/checkout` and `actions/setup-python` in `.github/workflows/tests.yml` run only on GitHub, never on the user's computer, so there is nothing to try by hand. Instead:
+
+1. The fingerprint must be the one of the official release: `git ls-remote --tags https://github.com/actions/checkout`. The version stands behind it only as a comment, which anybody can write.
+2. Read the releases in between for what was removed or is no longer allowed, and compare it with what `tests.yml` uses.
+3. Nothing but these lines may be different: `git diff main...<branch>`. "tests" has to be green on the pull request, and once more on `main` afterwards.

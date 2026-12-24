@@ -2,7 +2,13 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, night: no recorded voices in the project
+## 24 December 2026, night: newer tools for the tests
+
+**For whoever works on it**
+- The tests on GitHub use newer versions of GitHub's own tools (`checkout` 7.0.1, `setup-python` 7.1.0). Nothing changes on your computer.
+- The skill for upgrades says how to check such a suggestion, and the privacy guide how to keep your mail address out of a public history.
+
+## 24 December 2026, night: no recorded voices in the project (`dfd5354`)
 
 **Changed**
 - The examples of the voices are no longer part of the project, because the voices belong to Microsoft. The app gets an example when you first press play, and keeps it on your computer.

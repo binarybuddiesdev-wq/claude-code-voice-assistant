@@ -4,13 +4,13 @@
 
 | What | Where | May it go to GitHub? |
 |---|---|---|
-| The program | this folder | Yes, a private repository |
+| The program | this folder | Yes |
 | Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, notes about your style, reminders, what was finished this week, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
 | The Sarvam key, encrypted | in the same folder | **Never** |
 | Backups of your Claude Code settings | `%USERPROFILE%\.friday-voice\backup` | **Never** |
 
-Voiceprints are number patterns, not recordings, but they are still personal. This folder's history contains the name and mail address
-of the person who made each saved version, as every Git history does. Keep that in mind before you make the repository public.
+Voiceprints are number patterns, not recordings, but they are still personal. Git writes the name and mail address from your Git settings
+into each version that you save, and everybody can read them in a public repository. GitHub has a hidden address for this (Settings → Emails); set it with `git config user.email`.
 
 ## What goes online
 
