@@ -27,6 +27,8 @@ DISGUISED = re.compile(r'~\d|:.*:|^..+:|[. ]([\\/]|$)')
 NETWORK = re.compile(r'(^|[\s=:])[\\/]{2}')   # another computer; opening it hands over your Windows login
 PLAIN = re.compile(r'[\w\s./\\:@=+,-]+')   # no quotes, pipes, redirections, variables or second commands
 DRIVE = re.compile(r'(?<!\S)[A-Za-z]:(?=[\\/])')   # the only good use of a colon; env: and HKCU: are not folders, and x.txt:y is a hidden part of a file
+# Where Bash on Windows opens another file than the one that was looked at here: it drops each backslash (.e\nv is .env), /c/x is its own way to write C:/x, and out of a linked folder .. leads to the other side of the link.
+ONLY_BASH = re.compile(r'\\|(^|\s)/|(^|\s)(\.{1,2}/+)*(?!\.{1,2}(/|\s|$))[^\s/]\S*/\.\.(/|\s|$)')
 OUT = re.compile(r'\.\.|\s[\\/]|\s~|\w:')   # leaves the project's folder
 LOOKING = (
     re.compile(r'git branch|git (status|log)( (--(stat|oneline|name-only|cached|staged|short|shortstat|all)|-\d+|[\w./][\w./-]*))*'),
@@ -103,8 +105,10 @@ def _changing(_tool, details, folder, disk):
     return _change(path, folder, disk)
 
 
-def _running(_tool, details, folder, disk):
+def _running(tool, details, folder, disk):
     command = str(details.get('command', '')).strip()
+    if tool == 'Bash' and (ONLY_BASH.search(command) or '..' in command and not disk.is_real(folder)):
+        return None
     if not PLAIN.fullmatch(command) or '\n' in command or SECRET.search(command) or NETWORK.search(command) or details.get('dangerouslyDisableSandbox'):
         return None
     if any(way.fullmatch(command) for way in LOOKING):

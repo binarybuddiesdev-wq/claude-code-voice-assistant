@@ -2,7 +2,11 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: trying the name
+## After 0.9 beta: a path as Bash reads it
+
+- **A spoken yes to a command in Bash opens only the file that was checked.** Bash reads some paths differently from Windows: it drops each `\`, writes `C:/` as `/c/`, and goes back out of a linked folder on the other side of the link. So a command could be written to show another file, a secret one included, or to run tests from outside the project. Such paths need the keyboard now. PowerShell is as before.
+
+## After 0.9 beta: trying the name (`6d2721f`)
 
 - **`friday test` sends nothing, also while the assistant is on.** It had promised that, but the assistant in the background heard the same name, woke up, and could send what you said to Claude Code. Now it pauses for these 30 seconds.
 

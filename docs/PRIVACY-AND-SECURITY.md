@@ -115,6 +115,7 @@ What could go wrong, what stands against it, which test watches over it (in `tes
   asked aloud, unless its name or folder sounds like a secret. They also refuse other computers' addresses, disguised file names, links to secrets, files with secrets or the login of another program, environment variables and
   the registry, and files that set up what runs by itself. For a file outside the project, also through a link, the question says so.
   Outside the project only folders and files that are written to be read or looked at (text, source, pictures, documents, logs) are asked about aloud, and nothing in hidden folders or in those where programs keep their own (`AppData`, `ProgramData`): no list of secret names is ever complete.
+  In Bash, a path with a `\`, one that begins with `/`, and one that goes back out of a folder with `..` need the keyboard, too: Bash can open another file there than the one that was checked.
   The assistant's own files can be changed only with your yes on the keyboard, so that a spoken yes cannot loosen these rules.
 - **No key for a question:** when a permission question appears while you speak, the assistant presses nothing and says that the question comes first.
 - **No key without a recording:** The assistant asks Windows whether Claude Code has the microphone open. If not, for example because you had begun to type, it sends nothing. It sees only which

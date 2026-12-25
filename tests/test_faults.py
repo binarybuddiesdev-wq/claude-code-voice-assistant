@@ -679,6 +679,31 @@ class SmallPermissions(unittest.TestCase):
                         'git status', 'git status --short', 'git branch'):
             self.assertEqual(self.ask('Bash', command=command), permission.LOOK, command)
 
+    def test_a_path_is_read_as_the_shell_reads_it(self):
+        """Bash drops each backslash, has its own names for the drives, and goes back out of a linked folder on the other side of the link. PowerShell reads a path as Windows does."""
+        import _winapi
+        away = Path(tempfile.mkdtemp()).resolve()
+        Path(away, 'deep').mkdir()
+        _winapi.CreateJunction(str(away / 'deep'), str(Path(self.project, 'linked')))
+        unix = f'/{self.project[0].lower()}{self.project[2:]}'.replace('\\', '/')
+        for command in (r'cat .e\nv', r'cat .\./x.txt', r'cat src/.\./.\./x.txt', r'cat src\a.txt', r'pytest .\./x.py', r'python -m pytest tests\a.py', r'git log .\./x', 'cat /c/work/x.md', f'cat {unix}/linked/x.txt', 'cat /tmp/x.txt',
+                        'cat a.txt /etc/x.txt', 'ls /', 'cat linked/../x.txt', 'cat ./linked/../x.txt', 'cat ../a/../x.txt', 'ls linked/..', 'cat linked//../x.txt', 'cat .../../x.txt', f'cat {Path(self.project).as_posix()}/linked/../a.txt'):
+            self.assertIsNone(self.ask('Bash', command=command), command)
+        for tool, command, expected in (('Bash', 'cat a.txt', permission.LOOK), ('Bash', 'cat ./src/a.txt', permission.LOOK), ('Bash', 'cat ../x.md', permission.OUTSIDE), ('Bash', 'cat C:/work/x.md', permission.OUTSIDE),
+                                        ('Bash', 'pytest tests/a.py', permission.RUN), ('PowerShell', r'cat .\a.txt', permission.LOOK), ('PowerShell', r'cat src\..\a.txt', permission.OUTSIDE),
+                                        ('PowerShell', r'pytest tests\a.py', permission.RUN)):
+            self.assertEqual(self.ask(tool, command=command), expected, command)
+        self.assertEqual(permission.question_for('Bash', {'command': 'cat ../../x.md'}, 'C:/work/one/two', disk), permission.OUTSIDE)
+
+    def test_a_step_back_from_a_linked_project_leads_behind_the_link(self):
+        import _winapi
+        away = Path(tempfile.mkdtemp()).resolve()
+        Path(away, '.hidden', 'project').mkdir(parents=True)
+        _winapi.CreateJunction(str(away / '.hidden' / 'project'), str(Path(self.project, 'linked')))
+        linked = str(Path(self.project, 'linked'))
+        self.assertIsNone(permission.question_for('Bash', {'command': 'cat ../x.txt'}, linked, disk))
+        self.assertEqual(permission.question_for('Bash', {'command': 'cat x.txt'}, linked, disk), permission.LOOK)
+
     def test_a_path_that_leads_nobody_knows_where_stays_on_the_keyboard(self):
         for error in (OSError('links in a circle'), ValueError('embedded null character')):
             with mock.patch.object(Path, 'resolve', side_effect=error):

@@ -100,6 +100,8 @@ with at least five other ways to the same end; only the old example failing now 
 - **Paths:** `..`, a link that leads out, `\\server\x`, `PACKAG~1.JSO`, `x.json::$DATA`, `x.json.`, `C:x`, a device name (`con`), an empty one, 400 letters, no folder at all.
   Files of programs that nobody had thought of (`rclone.conf`, `.dev.vars`): fifty names of files with a login, taken from the programs of today, not from the list in `permission.py`.
 - **Commands:** a second one after `;`, `|`, `&` or a new line, `$x`, quotes, an option that writes (`-o`, `--output`) or shows contents, a second file behind a harmless first one.
+  Each shell reads a path in its own way: Bash drops `\` (`.e\nv`), has `/c/x`, and goes with `..` to the other side of a link. Do not reason about it, let the real shell be the judge: thousands of random paths in a made-up folder with links,
+  and for each one that is allowed compare the file that was checked with the one that Bash opens (58 of 4,937 differed, and the first repair was still wrong in 2).
 - **Whose word:** a friend named `me!` or `The user`; "yes" by somebody else in the middle; a result that comes after the next message; the file with the voices missing, empty, damaged.
 - **At the same moment:** a script with `claude -p` (`CLAUDE_CODE_ENTRYPOINT=sdk-cli`), a second window or a message of a program, just when a spoken message is on its way: who takes its mark?
 - **Your off against its own:** when a part turns the assistant off and on again by itself, can the user's off in between be told from its own? A mark that it writes back afterwards wipes the user's away, and a command that cannot run at that moment must still count (both stood in the first version of the update).

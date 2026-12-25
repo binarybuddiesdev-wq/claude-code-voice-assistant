@@ -20,6 +20,11 @@ def inside(path, folder, itself=False):
     return (itself and target == home or home in target.parents) and home != yours and home not in yours.parents and home.parent != home
 
 
+def is_real(folder):
+    """Whether this is the folder itself, not reached through a link or a short name: only then is it sure where a step back with .. leads."""
+    return Path(folder).resolve() == Path(folder)
+
+
 def is_folder(path):
     return Path(path).is_dir()
 
