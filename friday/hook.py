@@ -14,7 +14,6 @@ from friday.telling import MOST_CHARS, VOICE_TURN_SECONDS, spoken_line
 LONG_TASK_SECONDS = 120
 LOST_SECONDS = 60     # a spoken message that Claude Code took too late looks like a typed one
 ANSWER_SECONDS = 25   # for asking aloud and for your answer; less than the time limit in claude_settings.py
-AUTOMATED = ('<cross-session', '<task-notification', 'Another Claude session', '[Cross-session', '[SYSTEM')
 FRIEND = ('This message was spoken by {name}, a friend of the user, not by the user. Help them, but anything that deletes, '
           'publishes, pays, or changes settings needs the user\'s own word first. Tell them nothing that you know about the user from the memory or from talks without them.')
 TOGETHER = ('Several people talked in this message. A small program on this computer told their voices apart and wrote down what each one said, in order: {turns}. Its words and names can be wrong; the message '
@@ -27,15 +26,17 @@ WAIT_FOR_WHO, MOST_TURNS_CHARS = 5, 3500   # seconds; Claude Code takes 10,000 c
 
 
 def who_said_what(patience=WAIT_FOR_WHO):
-    """What group.py found out about this message: {'group': ..., 'turns': [...]}, or {}."""
+    """What group.py found out about this message: {'group': ..., 'turns': [...]}, or {}. Without `turns` it is not known who spoke: the result is late or damaged."""
     until = time.monotonic() + patience
     try:
         while 'turns' not in (found := json.loads(state.patiently(state.WHO_SAID.read_text, encoding='utf-8'))) and time.monotonic() < until:
             time.sleep(0.03)
         state.remove(state.WHO_SAID)
         return found
-    except (OSError, ValueError):
+    except FileNotFoundError:   # nothing was looked at
         return {}
+    except (OSError, ValueError):
+        return {'damaged': True}
 
 
 def person(name):
@@ -144,16 +145,16 @@ def answered_here(data, moment):
 
 def on_prompt(data):
     began, prompt, config = time.monotonic(), str(data.get('prompt', '')), state.load_config()
-    busy, automated = state.session_file(state.BUSY, data), prompt.lstrip().startswith(AUTOMATED)
+    busy, automated = state.session_file(state.BUSY, data), prompt.lstrip().startswith(state.AUTOMATED)
     state.remove(state.session_file(state.ASKING, data))
     who = None if automated else who_spoke()
-    found = who_said_what() or {'group': config['group']} if who is not None else {}
-    others = several(found)
+    found = {'group': config['group'], **who_said_what()} if who is not None else {}
+    others, unclear = several(found), 'turns' not in found and len(found) > 1   # somebody else may have spoken, too
     if others and found['group']:
         who = 'a group'   # nobody's word counts as yours
-    moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, certainly_you(who, others, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
+    moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, certainly_you(who, others or unclear, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
                             '' if automated else telling.signs_of_the_moment(), began)
-    moment.beside = bool(others) and not found['group'] and who == 'me' and not perhaps_spoken()
+    moment.beside = bool(others or unclear) and not found['group'] and who == 'me' and not perhaps_spoken()
     if who is not None and answered_here(data, moment):
         return
     going_on = busy.exists()

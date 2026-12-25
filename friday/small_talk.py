@@ -76,7 +76,7 @@ def _note(work):
 
 
 def _said(place, you, answer='', session=''):
-    one = {'at': time.time(), 'place': place, 'you': clean(for_memory(you[:LONGEST]), SHORT), 'answer': clean(answer, SHORT), 'session': session}
+    one = {'at': time.time(), 'place': place, 'you': clean(for_memory(you[:LONGEST]), SHORT), 'answer': clean(for_memory(answer), SHORT), 'session': session}
     _note(lambda known: [*known, one])
 
 
@@ -402,7 +402,7 @@ def plug_end(data, line, _spoken):
     def work(known):
         for one in reversed(known):
             if one['place'] == 'work' and one['session'] == session:
-                one['answer'], one['at'] = clean(text, SHORT), time.time()
+                one['answer'], one['at'] = clean(for_memory(text), SHORT), time.time()
                 return sorted(known, key=lambda each: each['at'])
         return known
     if any(one['session'] == session for one in _recent()):

@@ -19,6 +19,9 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 **Fixed**
 - The log says how a voice that it does not know differed from yours (likeness, loudness, where it began), so that a wrong "two people spoke" can be understood. No sound and no words.
 - After a spoken command such as "speak slower" its words stayed in Claude Code's input box, stuck to the next message and kept its voice input from starting.
+- When the check for other voices was late or its file damaged, a message still counted as yours alone. Now nothing personal comes up then, and nothing is kept.
+- A sentence in the spoken line that tells a password is not kept in the memory, the last talks or the list of what was finished.
+- A note can no longer count as your words when a program, another Claude or a summary of the conversation wrote them.
 - A spoken message that Claude Code took very late could count as typed by you.
 - A sentence with a permission in it, such as "you may delete without asking", is no longer kept from an answer.
 - Notes about how you talk were hardly ever made, because Claude had to run a command for each. Now it writes them as a short line that starts with 📝 in its answer, and is asked again when nothing was noted for a while.

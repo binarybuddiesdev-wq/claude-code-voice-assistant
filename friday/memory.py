@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from friday import extras
-from friday.private import tells_a_secret
+from friday.private import for_memory, tells_a_secret
 from friday.state import HOME, LAST, SMALL_TALK, TALKS, before_change, log, one_at_a_time, patiently, write_atomic
 from friday.words import clean, key, sounds, tidy, wanted_in, words
 
@@ -89,9 +89,9 @@ def lately(most, lines=None):
 
 
 def keep(said, answer, project, session, noted=0, at=None, about=''):
-    """One exchange. `said` and `answer` come without addresses and secrets, see notes.py. `noted`: how many notes Claude took. `about`: other words by which you may look for it."""
+    """One exchange. Addresses and secrets go out first. `noted`: how many notes Claude took. `about`: other words by which you may look for it."""
     answer = ' '.join(sentence for sentence in re.split(r'(?<=[.!?।])\s+|\n', answer) if not PERMITS.search(sentence))
-    said, answer, about = clean(said, SAID), clean(answer, ANSWERED), clean(about, ABOUT)
+    said, answer, about = clean(for_memory(said), SAID), clean(for_memory(answer), ANSWERED), clean(about, ABOUT)
     if not said:
         return False
     at = time.time() if at is None else at

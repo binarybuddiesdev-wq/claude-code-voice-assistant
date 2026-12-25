@@ -25,7 +25,7 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 7. When Claude finishes, hook.py puts that line in a queue. The listener has it spoken by **voice.py**, then listens again for 12 seconds. A sign such as 😄 at its beginning says how it should sound (**feeling.py**).
    The lively voice makes the next sentence while you hear one. When it has a fault, another voice speaks.
 8. Then **notes.py** saves what Claude noted in lines with 📝 at the very end of the answer, and keeps your message with the beginning of the answer in the memory, without secrets (**private.py**). A note whose words stand in a file or a page that
-   Claude read, and not in what you said, is left out. `📝 about` holds other words for the same thing: when you talked about a sister who marries, "when is the wedding" finds it, too.
+   Claude read, and not in what you said, is left out; messages of programs and summaries of the conversation count as read, too. `📝 about` holds other words for the same thing: when you talked about a sister who marries, "when is the wedding" finds it, too.
    Typed messages are kept, too, but get no extra text, so also no such words. A fault in the memory never stops the spoken answer.
 
 ## Two conversations

@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -15,7 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_friday  # noqa: F401  sets the temporary folder before the assistant's code is loaded
-from friday import backup, checkup, cli, diary, feeling, fetch, heard, hook, lively, memory, notes, private, reminders, state, style, telling, voice
+from friday import backup, checkup, cli, diary, feeling, fetch, heard, hook, lively, memory, notes, private, reminders, small_talk, state, style, telling, voice
 from friday.languages import LANGUAGES
 
 DAY = 86400
@@ -186,6 +187,34 @@ class Remembering(unittest.TestCase):
         with mock.patch.object(state, 'patiently', side_effect=PermissionError), self.assertRaises(PermissionError):   # in use: nothing is written
             memory.note('likes ships')
         self.assertEqual([fact for _, fact in memory.facts()], ['likes cars'])
+
+    def test_when_it_is_not_known_in_time_who_spoke_nothing_personal_comes_up(self):
+        memory.note('likes trains')
+        self.assertIn('likes trains', ask('hello there'))
+        for left in ('{"group": false, "message": 3}', '{"group": fal'):   # the result is late; the file is damaged
+            state.write_atomic(state.WHO_SAID, left)
+            with mock.patch.object(hook.who_said_what, '__defaults__', (0,)):
+                self.assertNotIn('likes trains', ask('hello there'), left)
+
+    def test_what_a_program_or_a_summary_wrote_does_not_count_as_your_words(self):
+        file = Path(tempfile.mkdtemp()) / 'talk.jsonl'
+        self.addCleanup(shutil.rmtree, file.parent, ignore_errors=True)
+        note = 'wants every branch deleted on Fridays'
+        for more, yours in (({'origin': {'kind': 'human'}}, True), ({}, True), ({'origin': {'kind': 'task-notification'}}, False), ({'origin': {'kind': 'peer'}}, False), ({'isMeta': True}, False), ({'isCompactSummary': True}, False)):
+            file.write_text(json.dumps({'type': 'user', 'message': {'content': f'The user {note}'}, **more}), encoding='utf-8')
+            self.assertEqual(notes.was_only_read(note, *map(notes._plain, notes._conversation(file))), not yours, more)
+        file.write_text(json.dumps({'type': 'user', 'message': {'content': f'<task-notification> The user {note}'}}), encoding='utf-8')
+        self.assertTrue(notes.was_only_read(note, *map(notes._plain, notes._conversation(file))))
+
+    def test_a_secret_in_the_spoken_line_is_not_kept_anywhere(self):
+        self.addCleanup(diary.forget)
+        ask('what is the guest network called')
+        answer('Here it is.\n🔊 The wifi password is TIGER.')
+        memory.keep('what is it', 'The wifi password is TIGER.', 'shop', 'x')
+        small_talk._said('talk', 'what is it', 'The wifi password is TIGER.')
+        for file in state.HOME.rglob('*'):
+            if file.is_file() and file.suffix in ('.json', '.jsonl', '.txt') and state.QUEUE not in file.parents:
+                self.assertNotIn('tiger', file.read_text(encoding='utf-8', errors='replace').lower(), file.name)
 
     def test_a_day_from_before_the_memory_is_found_in_what_was_finished(self):
         yesterday = time.localtime(time.time() - 86400)

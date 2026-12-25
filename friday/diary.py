@@ -7,6 +7,7 @@ from pathlib import Path
 
 from friday import extras
 from friday.feeling import split
+from friday.private import for_memory
 from friday.state import HOME, patiently, write_atomic
 from friday.words import clean
 
@@ -19,7 +20,7 @@ def note(text, project, clock):
     """`clock` is a time.localtime()."""
     FOLDER.mkdir(parents=True, exist_ok=True)
     today = date(*clock[:3])
-    line = f'{clock.tm_hour:02}:{clock.tm_min:02} [{clean(Path(project).name) or "?"}] {clean(text, LONGEST)}\n'
+    line = f'{clock.tm_hour:02}:{clock.tm_min:02} [{clean(Path(project).name) or "?"}] {clean(for_memory(text), LONGEST) or "(private)"}\n'
 
     def write():
         with (FOLDER / f'{today}.txt').open('a', encoding='utf-8') as file:

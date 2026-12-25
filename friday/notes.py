@@ -37,7 +37,7 @@ def in_answer(message):
 
 
 def _conversation(path):
-    """(what was said by the user, what Claude read: files, pages, results of tools), from the end of the file that Claude Code writes."""
+    """(what was said by the user, what Claude read: files, pages, results of tools, messages of programs), from the end of the file that Claude Code writes."""
     said, read = [], []
     try:
         with open(path, 'rb') as file:
@@ -52,10 +52,12 @@ def _conversation(path):
             entry = json.loads(line)
         except ValueError:   # the first one, cut off
             continue
-        content = (entry.get('message') or {}).get('content') if entry.get('type') == 'user' and not entry.get('isMeta') else None
+        content = (entry.get('message') or {}).get('content') if entry.get('type') == 'user' else None
+        yours = (entry.get('origin') or {}).get('kind', 'human') == 'human' and not entry.get('isMeta') and not entry.get('isCompactSummary')   # a summary also has words of files in it
         for part in [{'type': 'text', 'text': content}] if isinstance(content, str) else content or []:
             if isinstance(part, dict):
-                (read if part.get('type') == 'tool_result' else said).append(json.dumps(part.get('content'), ensure_ascii=False) if part.get('type') == 'tool_result' else str(part.get('text', '')))
+                text = json.dumps(part.get('content'), ensure_ascii=False) if part.get('type') == 'tool_result' else str(part.get('text', ''))
+                (said if yours and part.get('type') == 'text' and not text.lstrip().startswith(state.AUTOMATED) else read).append(text)
     return '\n'.join(said), re.sub(r'\\[nrt"]', ' ', '\n'.join(read))
 
 
