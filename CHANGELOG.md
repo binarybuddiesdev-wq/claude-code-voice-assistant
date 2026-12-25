@@ -2,7 +2,21 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: check for updates
+## After 0.9 beta: a key to talk, and six more
+
+**New**
+- **A key to talk, if you want one.** On the Listening page: switch it on and press the key you want; Ctrl+Alt+T is suggested. The name goes on working. While the switch is off, everything is as before. A second press ends your message, and a press while the assistant speaks stops it.
+- **A refused message is no longer lost.** When the assistant was not certain of your voice after your own call, your words stay in Claude Code's input box. Press Enter to send them, or call again. Nothing but your Enter sends them.
+- **"How far are you?"** while Claude works: you hear at once what it is doing, for how long, and what it said last. The work goes on.
+- **Your own commands.** "Ship it" can mean "run the tests, then show me the changes" (People page). They give no permission, and only you can add one.
+- **"Good morning"** tells what was finished last, today's reminders and what is still open.
+- **Talk to another project:** "tell the shop project to run the tests" goes to the window in which that project is open. When it is not clear which one is meant, or something is written in its box already, nothing is sent, and you hear so.
+- **Report a problem** (Help page, or `friday report`): writes down what helps to find a fault, without your voice, words, names or projects. You read it and send it yourself.
+
+**Better**
+- Telugu letters that a terminal loses at the edge between two scripts no longer keep small talk in the input box.
+
+## After 0.9 beta: check for updates (`7a6f53b`, `29eda5e`)
 
 **New**
 - **Check for updates.** The app's Help page looks whether there is a newer finished version, says what is new in it, and puts it in when you press "Update now". Also `friday update`. Your names, voices and settings stay, and the assistant is on again afterwards only when it was on before.

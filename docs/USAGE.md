@@ -6,6 +6,9 @@ Say your wake name, wait for the two rising tones, then speak. The assistant sen
 that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If it sends too early and you simply go on talking, it notices and waits longer from then on. After each spoken reply it listens again for
 12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too, but a word or two is not always recognised as your voice; say it again then, or a whole sentence.
 
+- **A key instead of the name, if you want one:** off until you switch it on (Listening page, **Also listen when I press a key**, or `friday key on`). The page then asks you to press the key you want and suggests Ctrl+Alt+T.
+  Possible are F1 to F11, Insert, Pause, and letters together with Ctrl+Alt or Ctrl+Shift; keys that answer a question or that you type with are refused, and so is one that another program has. Press it, let go, and talk after the two tones. Press it again when you have finished, or just stop
+  talking. While the assistant speaks, a press stops it and it listens. The name goes on working, and your voice is checked as always. While it is paused or off, the key belongs to your other programs.
 - **Talk about anything, also while Claude works.** A joke, your day, a question about the world, the weather, "remember that my sister marries in February", "remind me at five", "speak slower": the assistant answers that itself, aloud. It does not
   enter the conversation of your project, and the work goes on. Claude Code shows "operation blocked by hook" and "Answered aloud" then; that is only a notice on the screen, and Claude does not read it. "Repeat that" says the answer again. Whatever is about your project goes to Claude Code as always, and so does a message with both in it, or one that is not clear. What you type always goes to Claude Code.
   Something went to the wrong place? Say "no, that was for the project" or "that was just talk": it is put right, and it learns from it. "Build that" after a talk brings the talk along.
@@ -24,6 +27,12 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
   command goes on in the background and Claude reads you at once; an answer it was just writing is interrupted. `friday send-now off` stops this.
 - **News during long work:** a short line about once a minute, when Claude has something to say. If you hear nothing for a minute and a half, the assistant says that Claude
   is still working, then after 5, 10 and 15 more minutes, in different words each time. `friday updates off` stops both.
+- **"How far are you?"** (or "what are you doing?", "ఎంతవరకు వచ్చింది?") while Claude works: you hear at once for how long, what it is doing, and what it said last. Claude is not asked, so the work goes on.
+- **"Good morning"** (between four and two): what was finished on the last day you worked, today's reminders, and what is still open.
+- **Your own commands:** "ship it" = "run the tests, then show me the changes". Add them on the People page, or with `friday command "ship it" "run the tests, then show me the changes"` in a terminal of your own. Say or type only these words. They allow nothing: Claude Code asks as always.
+  Two to five words, and none that could be an answer, such as "go ahead". Claude cannot add one.
+- **Another project:** "tell the shop project to run the tests" or "shop project లో tests run చేయి". The message goes to the Claude Code window in which the folder `shop` is open, also behind other windows. Say the whole name of the folder with "project" behind it, at the beginning. It is sent only when exactly one window has it open,
+  no question is open there and its input box is empty; otherwise you hear that it did not work, and nothing was sent. The assistant knows a window after you have sent a message in it once.
 - A single low tone means nothing was sent; `friday status` says why.
 
 ## The app
@@ -66,7 +75,8 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 - **"That was me"**: the app's Help page lists the sounds of the last ten minutes that were almost the name. Press the button beside the one that was you, and the assistant learns it.
   It refuses a sound that is too different from your recordings, or that ordinary talk comes close to. Leave a television's sounds alone.
-- **Your message was not sent**, because it was not certain of your voice? The same page shows it for ten minutes. Press **That was me**, and it learns how you sounded; then say it again. Only for your own messages: it learns that voice as yours, except one that is closer to a friend you taught. Pressed by mistake: `friday me` starts afresh. Is it too different, teach it your voice again on the People page.
+- **Your message was not sent**, because it was not certain of your voice? After your own call the words wait in Claude Code's input box: look at them, and press Enter to send them, or call again and they make room. The Help page shows it for ten minutes. Press **That was me**, and it learns how you sounded; then say it again. Only for your own messages: it learns that voice as yours, except one that is closer to a friend you taught. Pressed by mistake: `friday me` starts afresh. Is it too different, teach it your voice again on the People page.
+- **Report a problem**, on the same page, or `friday report`: a text with versions, switches and how often something went wrong in the last seven days. No voice, words, names or projects are in it. You read it, add what happened, copy it, and send it yourself.
 - **"Is everything all right?"**, on the same page, or `friday check`: looks at the microphone, the name, your voice, Claude Code and the voice service, and says what to do.
   It opens the microphone for two seconds, also while the assistant is off, and sends nothing.
 
@@ -134,6 +144,9 @@ In any new terminal, or ask Claude to do it for you.
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday follow-up 20` | How many seconds it listens for you after an answer (5 to 30) |
+| `friday key on` / `off` / `"Ctrl+Alt+T"` | A key that makes it listen, beside the name |
+| `friday command` / `friday command "ship it" "run the tests"` | Your own short commands; `--forget "ship it"` removes one |
+| `friday report` | What helps to find a fault, without anything private |
 | `friday replies voice` / `always` / `never` | When to speak |
 | `friday heard` | Words that speech-to-text gets wrong for you |
 | `friday style` | What is known about how you talk and like your answers |

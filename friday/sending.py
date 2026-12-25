@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 
-from friday import group, recording, state, stt, voice, window
+from friday import box, group, recording, state, stt, voice, window
 from friday.languages import command_in
 from friday.speaker import CLEARLY_OTHER
 from friday.state import open_questions
@@ -131,17 +131,46 @@ class Sending:
         self.missed += [time.monotonic()] * yours
         self.explain('window_changed')
 
+    # Words in a voice that was not certain
+
+    def keep_words(self, stopped):
+        """It may well have been you: your words stay in Claude Code's box, and only your Enter sends them. One sign that is written there ends the recording, and Claude Code leaves the words where they are.
+        'kept' only when that was seen on the screen; 'over' when the recording ended without words; else '', and it is thrown away as always. Nothing here can send anything."""
+        chat = self.conversation
+        if self.private or stopped or not (chat.called and chat.yours) or self.config['group']:
+            return ''
+        claude = {window.claude_above(program) for program in recording.programs() or () if window.belongs_to(self.target, program)}
+        if len(claude) != 1 or 0 in claude or self.asked_meanwhile():
+            return ''
+        claude, = claude
+        mark, goes_on = box.keep(claude), self.records_now()
+        if goes_on is not False:   # Escape ends it, as if nothing had been tried
+            return ''
+        if mark:
+            self.kept = claude, mark
+        return 'kept' if mark else 'over'
+
+    def take_back_kept(self):
+        """You called again instead of pressing Enter: what waits in the box makes room, but only if it is still exactly what was left there."""
+        kept, self.kept = self.kept, None
+        if kept and window.belongs_to(self.target, kept[0]):
+            box.take_back(*kept)
+
     def not_yours(self, stopped):
         chat = self.conversation
         call = f', the call {chat.call_voice:.2f}' if chat.called and chat.call_voice is not None else ''
         state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}{call}); nothing was sent; {self.details()}')
-        if not self.private and not stopped:
+        word = chat.said if chat.called and chat.yours and stt.ready() and chat.owner.seconds <= SHORT_COMMAND else None   # perhaps "turn off"
+        kept = self.keep_words(stopped) if word is None else ''
+        if not self.private and not stopped and not kept:   # with a recording that is over, Escape would stop Claude's work
             window.press(window.VK_ESCAPE)
         in_background(self.keep_refused, chat.owner, chat.said)
+        if kept == 'kept':
+            state.log('your words wait in the input box for your Enter')
+            return self.explain('kept_for_you', again=False)
         if not (chat.called and (chat.yours or chat.owner.best >= CLEARLY_OTHER)):
             return voice.tone(440, 330)
         # it may well have been you: say so, and listen again
-        word = chat.said if chat.yours and stt.ready() and chat.owner.seconds <= SHORT_COMMAND else None
         chat.yours = True
         self.missed.append(time.monotonic())
         if word is None:

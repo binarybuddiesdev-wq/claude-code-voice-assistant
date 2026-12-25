@@ -56,7 +56,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside the assistant.
 - Foreign words are checked only through `words.bare`, `private.says` and `private.permits`, and each such check stands in `GUARDS` in `tests/test_disguises.py`.
 - A new place that starts a program, goes online, presses keys or opens the microphone goes into `DOORS` in `tests/test_rules.py`, after `friday-security`.
-- `state.py`, `languages.py`, `heard.py`, `style.py`, `memory.py`, `notes.py`, `private.py`, `feeling.py`, `diary.py`, `words.py`, `extras.py`, `telling.py`, `sorting.py`, `small_talk.py`, `box.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
+- `state.py`, `languages.py`, `heard.py`, `style.py`, `memory.py`, `notes.py`, `private.py`, `feeling.py`, `diary.py`, `words.py`, `extras.py`, `telling.py`, `sorting.py`, `small_talk.py`, `own_commands.py`, `how_far.py`, `morning.py`, `projects.py`, `box.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
 - Off must mean off. Nothing but the user turns the assistant on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
 - For everything about safety (who spoke, what is allowed, private or not, on or off) an error means **no** or "not known", never yes. The other kinds of errors are in `friday-change`.
@@ -64,6 +64,8 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - In group mode nobody's word counts as the user's when it is unclear who spoke. An error, a missing file or a late result must end in "not known", never in "it was the user".
 - The parts in `EXTRAS` (`extras.py`) can each be taken out. No file imports one of them at its top; ask the plug board. A new part that adds something to the talk goes there, too.
 - Talk beside the project (`small_talk.py`): not sure, late or a fault means that Claude Code gets the message. Nothing decides "just talk" without the small Claude, and it gets no tools that touch files.
+- Words in a voice that was not certain may wait in the box, but only the user's own Enter sends them. A message goes to another window only when exactly one is meant and its box was seen to be empty; never guess (`projects.py`).
+- The key to talk is off until the user switches it on, and is asked for with `RegisterHotKey` only: nothing here ever listens to all keys.
 - The memory (`memory.py`) takes in and gives out only what is certainly between the user and Claude: nothing of a friend, a group, an unknown voice or a program, and no secrets.
 - Never write one user's name for the assistant into guides, texts or examples: "the assistant", and "Nova" where an example needs a name.
 - Something made by others, such as a model, a font or a sound, needs its line in the licence table of `README.md` and its text in `licenses`.

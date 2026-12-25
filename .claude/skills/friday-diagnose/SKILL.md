@@ -26,6 +26,8 @@ Look first, then change. Nearly every fault so far left a line in the log.
 | `answered outside the project` | The small talk took it; Claude Code never got it |
 | `the small talk was not ready` | Claude Code got it instead. Internet, or the plan is used up |
 | `sent`, but no answer | Claude is busy, or the hooks are not connected: `friday check` |
+| `your words wait in the input box for your Enter` | The same, after the user's own call: Claude Code has the words, unsent |
+| `the key to talk is used by another program` | The key that the user chose is taken; another one on the Listening page |
 | `you were still talking when I sent it` | It already waits longer by itself. Otherwise `friday silence 5` |
 | `the update to ... did not work` / `was interrupted` | The version from before is back. The words behind it say why; after `was interrupted` the assistant is off until the user turns it on |
 | `hook failed` / `stopped because of an error` | A fault in the program. Find it in the code |

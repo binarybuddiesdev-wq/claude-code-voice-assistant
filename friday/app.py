@@ -13,7 +13,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from friday import extras, history, identity, live, missed, reminders, state, updating
+from friday import extras, history, identity, live, missed, reminders, state, talk_key, updating
 from friday.languages import LANGUAGES
 
 UI = state.ROOT / 'friday' / 'ui'
@@ -24,7 +24,7 @@ BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-network
 WIDGET = 344, 176
 EDGE = 20
 COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
-SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice', 'quiet', 'update_check'}
+SWITCHES = {'by_key', 'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice', 'quiet', 'update_check'}
 RECORDINGS = {'name', 'also', 'friend', 'me', 'answers'}
 LONGEST_NAME = 40
 user32 = ctypes.windll.user32
@@ -48,7 +48,7 @@ def picture():
     return {**config, 'version': state.VERSION, 'limits': state.LIMITS, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
             'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': extras.ask('style', 'notes', otherwise=[]), 'facts': [fact for _, fact in extras.ask('memory', 'facts', otherwise=[])], 'lively_ready': all((state.HOME / 'lively-voice' / name).exists() for name in ('vector_estimator.int8.onnx', 'voice.bin')), 'heard': list(extras.ask('heard', 'words', otherwise={}).items()),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
-            'update': updating.known(), 'startup': startup.enabled(), 'has_key': has_key,
+            'own_commands': list(extras.ask('own_commands', 'commands', otherwise={}).items()), 'key_suggested': talk_key.SUGGESTED, 'key_taken': state.KEY_TAKEN.exists(), 'update': updating.known(), 'startup': startup.enabled(), 'has_key': has_key,
             'private_ready': all((state.HOME / 'speech-to-text' / name).exists() for name in ('model.int8.onnx', 'tokens.txt'))}
 
 
@@ -187,7 +187,27 @@ class Asked:
         extras.ask('heard', 'forget', str(wrong))
         self._app._look_again()
 
+    def choose_key(self, keys):
+        """The key that makes it listen; the page noticed which one you pressed."""
+        problem = talk_key.choose(str(keys)[:60])
+        self._app._look_again()
+        return problem
+
+    def add_command(self, said, meaning):
+        problem = extras.ask('own_commands', 'add', str(said), str(meaning), otherwise='This part was taken out of the assistant.')
+        self._app._look_again()
+        return problem
+
+    def forget_command(self, said):
+        extras.ask('own_commands', 'forget', str(said))
+        self._app._look_again()
+
     # Help
+
+    def report(self):
+        """Only for you to read: the page has no way out of this computer."""
+        from friday import report
+        return report.text()
 
     def just_missed(self):
         return [[when, time.strftime('%H:%M:%S', time.localtime(when / 1000))] for when in missed.lately()]

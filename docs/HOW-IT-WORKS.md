@@ -11,11 +11,12 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
    The red REC appears. Two tones tell you to speak. **recording.py** asks Windows' sound system whether Claude Code really has the microphone open. It has not when there are
    words in its box already, because Space then types a space: the assistant says so and presses nothing more.
+   Did you switch on a key, **talk_key.py** has Windows tell it when that one is pressed, and it stands for the name from here on; it says nothing about whose voice it is.
 4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 12 seconds is judged once more as a whole, a longer one more strictly. A word or two is judged
    without the silence around it, together with the call just before it. **turn.py** judges whether your sentence sounds finished.
    How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
    a message was sent, tuning.py makes these longer.
-5. When you stop, **sending.py** presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead. It then watches until Claude Code has taken the
+5. When you stop, **sending.py** presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead; after your own call **box.py** writes one sign into the box, which ends the recording too, but leaves the words there for your Enter. It then watches until Claude Code has taken the
    message, so that a prompt which you type later is never taken for a spoken one. A Claude that a program has started (`claude -p`) never takes the mark that a spoken message leaves for hook.py. Meanwhile **group.py** has sorted the voices, and leaves for hook.py who said what in this message.
 6. Claude Code runs **hook.py** for each prompt. A spoken message of yours is first looked at by **small_talk.py**: is it for the project, or just talk? See "Two conversations" below. What is for the project gets
    the texts of **telling.py** and of the parts on the plug board (**extras.py**). That adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
@@ -49,7 +50,7 @@ Friends, groups, unknown voices and typed messages always go to Claude Code. Whe
 
 ## The plug board
 
-`extras.py` has the list `EXTRAS`: `notes`, `heard`, `style`, `memory`, `diary`, `sorting`, `small_talk`. hook.py, the window and these parts themselves call "whoever has something to say to this" and do not know who answers.
+`extras.py` has the list `EXTRAS`: `notes`, `heard`, `style`, `memory`, `diary`, `morning`, `sorting`, `own_commands`, `how_far`, `projects`, `small_talk`. hook.py, the window and these parts themselves call "whoever has something to say to this" and do not know who answers.
 
 - **Take a part out:** take its name out of `EXTRAS`, or delete its file. The rest goes on; a test really deletes each file in turn and tries it. Its own `friday` command then says that it is missing.
 - **Add one:** a file with one or more functions called `plug_...`, and its name in `EXTRAS`. The top of `extras.py` says what each function gets and gives back.
@@ -85,8 +86,9 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 
 | File in `friday/` | What it does |
 |---|---|
-| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box`, `projects`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
 | `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
+| `talk_key.py` | The key that makes it listen: which ones are possible, and Windows' word that it was pressed |
 | `group.py` | Several people in one message: who said what, with their words, while you still talk |
 | `recording.py` | Which programs have a microphone open now, from Windows' sound system |
 | `wake.py` | The wake name, saved names, speech detection, the class `Conversation` |
@@ -101,7 +103,10 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `telling.py` | What Claude is told together with your message |
 | `extras.py` | The plug board: which parts add something, and what they may do |
 | `small_talk.py`, `sorting.py` | The second conversation, for all that is not about the project; what it learned about what belongs where |
-| `box.py` | Empties Claude Code's input box after a message that was not passed on |
+| `box.py` | Claude Code's input box: empties it after a message that was not passed on; leaves words there that wait for your Enter; reads whether it is empty |
+| `own_commands.py`, `how_far.py`, `morning.py` | Your own short commands; the answer to "how far are you?", read from Claude Code's file of the conversation; what "good morning" brings along |
+| `projects.py` | Which project is open in which window, and a message for another one of them. The program `projects` writes it there: one letter first to see that the box is empty, Enter only when all the words are seen. Its mark in `handed` tells the hook there that they are yours |
+| `report.py` | The report of a problem: names from fixed lists and numbers, never a line of the log |
 | `words.py` | Short texts: cleaned, read without disguises (`bare`), and compared by their words, also in another form or another script |
 | `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |
 | `progress.py` | Short news during long work |
@@ -137,7 +142,7 @@ flowchart TD
   hook --> board["extras.py: the plug board"]
   app --> board
   cli --> board
-  board -. looks them up by name .-> parts["memory, notes, heard, style, diary, sorting, small_talk"]
+  board -. looks them up by name .-> parts["memory, notes, heard, style, diary, morning, sorting, own_commands, how_far, projects, small_talk"]
   parts --> small
   parts --> board
   small["small parts: settings, languages, words, permission, window"] --> state["state.py"]

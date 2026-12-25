@@ -1,7 +1,11 @@
 """Empties the input box of Claude Code after a message that was not passed on: Claude Code puts its text back there, where it would stick to your next message, and Space would no longer start its
 voice input. Run as a program of its own: `run.py box <number of the Claude Code program>`, with the text on standard input. It reads the window's own text and presses Ctrl+U only while
-the box holds nothing but that text, so it needs no window in front and takes away nothing that you wrote."""
+the box holds nothing but that text, so it needs no window in front and takes away nothing that you wrote.
+
+`run.py box <number> keep` does the opposite for a message in a voice that was not certain: it ends the recording so that the words stay there, unsent, and says by which mark they can be found again.
+`run.py box <number> back <mark>` takes them away when you say it once more. Nothing here ever presses Enter for words that are not certainly yours."""
 import ctypes
+import hashlib
 import subprocess
 import sys
 import time
@@ -16,7 +20,9 @@ SHORTEST = 4                   # readable letters that are enough to recognise a
 RULE, MARKS = '───', ('❯', '>')   # what Claude Code draws above and below the box, and in front of what is written
 UNREADABLE = '\ufffd'          # what some terminals give to others for a Telugu or Hindi letter with a vowel sign
 CONTROL, SHARED, BOTH = 8, 3, 0xC0000000   # Ctrl is held; others may use the console, too; read and write
-VK_U = 0x55
+VK_U, VK_BACK, VK_RETURN = 0x55, 0x08, 0x0D
+STOP_SIGN = '.'                # Claude Code: "recording also stops when you edit the prompt", and then "your words stay in the prompt unsent"
+SETTLED, KEEP_SECONDS, HELPER_SECONDS = 3, 2.5, 6   # so many looks with the same words; how long to wait for that; how long the listener waits for this program
 
 
 class _Key(ctypes.Structure):
@@ -67,10 +73,27 @@ class Terminal:
             found.append(line.value)
         return found
 
-    def press_control_u(self):
+    def _press(self, letter, key=0, scan=0, held=0):
         for down in (1, 0):
-            event = _Event(1, 0, _Key(down, 1, VK_U, 0x16, '\x15', CONTROL))
+            event = _Event(1, 0, _Key(down, 1, key, scan, letter, held))
             self.kernel.WriteConsoleInputW(self.keys, ctypes.byref(event), 1, ctypes.byref(self.done))
+
+    def press_control_u(self):
+        self._press('\x15', VK_U, 0x16, CONTROL)
+
+    def press_backspace(self):
+        self._press('\x08', VK_BACK, 0x0E)
+
+    def press_enter(self):
+        self._press('\r', VK_RETURN, 0x1C)
+
+    def write(self, text):
+        """Only words, never a sign that is a key of its own, such as Escape or Tab."""
+        units = ''.join(letter for letter in text if letter.isprintable()).encode('utf-16-le')
+        for place in range(0, len(units), 2):
+            self._press(chr(int.from_bytes(units[place:place + 2], 'little')))
+            if place % 80 == 78:   # a terminal can lose letters when they all come at once
+                time.sleep(0.02)
 
 
 def pieces(text):
@@ -102,6 +125,27 @@ def _places(shown, whole, starts):
     return places
 
 
+def _reached(shown, whole):
+    """How far the message goes that is shown here from its first letter on, or None when it is something else. Many terminals lose an Indian letter now and then, where two scripts meet; no other letter may be missing, and none may be there that is not in the message."""
+    place, lost, may_be_lost = 0, 0, max(2, sum(not letter.isascii() for letter, _, _ in whole) // 4)
+    for letter, _, _ in shown:
+        while place < len(whole) and whole[place][0] != letter:
+            if whole[place][0].isascii():
+                return None
+            place, lost = place + 1, lost + 1
+        place += 1
+        if place > len(whole) or lost > may_be_lost:
+            return None
+    return place
+
+
+def is_all_of(shown, text):
+    """Whether these are the words of this text, from its first letter to its last."""
+    whole = pieces(text)
+    reached = _reached(shown, whole)
+    return len(whole) in _places(shown, whole, [0]) or reached is not None and len(shown) >= SHORTEST and len(whole) - reached <= 2 and not any(letter.isascii() for letter, _, _ in whole[reached:])
+
+
 def in_box(lines, text, begun=False):
     """Whether the input box holds nothing but (a part of) this text. The box is what stands under a ruled line; earlier messages have the same mark but no such line above them.
     `begun`: a line of it was taken away just now, so what is left is its beginning."""
@@ -121,7 +165,75 @@ def in_box(lines, text, begun=False):
         from_its_start = _places(shown, whole, [0])
         if from_its_start and begun or len(whole) in from_its_start or readable >= SHORTEST and _places(shown, whole, range(len(whole))):
             return True
+        if is_all_of(shown, text) or begun and _reached(shown, whole):
+            return True
     return False
+
+
+def written(lines):
+    """What stands in the input box, as `pieces`; [] when it is empty, None when there is no box, such as beside a permission question. It is the last one on the screen, between two ruled lines."""
+    rules = [number for number, line in enumerate(lines) if line.strip().startswith(RULE)]
+    if len(rules) < 2:
+        return None
+    rows = [row.strip() for row in lines[rules[-2] + 1:rules[-1]]]
+    if not rows or rows[0][:1] not in MARKS:
+        return None
+    return pieces(' '.join([rows[0][1:], *rows[1:]]))
+
+
+def _mark(shown):
+    """By which the same words are recognised later, without keeping them."""
+    return hashlib.sha256(repr(shown).encode('utf-8', 'replace')).hexdigest()
+
+
+def keep_here(terminal, sleep=time.sleep):
+    """Ends the recording and leaves the words. Returns their mark, or '' when they were not seen to stay."""
+    if written(terminal.lines()) is None:   # not what is known of Claude Code's screen: nothing is touched
+        return ''
+    terminal.write(STOP_SIGN)
+    before, times, until = None, 0, time.monotonic() + KEEP_SECONDS
+    while time.monotonic() < until:
+        sleep(2 * PAUSE)
+        now = written(terminal.lines())
+        times = times + 1 if now and now == before else 1
+        before = now
+        if times >= SETTLED and now and len(now) > len(STOP_SIGN):
+            return _mark(now)
+    if before == pieces(STOP_SIGN):   # there were no words, so the sign goes, too
+        terminal.press_control_u()
+    return ''
+
+
+def take_back_here(terminal, mark, sleep=time.sleep):
+    """Empties the box when it still holds exactly the words with this mark. Returns whether it did."""
+    whole = written(terminal.lines())
+    if not whole or _mark(whole) != mark:   # you sent them, or wrote something: that is yours
+        return False
+    for _ in range(MOST_KEYS):
+        terminal.press_control_u()
+        sleep(PAUSE)
+        left = written(terminal.lines())
+        if not left or left != whole[:len(left)]:   # empty; the grey words that Claude Code shows then are not ours
+            break
+    return True
+
+
+def _asked(program, *what):
+    """Has another program do it, because a program can look into only one text window, and waits for its word."""
+    try:
+        done = subprocess.run(state.python('box', str(program), *what), cwd=state.ROOT, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', timeout=HELPER_SECONDS, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
+        return done.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired) as error:
+        state.log(f'could not look into the input box: {type(error).__name__}')
+        return ''
+
+
+def keep(program):
+    return _asked(program, 'keep')
+
+
+def take_back(program, mark):
+    return _asked(program, 'back', mark) == 'done'
 
 
 def empty(terminal, text, sleep=time.sleep):
@@ -148,9 +260,16 @@ def clean_up(program, text):
 
 
 def main():
-    text = sys.stdin.buffer.read().decode('utf-8', 'replace')
+    program, *what = sys.argv[1:]
     try:
-        if not empty(Terminal(int(sys.argv[1])), text):
+        if what[:1] == ['keep']:
+            print(keep_here(Terminal(int(program))))
+            return
+        if what[:1] == ['back']:
+            print('done' if take_back_here(Terminal(int(program)), what[1]) else 'left')
+            return
+        text = sys.stdin.buffer.read().decode('utf-8', 'replace')
+        if not empty(Terminal(int(program)), text):
             state.log('did not find the message in the input box')
     except OSError as error:
         state.log(f'could not look into the input box: {error!r}')

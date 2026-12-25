@@ -22,6 +22,8 @@ WANTED = HOME / 'wanted'   # the assistant should be on; the hooks start it agai
 ON_AFTER = HOME / 'on-after-update'   # it was on when an update began, and nobody turned it off since; see swap.py. Every way of turning off or pausing takes it away, and only updating.py writes it, once
 SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
 HUSH = HOME / 'hush'   # the widget's stop button
+KEY_TAKEN = HOME / 'key-taken'   # another program has the key that should make the assistant listen, see talk_key.py
+HANDED = HOME / 'handed'   # one file per Claude session: what you said to it in another window, see projects.py
 NEAR, REFUSED, MINE = HOME / 'near.json', HOME / 'refused.json', HOME / 'that-was-me'   # when a call just failed, or a message was not sent because of its voice; which one you say was yours, see missed.py
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 TALKS = HOME / 'talks'   # what you just asked, one file per Claude session, until the answer is there and both go to the memory
@@ -39,6 +41,7 @@ SPEAKING = HOME / 'speaking'   # touched all the time while any part of the assi
 
 QUEUED = itertools.count()   # Windows' clock can stand still for 15 milliseconds, so it alone does not make a name that nothing else has
 CLOCK = r'(?:[01]\d|2[0-3]):[0-5]\d'
+TALK_KEY = r'(?:(?:Ctrl|Alt|Shift)\+){0,3}[A-Z][A-Za-z0-9]{0,9}'   # which of them can be used: talk_key.problem
 
 DEFAULTS = {
     'wake_phrase': 'Hey Friday',
@@ -56,6 +59,7 @@ DEFAULTS = {
     'you_speak': 'telugu',      # the script of private mode; follows `friday language`, except for English
     'speed': 0,                 # per cent faster or slower than normal
     'speak_replies': 'voice',   # voice = only to prompts you spoke, always, never
+    'by_key': False, 'talk_key': '',   # a key makes it listen, too, beside the name; '' = none was chosen yet, see talk_key.py
     'any_window': True,         # bring Claude Code to the front when you call from another window
     'updates': True,            # short spoken news during long work
     'send_now': True,           # a spoken message goes to Claude at once, also while it is working
@@ -129,6 +133,8 @@ def fits(setting, value):
         return isinstance(value, str) and value in LANGUAGES
     if setting in ('quiet_from', 'quiet_until'):
         return isinstance(value, str) and bool(re.fullmatch(CLOCK, value))
+    if setting == 'talk_key':
+        return isinstance(value, str) and (not value or bool(re.fullmatch(TALK_KEY, value)))
     if isinstance(usual, bool):
         return isinstance(value, bool)
     if isinstance(usual, (int, float)):

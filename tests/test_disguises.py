@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_friday  # noqa: F401  it sets the temporary folder before the assistant's code is loaded
-from friday import heard, hook, memory, notes, private, reminders, style, words
+from friday import heard, hook, memory, notes, own_commands, private, reminders, style, words
 
 
 def between(sign):
@@ -40,6 +40,7 @@ GUARDS = {
     'how you talk': style._good,
     'a misheard word': lambda text: heard.remember('zorbex', text) and text,
     'how a misheard word was written': lambda text: heard.remember(text, 'zorbex') and text,
+    'a command of your own': lambda text: own_commands.problem('zorbex kayak', text) is None and text,
     'a reminder that Claude reads': lambda text: '' if reminders.for_claude(text).startswith('(') else text,
     "a friend's name": lambda text: hook.person(text).replace('a friend', ''),
     'an old answer': lambda text: memory.told({'at': 0, 'project': 'x', 'you': 'x', 'answer': text}).split('answer: ')[1].strip('"'),

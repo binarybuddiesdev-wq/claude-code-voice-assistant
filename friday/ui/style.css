@@ -57,4 +57,6 @@ select,input[type=text],input[type=password],input[type=time]{background:var(--w
 .box form.many{flex-wrap:wrap}.many input[type=text]{flex:1 1 170px;width:auto}.many select{flex:1 1 130px}.many input,.many select,[data-clock]{user-select:text;-webkit-user-select:text}
 .e.two-columns{grid-template-columns:1fr}.e.two-columns .h{grid-column:1}#panel h2+.keys,#panel p+p{margin-top:12px}
 .found{margin:12px 0}
+.report{width:100%;height:300px;margin:12px 0;padding:12px;background:var(--well);color:var(--ink);border:1.5px solid var(--edge);border-radius:12px;font:inherit;font-size:.9375rem;line-height:1.45;resize:vertical;user-select:text;-webkit-user-select:text}
+#panel .acts{justify-content:start}.box+.r{margin-top:16px}#home small{display:block;font-size:1.25rem;font-weight:500;line-height:1.3;letter-spacing:0;margin-top:10px;white-space:nowrap;color:var(--soft)}
 @media(max-width:900px){nav button{padding:0 8px;font-size:.875rem}}

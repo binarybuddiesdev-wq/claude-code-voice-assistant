@@ -60,6 +60,17 @@ def claude_code():
     return (True, 'Connected, and signed in.') if good else (good, words)
 
 
+def your_key():
+    config = state.load_config()
+    if not config['by_key']:
+        return True, 'Off. You can choose a key that makes me listen on the Listening page.'
+    if not config['talk_key']:
+        return None, 'It is switched on, but you have not chosen a key yet. Press one on the Listening page.'
+    if state.KEY_TAKEN.exists():
+        return False, f'Another program uses {config["talk_key"]}. Choose another one on the Listening page.'
+    return True, f'{config["talk_key"]} makes me listen.'
+
+
 def speaking():
     from friday import lively, offline, sarvam
     config = state.load_config()
@@ -83,7 +94,7 @@ def lately():
     return (True, 'Nothing went wrong in the last 24 hours.') if not found else (None, f'{found} small {"problem" if found == 1 else "problems"} in the last 24 hours. If something bothers you, ask Claude why I am not working.')
 
 
-PARTS = {'Microphone': microphone, 'My name': name, 'Your voice': your_voice, 'Claude Code': claude_code, 'Speaking': speaking, 'Lately': lately}
+PARTS = {'Microphone': microphone, 'My name': name, 'Your voice': your_voice, 'Your key': your_key, 'Claude Code': claude_code, 'Speaking': speaking, 'Lately': lately}
 
 
 def everything():

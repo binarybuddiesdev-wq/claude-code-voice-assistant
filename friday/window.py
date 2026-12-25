@@ -15,6 +15,7 @@ ANSWER_KEYS = (VK_RETURN, VK_ESCAPE, *range(0x31, 0x3A), *range(0x61, 0x6A))   #
 SENDING_KEYS = (VK_RETURN, VK_SPACE)
 WRITING_KEYS = (0x08, *range(0x30, 0x5B), *range(0x60, 0x70), *range(0xBA, 0xE0))
 TYPING_KEYS = (*SENDING_KEYS, *WRITING_KEYS)
+NOT_TYPING = set()   # the key that makes the assistant listen, see talk_key.py: who presses it writes nothing
 
 
 class _Process(ctypes.Structure):
@@ -179,7 +180,7 @@ def claude_above(pid):
 
 def touched(keys):
     """Whether one of these keys was pressed since the last time this was asked."""
-    return any([user32.GetAsyncKeyState(key) & 0x8001 for key in keys])
+    return any([user32.GetAsyncKeyState(key) & 0x8001 for key in keys if key not in NOT_TYPING])
 
 
 def type_text(text):

@@ -8,7 +8,7 @@ import time
 import numpy as np
 import sounddevice
 
-from friday import answers, claude_settings, group, live, missed, state, stt, tuning, voice, window
+from friday import answers, claude_settings, group, live, missed, state, stt, talk_key, tuning, voice, window
 from friday.learning import LEARN_AGAIN, Learning
 from friday.progress import Progress
 from friday.sending import Sending, in_background
@@ -45,6 +45,7 @@ class Listener(Sending, Learning, Speaking):
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
         self.varied, self.reminded, self.reminding, self.reminder_pause = Varied(), 0.0, None, REMINDER_AGAIN   # when reminders were looked at; the one being said
         self.just_missed, self.refused, self.met = missed.JustMissed(), missed.JustMissed(state.REFUSED), group.Met()   # calls, and messages in a voice that was not certain
+        self.key, self.kept = talk_key.KeyToTalk(), None   # the key that makes it listen; what waits in the input box for your Enter, see keep_words
         self.after_sending = None   # the sound just after a message was sent, see watch_for_more
         self.widget, self.opened, self.look_at = None, 0, 0.0   # its program, how often it was opened, the next check_up
         self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
@@ -107,8 +108,9 @@ class Listener(Sending, Learning, Speaking):
             state.log('woke up, but a permission question is open')
             state.queue_speech(phrase='answer_first')
             return False
-        state.log(f'woke up (distance {self.conversation.wake.closest:.2f}, limit {self.conversation.wake.threshold:.2f})')
+        state.log('you pressed the key to talk' if self.conversation.by_key else f'woke up (distance {self.conversation.wake.closest:.2f}, limit {self.conversation.wake.threshold:.2f})')
         self.asked_before, self.from_elsewhere = question_times(), elsewhere
+        self.take_back_kept()
         if not self.open_microphone():
             state.log('woke up, but Windows refused the key press')
             voice.tone(300)
@@ -126,6 +128,24 @@ class Listener(Sending, Learning, Speaking):
         window.touched(window.TYPING_KEYS)
         voice.tone(880, 1175)
         return True
+
+    def heed_the_key(self):
+        """You pressed your key: listen now. While it speaks, it stops first; while you are talking, your message is complete."""
+        chat = self.conversation
+        if not self.key.pressed():
+            return
+        if self.speaking.is_set() and not chat.capturing:
+            self.interrupted.set()   # it is quiet in a moment, and until then the key is not forgotten
+            return
+        self.key.done()
+        if chat.capturing:
+            chat.over('your key')
+        elif state.PAUSED.exists() or self.question or state.another_part_speaks(ECHO_AFTER_COMMAND):
+            voice.tone(300)
+        else:
+            self.reply_finished.clear()
+            self.again = False
+            chat.call_by_key()
 
     def back_to_target(self):
         """In private mode your words are still here when another window came to the front, so nothing needs to be lost."""
@@ -215,6 +235,7 @@ class Listener(Sending, Learning, Speaking):
         threading.Thread(target=self.speak_forever, daemon=True).start()
         in_background(self.keep_phrases_ready)
         in_background(self.show)
+        in_background(self.key.watch, lambda: talk_key.chosen(self.config))
         while not state.STOP.exists():
             if state.PAUSED.exists():   # the microphone itself is off, not only ignored
                 time.sleep(0.1)
@@ -312,6 +333,7 @@ class Listener(Sending, Learning, Speaking):
 
     def hear(self, block):
         self.watch_questions()
+        self.heed_the_key()
         if self.conversation.capturing or self.speaking.is_set():
             self.after_sending = None
         self.watch_for_more(block)
@@ -375,9 +397,9 @@ def hand_over_space(on):
 
 def clear_leftovers():
     """What the last run left lying: marks, and questions that nobody will answer any more."""
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID):
+    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
         state.remove(old)
-    for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS):
+    for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS, state.HANDED):
         for old in folder.glob('*'):
             # A restart in the middle of a task must not make its reply silent.
             try:
@@ -424,7 +446,7 @@ def main():
     finally:
         if listener:
             listener.live.end()
-        for mark in (state.STOP, state.PAUSED, state.NEAR, state.REFUSED):
+        for mark in (state.STOP, state.PAUSED, state.NEAR, state.REFUSED, state.KEY_TAKEN):
             state.remove(mark)
         hand_over_space(False)
         lock.close()

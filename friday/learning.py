@@ -58,7 +58,7 @@ class Learning:
         owner = chat.owner
         if not self.config['learn'] or self.config['group'] or owner.who != 'me' or owner.best < STILL_YOU:
             return
-        if chat.called:
+        if chat.called and not chat.by_key:   # otherwise there was no call to learn from
             in_background(self.learn_calls, chat.wake.calls())
             if chat.call_voice is not None:
                 tuning.call_was_yours(chat.call_voice)

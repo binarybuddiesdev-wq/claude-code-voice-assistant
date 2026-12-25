@@ -4,7 +4,7 @@ import re
 
 from friday.private import permits, readings
 from friday.state import HOME, before_change, one_at_a_time, patiently, write_atomic
-from friday.words import clean, newest
+from friday.words import NEVER, OPPOSITES, clean, newest
 
 FILE = HOME / 'misheard.json'
 MOST, LONGEST, MOST_CHARS = 60, 60, 1800
@@ -13,11 +13,6 @@ MISHEARD = ('Speech-to-text wrote this message down and often gets this user\'s 
             'unclear.{known}')
 
 
-# Written down wrongly or on purpose, one of these for another would turn an answer of yours around. Without apostrophes; every word that ends like "don't" counts, too.
-NEVER = frozenset('''yes yeah yep no nope nah not never none nothing neither nor without cannot cant wont dont do stop cancel ok okay allow deny forbid accept reject refuse decline agree disagree approve keep
-avunu kadu vaddu oddu ledu sare haan nahi nahin illai illa vendam venda houdu howdu beda అవును కాదు వద్దు లేదు ఆపు సరే हाँ हां नहीं मत ठीक ஆம் இல்லை வேண்டாம் சரி ಹೌದು ಇಲ್ಲ ಬೇಡ ಸರಿ'''.split())
-# These are refused only for one another ("skip" = "run"): "log on" = "logon" is a usual correction.
-OPPOSITES = frozenset('go wait skip run start stop pause continue on off true false enable disable add remove delete save use avoid push pull open close before after more less with'.split())
 _NOT = re.compile(r"\w+n't")
 _SHORT_NOT = frozenset('dont cant wont isnt arent wasnt werent doesnt didnt hasnt havent hadnt shouldnt wouldnt couldnt mustnt neednt aint'.split())
 _WORD = re.compile(r"[\w'\u0900-\u0963\u0971-\u0d7f]+")   # not the Indian full stop

@@ -1561,6 +1561,7 @@ class YourWay(unittest.TestCase):
             self.assertEqual(style.notes(), ['fine'] if 'fine' in broken else [])
 
     def said_to_claude(self, who='me', **config):
+        state.remove(state.VOICE_LOST)   # another test may have left it, and then nothing is certain
         state.save_config(**config)
         self.addCleanup(forget_settings)
         if who is not None:

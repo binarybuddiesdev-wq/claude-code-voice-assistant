@@ -6,7 +6,7 @@ import sys
 import time
 from functools import partial
 
-from friday import claude_settings, extras, identity, reminders, state, updating
+from friday import claude_settings, extras, identity, reminders, state, talk_key, updating
 from friday.languages import LANGUAGES, change_to, find_voice, voice_names
 from friday.teaching import also, forget, friend, learn_answers, listen, me, name, names, not_called, repeat, say, test
 from friday.upkeep import check, export, off, on, protect, restore_backup, sarvam_key, save_backup, setup, start_with_windows, status, uninstall
@@ -196,6 +196,38 @@ def quiet(hours):
     print(f'From {config["quiet_from"]} until {config["quiet_until"]} I speak only to answer you, and for your reminders.' if config['quiet'] else 'No quiet hours.')
 
 
+def key(choice):
+    """'on', 'off', or the key itself."""
+    if choice == 'off':
+        state.save_config(by_key=False)
+        print('Only the name wakes me now.')
+        return
+    chosen = state.load_config()['talk_key'] or talk_key.SUGGESTED if choice == 'on' else choice
+    if problem := talk_key.choose(chosen):
+        sys.exit(problem)
+    print(f'{state.load_config()["talk_key"]} makes me listen now, and my name still does, too.')
+
+
+def own_command(said, meaning, unwanted):
+    """`friday command` lists them. Only you add one: see own_commands.py."""
+    own = extras.part('own_commands') or sys.exit(NOT_THERE)
+    if unwanted:
+        print('Forgotten.' if own.forget(unwanted) else 'I do not know that one.')
+    elif said and own.from_claude():
+        sys.exit('Only the user adds a command: on the People page of the window (friday settings), or in a terminal of their own.')
+    elif said:
+        if problem := own.add(said, meaning or ''):
+            sys.exit(problem)
+        print('Remembered.')
+    else:
+        print('\n'.join(f'"{one}" means "{what}"' for one, what in own.commands().items()) or 'Nothing yet.')
+
+
+def report():
+    from friday import report as made
+    print(made.text())
+
+
 def update(only_look, window):
     """`friday update` gets the newest finished version. --look only says whether there is one."""
     try:
@@ -234,6 +266,7 @@ def parsed():
         'repeat': 'say the last reply again',
         'settings': 'open the window', 'protect': 'let nobody else change the program files', 'sarvam-key': 'save your key for the more natural Telugu voices',
         'names': 'every wake phrase you taught me', 'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
+        'report': 'show what helps to find a fault, without anything private',
         'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
     }.items():
         commands.add_parser(command, help=text)
@@ -256,6 +289,11 @@ def parsed():
     commands.add_parser('sensitivity', help='how easily it wakes up').add_argument('level', choices=['easy', 'normal', 'strict'])
     commands.add_parser('silence', help='seconds of silence before sending').add_argument('seconds', type=float)
     commands.add_parser('follow-up', help='seconds in which I listen for you after an answer').add_argument('seconds', type=float)
+    commands.add_parser('key', help=f'a key that makes me listen, beside the name: on, off, or for example {talk_key.SUGGESTED}').add_argument('choice')
+    own = commands.add_parser('command', help='short commands of your own: what you say, and what it means')
+    own.add_argument('said', nargs='?')
+    own.add_argument('meaning', nargs='?')
+    own.add_argument('--forget', metavar='COMMAND', help='remove one')
     hearing = commands.add_parser('heard', help='words that speech-to-text gets wrong for you: what it writes, and what you say')
     hearing.add_argument('wrong', nargs='?')
     hearing.add_argument('right', nargs='?')
@@ -293,11 +331,12 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8')
     options = parsed()
-    simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'uninstall': uninstall,
+    simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'report': report, 'uninstall': uninstall,
               'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings, 'protect': protect,
               'pause': lambda: (state.pause(), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
     notes = {'heard': lambda: misheard(options.wrong, options.right), 'style': lambda: your_style(options.note, options.forget),
+             'command': lambda: own_command(options.said, options.meaning, options.forget), 'key': lambda: key(options.choice),
              'memory': lambda: what_is_remembered(options.about, options.remember, options.forget), 'update': lambda: update(options.look, options.window)}
     if options.command in notes:
         notes[options.command]()

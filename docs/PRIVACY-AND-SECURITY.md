@@ -5,7 +5,7 @@
 | What | Where | May it go to GitHub? |
 |---|---|---|
 | The program | this folder | Yes |
-| Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, which words mean work, notes about your style, what you talked about, reminders, what was finished this week, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
+| Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, which words mean work, notes about your style, your own short commands, what you talked about, reminders, what was finished this week, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
 | The Sarvam key, encrypted | in the same folder | **Never** |
 | Backups of your Claude Code settings: the very first, and the last 20 | `%USERPROFILE%\.friday-voice\backup` | **Never** |
 
@@ -53,6 +53,11 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   It uses the Claude account that you are signed in with, so it counts towards your plan. The small Claude cannot open files or run anything. For a question to the internet it gets that question and not your memory, and no note is taken
   from such an answer, because a page could have written it. The answer itself is spoken and not kept, only your question is. What else you talked about goes into the memory like everything else.
   To empty the input box, the assistant reads the text of the Claude Code window that you spoke to. It is compared on this computer and not kept.
+- **Your key:** Windows tells the assistant only when this one key was pressed. For that it does not see what else you type. (While you talk it asks whether *some* key was pressed, so that it does not write into your text; it does not keep which.)
+- **Which projects are open** (folder `open-projects`): for each Claude Code window its folder and the number of its program, until the window is closed, at most a week. A message for another project is kept in `handed` for some seconds.
+- **Your own commands** (`own-commands.json`): plain text, and Claude gets one when you say it. It is in your locked backup.
+- **"How far are you?"** reads the end of Claude Code's file of this conversation on this computer. Spoken are only the kind of work, such as "the tests are running", and the last line that was spoken anyway.
+- **A report of a problem** holds versions, switches, how often each kind of thing happened and the names of errors. Nothing is copied out of the log or your data, and nothing sends it: you copy it.
 - **What belongs where** (`sorting.json`): how often each word was in a message for work or for talk, and up to 60 messages that you put right yourself. `friday memory --forget` deletes it, too; `friday learn off` stops it. It is in your locked backup.
 - **The memory** (folder `memory`): up to 600 letters of each message of yours, spoken or typed, in every Claude Code project while the assistant is on, up to 400 of the answer, a few words by which you may look for it, the project's folder name and the time, for up to
   three years; and up to 200 facts about you that Claude noted. It is plain text that every program of your Windows account can read, like the conversations that Claude Code itself keeps. It is never uploaded, but with each spoken
@@ -80,6 +85,9 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 | A friend's word counts as yours | Claude is told who said what. Not known, an error or a late result never counts as you | `test_group.WhatClaudeHears`, `test_group.OnlyItsOwnMessage`, `test_faults.NobodyBecomesYou`, `test_faults.TwoFriends`, `test_memory.Remembering` | Never tried with several real people. Without group mode, a word or two of somebody else inside your message can go unnoticed, and so can a voice hardly louder than the noise of the room. "That was me" pressed for another person's message can teach their voice as yours |
 | A spoken yes allows too much | A short list of small things; all else needs the keyboard, also when it is not known where a path leads | `test_friday.Permissions`, `test_faults.SmallPermissions` | A project's own tests run that project's code. A secret in a file with an ordinary name is not recognised |
 | A key lands in the wrong place | The assistant looks for the window, an open question and a real recording just before each key | `test_friday.Audit`, `test_faults.WordsInTheBox` | Several tabs in one window look the same to the assistant |
+| Your words for one project reach another, or a question there gets an answer | Only a folder's whole name counts, only one open window with it, only your own voice; no question open; first one letter to see that the box is empty; Enter only when exactly these words stand there | `test_parts.AnotherProject`, `test_parts.HandingOver` | A question that opens in the last instant before Enter |
+| A stranger's words are sent because they wait in the box | Only after your own call, and only your Enter sends them; without being seen on the screen they are thrown away as before | `test_talk_key.NotCertain`, `test_talk_key.KeptWords` | You press Enter without reading |
+| Something that Claude reads adds a command of yours | Claude cannot add one; one that allows something, holds a password or could be an answer is refused, also when the list is read | `test_parts.OwnCommands` | A program under your Windows account can write the file |
 | The microphone stays open | Off and paused close it, and end Claude Code's recording, too | `test_friday.OffMeansOff` | |
 | Your words, name or keys get out | Of an answer only the spoken line goes to the voice service, cleaned; the log holds no words and no names of friends, also when a fault carries them in its text; private mode never falls back, also when its settings are damaged or gone | `test_friday.SpokenLine`, `test_friday.Safe`, `test_faults.SpokenLine`, `test_faults.TheHookItself`, `test_faults.DamagedFiles`, `test_memory.Secrets` | A password that is an ordinary word cannot be recognised |
 | Your voice data is put on GitHub | It lies outside this folder; a check before each commit looks for your name, addresses and keys | `test_rules.NothingPrivate` | Other people's names have to be found by reading |
@@ -122,6 +130,7 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 - **A backup** is encrypted with AES-256-GCM, with a key made from your password by scrypt, so guessing is slow. It asks for the password only in your own terminal, never in the chat or the app, which only lets you choose the folder and opens that terminal.
   A damaged file is left out, and its name is shown. Restoring checks everything in the file before it writes anything, and accepts only the assistant's own kinds of files.
 - **"Turn off" and "go to sleep" right after your own call** are obeyed even when the voice check is not certain who said them. They only end listening. Nothing else has this exception.
+- **Your key** does what the name does and no more: the voice check, an open question and the right window count as always. Keys that answer a question or that you type with cannot be chosen.
 - **What this cannot stop:** a harmful program that already runs under your Windows account can do what you can do, and a very good
   imitation or recording of your voice may pass the voice check. So only small things can be allowed by voice. The largest is running a
   project's own tests, lint or build, which runs that project's code: say yes only in projects you trust.

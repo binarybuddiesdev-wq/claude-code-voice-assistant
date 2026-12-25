@@ -428,10 +428,12 @@ class Conversation:
         self.bar, self.call_voice, self.ignored_at, self.ignored = None, None, -TRY_AGAIN, False   # see tuning.voice_bar
         self.recording, self.words = [], Spoken()
         self.quiet, self.call = 0.0, None   # seconds since your last word; how the name sounded
+        self.by_key = False   # `called` with the key: then there is no name in the sound
         self.slack = 1.0   # above 1 when you pause longer than most people; see tuning.slack
         self.lately = deque(maxlen=3 * RATE // 1600)
 
-    def start(self, begin, patience):
+    def start(self, begin, patience, by_key=False):
+        self.by_key = by_key   # `begin` looks at it
         if begin():
             self.speech.reset()
             self.owner.reset()
@@ -457,6 +459,16 @@ class Conversation:
             return
         self.listen(block)
 
+    def call_by_key(self):
+        """You pressed the key instead of saying the name. It is your keyboard, so it is worth telling you what went wrong; whose voice it is, only your words can tell."""
+        self.wake.reset()
+        self.wake.near_miss = None
+        self.lately.clear()
+        self.call_voice = self.call = None
+        self.called = self.yours = True
+        self.start(self.begin, self.config['no_speech_seconds'], by_key=True)
+        self.called = self.capturing
+
     def the_call(self):
         """The name as you just said it, without the silence around it."""
         if not self.owner.knows_voices:
@@ -470,7 +482,7 @@ class Conversation:
     @property
     def said(self):
         """Your words without silence. The end of the name does not count: it would let your call speak for somebody else."""
-        return self.words.sound(self.recording, REST_OF_THE_NAME * 10 if self.called else 0)
+        return self.words.sound(self.recording, REST_OF_THE_NAME * 10 if self.called and not self.by_key else 0)
 
     def drop(self):
         """Ends in the middle, without a message."""
@@ -479,7 +491,7 @@ class Conversation:
 
     @property
     def only_the_name(self):
-        return self.called and self.talked_until <= REST_OF_THE_NAME
+        return self.called and not self.by_key and self.talked_until <= REST_OF_THE_NAME
 
     def likeness(self, seconds):
         return self.owner.likeness(np.concatenate(self.lately)[-int(seconds * RATE):])
@@ -528,10 +540,13 @@ class Conversation:
         # The end of the name itself is not your message yet: you still get the full time to begin.
         limit = (self.wait or self.config['end_silence_seconds']) if self.spoke and not self.only_the_name else self.patience
         if self.quiet >= limit or self.total >= longest_message or self.owner.hopeless and not together:
-            self.capturing = False
-            self.reason = 'silence' if self.quiet >= limit else 'too long' if self.total >= longest_message else 'another voice'
-            self.wake.reset()
-            self.owner.decide(self.said, self.call if self.called else None)
-            # A group's message counts when you called for it yourself, or when you spoke in it.
-            self.end(self.spoke, self.owner.heard or together and self.called and self.yours)
-            self.called = False
+            self.over('silence' if self.quiet >= limit else 'too long' if self.total >= longest_message else 'another voice')
+
+    def over(self, reason):
+        """Your message is complete."""
+        self.capturing, self.reason = False, reason
+        self.wake.reset()
+        self.owner.decide(self.said, self.call if self.called else None)
+        # A group's message counts when you called for it yourself, or when you spoke in it.
+        self.end(self.spoke, self.owner.heard or self.config['group'] and self.called and self.yours)
+        self.called = False

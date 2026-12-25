@@ -7,6 +7,12 @@ COMMON = frozenset("""the and for you your that this with have was were are but 
 its it's i'm don't did does doing done been being had has get got let make made want need now okay please yes yeah tell said say also some any all one more very much here know think going really thing things
 yesterday today earlier remember talked discuss discussed hey claude code chey cheyyi cheppu adi idi undi unnadi kani mari ela enti okka naku nuvvu nenu ante inka user""".split())
 
+# Written down wrongly or on purpose, one of these for another would turn an answer of yours around. Without apostrophes; every word that ends like "don't" counts, too.
+NEVER = frozenset('''yes yeah yep no nope nah not never none nothing neither nor without cannot cant wont dont do stop cancel ok okay allow deny forbid accept reject refuse decline agree disagree approve keep
+avunu kadu vaddu oddu ledu sare haan nahi nahin illai illa vendam venda houdu howdu beda అవును కాదు వద్దు లేదు ఆపు సరే हाँ हां नहीं मत ठीक ஆம் இல்லை வேண்டாம் சரி ಹೌದು ಇಲ್ಲ ಬೇಡ ಸರಿ'''.split())
+# These are refused only for one another ("skip" = "run"): "log on" = "logon" is a usual correction.
+OPPOSITES = frozenset('go wait skip run start stop pause continue on off true false enable disable add remove delete save use avoid push pull open close before after more less with'.split())
+
 
 @lru_cache(20000)
 def skeleton(word):

@@ -93,6 +93,10 @@
 37. **Check for updates.** Four commands and Git were too much for everybody who only wants to use it. Looked at: `git pull` behind a button (needs Git, and trusts whoever can write to the project), a `setup.exe` (Windows warns about it without a certificate that costs money), and updates without asking
     (a program that hears a room and presses keys must not change by itself). Chosen: signed versions on GitHub and a button. It was tried with a real Python, real libraries and a small server: changed downloads, a version that does not start, and a cut after each single file that is moved. The old one came back each time.
     That it listens again after an update was only tried with a stand-in.
+38. **Seven things for every day.** A key to talk, refused messages that wait for your Enter, "how far are you?", your own commands, "good morning", another project by its name, and a report. The first is a switch and off: the name stays the usual way. Windows is asked for this one key (`RegisterHotKey`); a program that listens
+    to all keys would have been simpler to write and could read passwords. For the refused messages Claude Code's guide helped: writing one sign ends its recording and leaves the words. Escape comes only when the recording is seen to go on, because without one it would stop Claude's work.
+    For another project the wrong window was the danger, so nothing is guessed. A real Claude Code in a hidden window showed two things no stand-in had: its empty box shows grey words that look like written ones, hence one letter first; and the text window of Windows loses Telugu letters where two scripts meet,
+    which had left Telugu messages in the box after small talk, too. The microphone together with a real key press was not tried.
 
 ## Tried and dropped
 
@@ -120,6 +124,8 @@
 - With several tabs or panes in one window, the assistant cannot tell which one is in front.
 - Whether a message is for the project is a judgement, so now and then one goes to the wrong place. Each doubtful message uses a little of your Claude plan and about 1.5 seconds.
 - The memory finds other words for the same thing only in talks for which Claude noted some, so not in typed ones.
+- Another project gets your message only in a text window (Windows Terminal, PowerShell), not in the panel of an editor, and only after you used that window once.
+- "What is still open" on a good morning is Claude's judgement from short notes.
 - Sometimes a second voice is reported and it is not certain that there was one. Then nothing of that message is remembered.
 - The makers of the lively voice may have ended their support for it; that is not confirmed. A copy that you have goes on working, its fingerprint is fixed, and without it the assistant speaks with the other voices.
 - `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.

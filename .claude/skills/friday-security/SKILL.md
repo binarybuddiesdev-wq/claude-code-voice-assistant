@@ -58,10 +58,11 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 
 | What | Files | What must hold |
 |---|---|---|
-| Starts a program | `app.py`, `box.py`, `claude_settings.py`, `cli.py`, `hook.py`, `identity.py`, `listener.py`, `notes.py`, `run.py`, `small_talk.py`, `speaking.py`, `swap.py`, `updating.py`, `upkeep.py` | A list, never a shell. Its own parts through `state.python` (`run.py`, `-I`, `cwd` is the program's folder), Windows' own by `system_program`. Foreign words only after `--`, in the environment or through stdin |
+| Starts a program | `app.py`, `box.py`, `claude_settings.py`, `cli.py`, `hook.py`, `identity.py`, `listener.py`, `notes.py`, `projects.py`, `run.py`, `small_talk.py`, `speaking.py`, `swap.py`, `updating.py`, `upkeep.py` | A list, never a shell. Its own parts through `state.python` (`run.py`, `-I`, `cwd` is the program's folder), Windows' own by `system_program`. Foreign words only after `--`, in the environment or through stdin |
 | Loads code by a name | `extras.py`, `run.py`, `shim.py`, `updating.py` | The name comes from a fixed list or the program itself |
 | Goes online | `voice.py`, `sarvam.py`, `fetch.py`, `checkup.py` | `https`, a fixed address, nothing that is said with `local_voice` on; a look for a newer version only when it was asked for or `update_check` is on, with nothing about the user in it; a model only with its fingerprint; words only through `telling.for_voice` or fixed sentences |
-| Presses keys | `window.py`, `box.py` | Asked just before: right window, no open question, a real recording. Text only in private mode |
+| Asks for a key | `talk_key.py` | One key that you chose, by `RegisterHotKey`, so nothing else that you type is seen; never one that answers a question. It says nothing about who speaks |
+| Presses keys | `window.py`, `box.py` | Asked just before: right window, no open question, a real recording. Text only in private mode, one sign and Ctrl+U for your own waiting words, and into the window of a project that you named: only into an empty box, sent only when all of it was read there |
 | Opens the microphone | `listener.py` | Not while off or paused, and closed again on every way out |
 | Reads arrays | `backup.py`, `speaker.py`, `voice.py`, `wake.py` | `allow_pickle` stays off, else a file is a program |
 | Changes Windows' settings | `shim.py`, `startup.py` | Only its own entries, and a trial only in its own place |

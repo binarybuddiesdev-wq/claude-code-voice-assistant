@@ -22,7 +22,7 @@ import importlib
 
 from friday import state
 
-EXTRAS = 'notes', 'heard', 'style', 'memory', 'diary', 'sorting', 'small_talk'   # in this order: it is also the order of the texts for Claude
+EXTRAS = 'notes', 'heard', 'style', 'memory', 'diary', 'morning', 'sorting', 'own_commands', 'how_far', 'projects', 'small_talk'   # in this order: it is also the order of the texts for Claude
 
 
 def _call(name, event, details):

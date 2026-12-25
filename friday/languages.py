@@ -66,6 +66,19 @@ LANGUAGES = {
         'learn_answer': 'ఇప్పుడు answers నేర్చుకుంటాను. ప్రతి tone తర్వాత {name} అని చెప్పండి, {times} సార్లు.',
         'answers_learned': 'అయిపోయింది! ఇక చిన్న permissions కి నోటితో answer చెప్పవచ్చు.',
         'answers_alike': 'ఆ రెండు answers ఒకేలా వినిపించాయి. వేరే మాటలతో మళ్ళీ try చేద్దాం.',
+        'kept_for_you': 'అది మీరేనా అని సరిగ్గా తెలియలేదు. మీ మాటలు box లో ఉన్నాయి: Enter నొక్కితే వెళ్తాయి, లేదా మళ్ళీ పిలిచి చెప్పండి.',
+        'handed_over': 'సరే, ఆ project కి చెప్పేశాను.',
+        'not_handed_over': 'ఆ window కి చెప్పలేకపోయాను. అక్కడ ఏదైనా question గానీ, రాసినది గానీ ఉందేమో చూడండి.',
+        'project_not_open': 'ఆ project ఎక్కడ open అయి ఉందో తెలియలేదు, అందుకే ఏమీ పంపలేదు. ఆ window లో ఒకసారి ఏదైనా అడిగితే గుర్తుపెట్టుకుంటాను.',
+        'project_twice': 'ఆ project రెండు windows లో open అయి ఉంది, అందుకే ఏమీ పంపలేదు. కావలసిన window లోనే చెప్పండి.',
+        'doing_looking': 'ఇప్పుడు files చూస్తున్నాను.',
+        'doing_changing': 'ఇప్పుడు files మారుస్తున్నాను.',
+        'doing_testing': 'ఇప్పుడు tests run అవుతున్నాయి.',
+        'doing_running': 'ఇప్పుడు ఒక command run అవుతోంది.',
+        'doing_searching': 'ఇప్పుడు internet లో వెతుకుతున్నాను.',
+        'doing_thinking': 'ఇప్పుడు దాని గురించి ఆలోచిస్తున్నాను.',
+        'since': 'మొదలుపెట్టి {minutes} నిమిషాలు అయింది.',
+        'just_started': 'ఇప్పుడే మొదలుపెట్టాను.',
     },
     'english': {
         'voices': {'ava': 'en-US-AvaNeural', 'andrew': 'en-US-AndrewNeural', 'emma': 'en-US-EmmaNeural',
@@ -133,6 +146,19 @@ LANGUAGES = {
         'learn_answer': 'Let me learn your answers. After each tone, say {name}. {times} times in all.',
         'answers_learned': 'All done! You can answer small permission questions by voice now.',
         'answers_alike': 'Those two answers sounded too much alike. Let us try again with different words.',
+        'kept_for_you': "I wasn't sure that was you. Your words are in the box: press Enter to send them, or call me and say it again.",
+        'handed_over': 'Okay, I passed it on to that project.',
+        'not_handed_over': "I couldn't pass it on to that window. Maybe a question is open there, or something is written in its box.",
+        'project_not_open': "I don't know where that project is open, so I sent nothing. Ask anything in its window once, and I'll remember it.",
+        'project_twice': 'That project is open in two windows, so I sent nothing. Please say it in the one you mean.',
+        'doing_looking': "I'm looking through the files right now.",
+        'doing_changing': "I'm changing files right now.",
+        'doing_testing': 'The tests are running right now.',
+        'doing_running': 'A command is running right now.',
+        'doing_searching': "I'm searching the internet right now.",
+        'doing_thinking': "I'm thinking it through right now.",
+        'since': "It's been {minutes} minutes so far.",
+        'just_started': 'I only just started.',
     },
     'hindi': {
         'voices': {'swara': 'hi-IN-SwaraNeural', 'madhur': 'hi-IN-MadhurNeural'},
@@ -195,6 +221,19 @@ LANGUAGES = {
         'learn_answer': 'मैं आपके answers सीखूँगी। हर tone के बाद {name} बोलिए, कुल {times} बार।',
         'answers_learned': 'हो गया! अब छोटी permissions का जवाब बोलकर दे सकते हैं।',
         'answers_alike': 'दोनों answers एक जैसे लगे। दूसरे शब्दों से फिर try करते हैं।',
+        'kept_for_you': 'पक्का नहीं था कि वो आप ही थे। आपकी बात box में है: Enter दबाइए तो चली जाएगी, या मुझे बुलाकर फिर से बोलिए।',
+        'handed_over': 'ठीक है, उस project को बता दिया।',
+        'not_handed_over': 'उस window तक बात नहीं पहुँची। शायद वहाँ कोई question खुला है, या box में कुछ लिखा है।',
+        'project_not_open': 'पता नहीं वो project कहाँ open है, इसलिए कुछ नहीं भेजा। उस window में एक बार कुछ पूछ लीजिए, फिर याद रहेगा।',
+        'project_twice': 'वो project दो windows में open है, इसलिए कुछ नहीं भेजा। जिस window में चाहिए, वहीं बोलिए।',
+        'doing_looking': 'अभी files देखी जा रही हैं।',
+        'doing_changing': 'अभी files बदली जा रही हैं।',
+        'doing_testing': 'अभी tests चल रहे हैं।',
+        'doing_running': 'अभी एक command चल रही है।',
+        'doing_searching': 'अभी internet पर search चल रही है।',
+        'doing_thinking': 'अभी इसी पर सोच-विचार चल रहा है।',
+        'since': 'शुरू हुए {minutes} मिनट हो गए।',
+        'just_started': 'अभी-अभी शुरू किया है।',
     },
     'tamil': {
         'voices': {'pallavi': 'ta-IN-PallaviNeural', 'valluvar': 'ta-IN-ValluvarNeural'},
@@ -257,6 +296,19 @@ LANGUAGES = {
         'learn_answer': 'உங்க answers கத்துக்கிறேன். ஒவ்வொரு tone-க்கும் பிறகு {name} என்று சொல்லுங்க, {times} முறை.',
         'answers_learned': 'முடிஞ்சது! சின்ன permissions-க்கு இனி பேசியே பதில் சொல்லலாம்.',
         'answers_alike': 'ரெண்டு answers-உம் ஒரே மாதிரி கேட்டது. வேற வார்த்தைகளோட மறுபடியும் try பண்ணலாம்.',
+        'kept_for_you': 'அது நீங்கதானான்னு சரியா தெரியலை. நீங்க சொன்னது box-ல இருக்கு: Enter அழுத்தினா போயிடும், இல்லைன்னா கூப்பிட்டு மறுபடி சொல்லுங்க.',
+        'handed_over': 'சரி, அந்த project-கிட்ட சொல்லிட்டேன்.',
+        'not_handed_over': 'அந்த window-க்கு சொல்ல முடியலை. அங்க ஏதாவது question open-ஆ இருக்கா, box-ல ஏதாவது எழுதியிருக்கான்னு பாருங்க.',
+        'project_not_open': 'அந்த project எங்க open-ஆ இருக்குன்னு தெரியலை, அதனால எதுவும் அனுப்பலை. அந்த window-ல ஒரு தடவை ஏதாவது கேளுங்க, ஞாபகம் வச்சுக்கறேன்.',
+        'project_twice': 'அந்த project ரெண்டு windows-ல open-ஆ இருக்கு, அதனால எதுவும் அனுப்பலை. வேண்டிய window-லயே சொல்லுங்க.',
+        'doing_looking': 'இப்போ files பார்த்துட்டு இருக்கேன்.',
+        'doing_changing': 'இப்போ files மாத்திட்டு இருக்கேன்.',
+        'doing_testing': 'இப்போ tests ஓடிட்டு இருக்கு.',
+        'doing_running': 'இப்போ ஒரு command ஓடிட்டு இருக்கு.',
+        'doing_searching': 'இப்போ internet-ல தேடிட்டு இருக்கேன்.',
+        'doing_thinking': 'இப்போ அதைப் பத்தி யோசிச்சுட்டு இருக்கேன்.',
+        'since': 'ஆரம்பிச்சு {minutes} நிமிஷம் ஆச்சு.',
+        'just_started': 'இப்பதான் ஆரம்பிச்சேன்.',
     },
     'kannada': {
         'voices': {'sapna': 'kn-IN-SapnaNeural', 'gagan': 'kn-IN-GaganNeural'},
@@ -319,6 +371,19 @@ LANGUAGES = {
         'learn_answer': 'ನಿಮ್ಮ answers ಕಲಿಯುತ್ತೇನೆ. ಪ್ರತಿ tone ಆದ ಮೇಲೆ {name} ಅಂತ ಹೇಳಿ, {times} ಸಲ.',
         'answers_learned': 'ಆಯ್ತು! ಚಿಕ್ಕ permissions ಗೆ ಈಗ ಮಾತಾಡಿ ಉತ್ತರ ಕೊಡಬಹುದು.',
         'answers_alike': 'ಎರಡೂ answers ಒಂದೇ ತರ ಕೇಳಿಸಿತು. ಬೇರೆ ಪದಗಳಿಂದ ಮತ್ತೆ try ಮಾಡೋಣ.',
+        'kept_for_you': 'ಅದು ನೀವೇನಾ ಅಂತ ಸರಿಯಾಗಿ ಗೊತ್ತಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಮಾತು box ನಲ್ಲಿದೆ: Enter ಒತ್ತಿದ್ರೆ ಹೋಗುತ್ತೆ, ಇಲ್ಲಾಂದ್ರೆ ಕರೆದು ಮತ್ತೆ ಹೇಳಿ.',
+        'handed_over': 'ಸರಿ, ಆ project ಗೆ ಹೇಳಿದ್ದೀನಿ.',
+        'not_handed_over': 'ಆ window ಗೆ ಹೇಳೋಕೆ ಆಗಲಿಲ್ಲ. ಅಲ್ಲಿ ಯಾವುದಾದರೂ question open ಇದೆಯಾ, box ನಲ್ಲಿ ಏನಾದರೂ ಬರೆದಿದೆಯಾ ನೋಡಿ.',
+        'project_not_open': 'ಆ project ಎಲ್ಲಿ open ಇದೆ ಅಂತ ಗೊತ್ತಿಲ್ಲ, ಅದಕ್ಕೆ ಏನೂ ಕಳಿಸಲಿಲ್ಲ. ಆ window ನಲ್ಲಿ ಒಂದು ಸಲ ಏನಾದರೂ ಕೇಳಿ, ನೆನಪಿಟ್ಕೋತೀನಿ.',
+        'project_twice': 'ಆ project ಎರಡು windows ನಲ್ಲಿ open ಇದೆ, ಅದಕ್ಕೆ ಏನೂ ಕಳಿಸಲಿಲ್ಲ. ಬೇಕಾದ window ನಲ್ಲೇ ಹೇಳಿ.',
+        'doing_looking': 'ಈಗ files ನೋಡ್ತಿದ್ದೀನಿ.',
+        'doing_changing': 'ಈಗ files ಬದಲಾಯಿಸ್ತಿದ್ದೀನಿ.',
+        'doing_testing': 'ಈಗ tests run ಆಗ್ತಿವೆ.',
+        'doing_running': 'ಈಗ ಒಂದು command run ಆಗ್ತಿದೆ.',
+        'doing_searching': 'ಈಗ internet ನಲ್ಲಿ ಹುಡುಕ್ತಿದ್ದೀನಿ.',
+        'doing_thinking': 'ಈಗ ಅದರ ಬಗ್ಗೆ ಯೋಚಿಸ್ತಿದ್ದೀನಿ.',
+        'since': 'ಶುರು ಮಾಡಿ {minutes} ನಿಮಿಷ ಆಯ್ತು.',
+        'just_started': 'ಈಗಷ್ಟೇ ಶುರು ಮಾಡಿದೆ.',
     },
 }
 MEN = {'mohan', 'tarun', 'andrew', 'brian', 'prabhat', 'madhur', 'valluvar', 'gagan', 'leo'}   # the other voices are women
@@ -326,7 +391,7 @@ MEN = {'mohan', 'tarun', 'andrew', 'brian', 'prabhat', 'madhur', 'valluvar', 'ga
 OTHERS = {'bengali': ('bn-IN-TanishaaNeural', 'bn-IN-BashkarNeural'), 'gujarati': ('gu-IN-DhwaniNeural', 'gu-IN-NiranjanNeural'), 'malayalam': ('ml-IN-SobhanaNeural', 'ml-IN-MidhunNeural'),
           'arabic': ('ar-SA-ZariyahNeural', 'ar-SA-HamedNeural'), 'russian': ('ru-RU-SvetlanaNeural', 'ru-RU-DmitryNeural'), 'japanese': ('ja-JP-NanamiNeural', 'ja-JP-KeitaNeural'),
           'korean': ('ko-KR-SunHiNeural', 'ko-KR-InJoonNeural'), 'chinese': ('zh-CN-XiaoxiaoNeural', 'zh-CN-YunxiNeural'), 'european': ('en-US-AvaMultilingualNeural', 'en-US-AndrewMultilingualNeural')}
-FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'box_not_empty', 'settings_mended', 'open_claude',
+FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'box_not_empty', 'kept_for_you', 'handed_over', 'not_handed_over', 'project_not_open', 'project_twice', 'settings_mended', 'open_claude',
          'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'cancelled', 'nothing_to_cancel', 'snoozed', 'nothing_to_snooze', 'may_look', 'may_look_outside', 'may_search', 'may_edit', 'may_run')
 
 # What you can say to the assistant itself. Only a message that is nothing but one of these counts; the rest goes to Claude.
@@ -357,11 +422,16 @@ COMMANDS = {
 }
 
 
-def command_in(text, names=()):
-    """The command this message is, or None. `names` are what you call the assistant: they may be part of it."""
+def plain(text, names=()):
+    """A message without signs, polite words and what you call the assistant, for comparing whole sentences."""
     words = re.sub(r'[^\w\s\u0900-\u0d7f]', ' ', str(text).lower()).split()
     polite = {'please', 'friday', 'hey', 'okay', 'ok', *' '.join(names).lower().split()}
-    said = ' '.join(word for word in words if word not in polite)
+    return ' '.join(word for word in words if word not in polite)
+
+
+def command_in(text, names=()):
+    """The command this message is, or None. `names` are what you call the assistant: they may be part of it."""
+    said = plain(text, names)
     return next((command for command, ways in COMMANDS.items() if said in ways), None)
 
 

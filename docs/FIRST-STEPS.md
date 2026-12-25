@@ -55,6 +55,8 @@ Later: the app's People page, **Learn again**, or `friday me`. Do that with a ne
 | "Remind me in ten minutes to drink water" | Reminders |
 | "Speak slower", "repeat that" | Orders to the assistant itself |
 | "Cancel that" | Claude stops |
+| "How far are you?", while Claude works | You hear it, and the work goes on |
+| "Good morning" | What was finished last, and what comes today |
 | "Turn off" | The microphone closes, and stays closed until you turn it on |
 
 Your language for the answers: `friday language telugu` (or hindi, tamil, kannada, english), or the app's Voice page.
@@ -64,6 +66,8 @@ Your language for the answers: `friday language telugu` (or hindi, tamil, kannad
 - `friday answers`: it learns your "Yes, allow it" and "No, stop there" for small permission questions.
 - `friday friend "Ravi"`: another person talks for 20 seconds, then it knows them, too.
 - `friday group on`: several people talk to it together.
+- A key instead of the name: the app's Listening page, **Also listen when I press a key**.
+- Short commands of your own, such as "ship it": the app's People page.
 
 ## What it learns by itself
 
@@ -75,7 +79,7 @@ and delete what it knows on the People page.
 | What happens | Do this |
 |---|---|
 | It does not wake up | Call once more. Then the app's Help page: **That was me** |
-| A low tone, nothing sent | It was not sure that it was you. Say a whole sentence, or press **That was me** on the Help page; if it happens often, `friday me` |
+| A low tone, nothing sent | It was not sure that it was you. Are your words in the input box? Enter sends them. Otherwise say a whole sentence, or press **That was me** on the Help page; if it happens often, `friday me` |
 | It sends too early | Just go on talking. It notices, and waits longer from then on |
 | Wrong words | Tell Claude what you said: "not X, I said Y" |
 

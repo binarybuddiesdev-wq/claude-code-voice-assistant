@@ -48,7 +48,10 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Open the app:** press the Windows key, type the name you gave it, press Enter. Every setting is there. Closing it does not stop the assistant.
 - **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. The assistant sends your message when you
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
+- **No name, if you like:** switch on a key of your choice on the Listening page, and press it instead. The name goes on working.
 - **Talk while Claude is working:** you need not wait. The assistant asks Claude to read your message at once, and says so when an answer takes long.
+- **"How far are you?"** is answered at once, and the work goes on. **"Tell the shop project to run the tests"** goes to the window of that project. **"Good morning"** sums up where you stopped.
+- **Your own commands:** "ship it" can mean "run the tests, then show me the changes". Add them on the People page.
 - **Talk about anything meanwhile:** a joke, your day, the weather or "remind me at five" is answered aloud beside your project. It never gets into the conversation there, and the work goes on. It learns from you what belongs where.
 - **It remembers:** what you talk about, in every project, stays on your computer. Tell it about your day or a decision here, and it knows it in another project next week. "What did we talk about yesterday?" works, too.
 - **It has a character:** it jokes, is glad or sorry with you, fits its tone to yours, and the voice follows. It speaks the language you chose, whichever one you use yourself.
@@ -61,9 +64,9 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
   the assistant stays off, also after a restart, until you press **Turn on** or run `friday on`.
   Meanwhile Claude Code's own voice key works your way again, for example hold Space and speak.
-- **It did not hear you:** press "That was me" on the app's Help page, and it learns how you called, or how you sounded in a message that it did not send.
+- **It did not hear you:** press "That was me" on the app's Help page, and it learns how you called, or how you sounded in a message that it did not send. Your words then wait in the input box, and Enter sends them.
 - **A newer version:** the Help page, "Check for updates", or `friday update`. Your names, voices and settings stay.
-- **Something is wrong:** the Help page, or `friday check`, looks at every part and says what to do. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+- **Something is wrong:** the Help page, or `friday check`, looks at every part and says what to do. "Write a report" there makes a text without anything private for whoever helps you. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## The guides
 

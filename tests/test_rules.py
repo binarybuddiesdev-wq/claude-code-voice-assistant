@@ -92,10 +92,11 @@ class Errors(unittest.TestCase):
 
 # Every place where a mistake can do harm. A new file here needs the review of friday-security first; that skill lists them, too.
 DOORS = {
-    'starts a program': (r'subprocess\.(Popen|run|call|check_\w+|get\w+)\(|os\.(startfile|system|popen|exec\w*|spawn\w*)\(|ShellExecute|CreateProcess', 'app box claude_settings cli hook identity listener notes run small_talk speaking swap updating upkeep'),
+    'starts a program': (r'subprocess\.(Popen|run|call|check_\w+|get\w+)\(|os\.(startfile|system|popen|exec\w*|spawn\w*)\(|ShellExecute|CreateProcess', 'app box claude_settings cli hook identity listener notes projects run small_talk speaking swap updating upkeep'),
     'loads code by a name': (r'\b(import_module|run_module|run_path|exec|eval|__import__)\(', 'extras run shim updating'),
     'goes online': (r'urllib\.request|http\.client|\bsocket\.|edge_tts\.|\brequests\.|websocket', 'checkup fetch sarvam voice'),
     'presses keys': (r'\b(SendInput|keybd_event|WriteConsoleInput\w*|PostMessage\w*)\(', 'box window'),
+    'asks for a key': (r'\b(RegisterHotKey|SetWindowsHook\w*|RegisterRawInputDevices)\(', 'talk_key'),
     'opens the microphone': (r'\w*InputStream\(|sounddevice\.rec\(', 'listener'),
     'reads arrays': (r'np\.load\(', 'backup speaker voice wake'),
     "changes Windows' settings": (r'winreg\.(Set|Create|Delete)\w+\(', 'shim startup'),
