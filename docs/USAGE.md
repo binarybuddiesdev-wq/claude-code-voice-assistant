@@ -39,6 +39,9 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 
 - **Widget (off unless you switch it on: `friday widget on`):** a small window in the corner that shows what the assistant is doing. Drag it anywhere. Its microphone button switches the
   microphone off and on; while the assistant speaks there is a stop button. Click its picture to open the large window.
+- **Its four places:** *Now* says what is going on, with the answer in large words while it is spoken. *Today* has reminders, finished work and the History page. *People* has the People, Names and Permissions pages. *Settings* has Listening, Voice, Privacy, General and Help.
+- **Its colour says what it does:** blue waits for your name, orange listens, violet means that Claude works, green speaks, gold needs a yes or no from you, grey is paused, nearly black is off. The same words stand beside the name at the top.
+- **Little battery:** the glass moves only while there is something to see, and stands still when the assistant is off or paused. "Movement: Calm" (General page) lets it stand still while it waits, too. A slower computer gets a softer picture by itself.
 - **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type the name you gave it, click the
   widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop the assistant.
 - **It goes by the name you give it.** The title, the icon with its first letter, the task bar, the Start menu entry and the messages follow the first
@@ -50,7 +53,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 
 All three close the microphone at once, and the assistant stays off, also after a restart, until you turn it on in the app or with `friday on`:
 
-- the app: **Turn off** on the Home page or under General;
+- the app: **Turn off** on the Now page, or Settings → General;
 - your voice: call it, then say only "turn off" (or "ఆఫ్ అయిపో"). The call has to be in your voice. For these two words after it the assistant is less strict, because so little speech is hard to
   recognise and turning off does no harm. That needs the speech-to-text model on this computer (`friday group on` or `friday private on` loads it; you can switch that off again at once);
 - the command `friday off`.
@@ -85,7 +88,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 - The app's Help page, **Check for updates**, or `friday update --look`: says whether there is a newer finished version, and what is new in it.
 - **Update now**, or `friday update`: gets it, checks that it is the original, and puts it in. The assistant goes on listening until all of it is here. Then it is off for about ten seconds, and the window closes and opens again. After it was started with the command, open the window yourself.
 - It is on again only when it was on before; when it was paused, it is off afterwards. Turning it off or pausing it in these ten seconds counts, too. Names, voices, settings and memory are not touched. When something goes wrong, the version from before comes back.
-- **Check once a day** (the same page, or `friday update-check on`) looks by itself when the app is open. A point beside "Help" then says that there is something new. It is never put in without you.
+- **Check once a day** (the same page, or `friday update-check on`) looks by itself when the app is open. A point beside "Settings" and "Help" then says that there is something new. It is never put in without you.
 - Changes that you made to the program's own files are replaced. A file that the new version does not have is kept in `before-update` in `%USERPROFILE%\.friday-voice`.
 - A copy that you made with Git is updated with Git, see [INSTALL.md](INSTALL.md#update).
 
@@ -139,7 +142,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday voice ava` / `friday speed slower` | Another voice, another speed. The English voices `luna` and `leo` laugh and sigh, and speak on this computer (downloads 123 MB once) |
 | `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
 | `friday local-voice on` / `off` | Speak only with a voice on this computer (luna or leo in English once you have chosen one of them, otherwise a plainer one); nothing the assistant says goes online. Only Telugu, English and Hindi: in Tamil and Kannada the assistant then stays silent, with two low tones |
-| `friday material carbon` / `movement calm` / `text-size large` / `corner left` | How the window and the widget look |
+| `friday movement calm` / `text-size large` / `corner left` | How the window and the widget look. The three looks of before (`friday material`) are gone: the colour now shows what the assistant does |
 | `friday protect` | Let no other account on this computer change the assistant's program files, administrators excepted (done by the installer) |
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |

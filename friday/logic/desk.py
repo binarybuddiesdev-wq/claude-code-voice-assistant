@@ -17,6 +17,7 @@ from friday.rules.languages import about_voice, LANGUAGES
 __all__ = 'app_name', 'Asked', 'icon', 'picture', 'taskbar_id', 'tell_taskbar', 'Work'
 RECORDINGS = {'name', 'also', 'friend', 'me', 'answers'}
 LONGEST_NAME = 40
+LONGEST_LINE, JUST_SAID = 400, 20   # letters; seconds between writing a line and its first sound, a slow voice service included
 
 
 # What the page shows
@@ -108,6 +109,13 @@ class Asked:
 
     def repeat(self):
         state.queue_speech(command='repeat')
+
+    def said(self):
+        """The line that is being spoken, or '' when what is spoken is not an answer. The same words that you hear, so nothing that was held back."""
+        try:
+            return state.LAST.read_text(encoding='utf-8')[:LONGEST_LINE] if time.time() - state.LAST.stat().st_mtime < JUST_SAID else ''
+        except (OSError, ValueError):
+            return ''
 
     def sample(self, language, voice):
         """An example of a voice, as text that the page can play."""

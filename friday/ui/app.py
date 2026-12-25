@@ -20,7 +20,7 @@ BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-network
            '--disable-domain-reliability --no-pings --autoplay-policy=no-user-gesture-required')
 WIDGET = 344, 176
 EDGE = 20
-COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
+SKY = {'off': '#16181d', 'waiting': '#081b45', 'listening': '#4a0a2c', 'thinking': '#101c58', 'speaking': '#04323c', 'asking': '#42260a', 'paused': '#141c30'}   # the title bar goes on from the page, see MOODS in scene.js
 user32 = ctypes.windll.user32
 
 
@@ -67,7 +67,7 @@ class App(desk.Work):
     def create(self, name):
         import webview
         config = desk.seen_as()
-        colour, details = COLOURS[config['material']], {}
+        colour, details = SKY[self._live()[0]], {}
         if name == 'widget':
             details = {'width': WIDGET[0], 'height': WIDGET[1], 'frameless': True, 'easy_drag': False, 'on_top': config['on_top'], 'focus': False,
                        'resizable': False, 'min_size': WIDGET, 'x': -3000, 'y': 0}
@@ -113,7 +113,7 @@ class App(desk.Work):
             user32.SetWindowLongW(wintypes.HWND(handle), -20, user32.GetWindowLongW(wintypes.HWND(handle), -20) | 0x08000000 | 0x80)  # takes no focus, not in the task bar
             _dwm(handle, 33, 2)   # round corners
             self.place()
-        self.paint()
+        self.paint(self._live()[0])
 
     def name(self, window):
         """Title, icon and task bar go by the name you gave."""
@@ -126,12 +126,11 @@ class App(desk.Work):
             user32.SendMessageW(wintypes.HWND(handle), 0x80, size, wintypes.LPARAM(load(None, str(desk.icon(name)), 1, pixels, pixels, 0x10)))
         desk.tell_taskbar(handle, name)
 
-    def paint(self):
-        colour = COLOURS[desk.seen_as()['material']]
+    def paint(self, mood):
         if window := self.windows.get('window'):
-            red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+            red, green, blue = (int(SKY[mood][i:i + 2], 16) for i in (1, 3, 5))
             _dwm(_handle(window), 35, red | green << 8 | blue << 16)
-            _dwm(_handle(window), 36, 0x20100D if colour == COLOURS['paper'] else 0xFFFFFF)
+            _dwm(_handle(window), 36, 0xFFFFFF)
 
     def place(self):
         window, config, area = self.windows.get('widget'), desk.seen_as(), _screen()
@@ -193,6 +192,8 @@ class App(desk.Work):
     def look(self):
         now = self._live()
         if now != self.shown:
+            if self.shown and now[0] != self.shown[0]:
+                self.paint(now[0])
             self.shown = now
             self.tell('live', *now)
         self.step_aside()
@@ -222,7 +223,6 @@ class App(desk.Work):
         looks, changed, before = self.looked()
         if changed:
             self.tell('picture', looks)
-            self.paint()
             if before and before.get('name') != looks.get('name'):
                 for window in list(self.windows.values()):
                     if window.events.shown.is_set():

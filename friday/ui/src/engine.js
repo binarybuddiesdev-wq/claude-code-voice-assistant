@@ -1,0 +1,216 @@
+// The voice engine: 168 blades of glass in a sky that changes with what happens. Built into ../engine.js, see docs/HOW-IT-WORKS.md.
+// It knows nothing of the page. The page tells it a state, a place, how loud it is, and when to draw.
+import * as T from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
+
+// For each state the top of the sky and its horizon, two lamps, the glow, and how fast the rings turn
+const STATES = {
+  waiting: [['#081b45', '#5f8bd0'], ['#ffffff', '#8fb8ff'], '#dbe9ff', .05],
+  listening: [['#4a0a2c', '#f0744a'], ['#ffd9b0', '#ff4f86'], '#ffb27a', .09],
+  thinking: [['#101c58', '#8f74ec'], ['#c9e2ff', '#7d6bff'], '#a9c0ff', .55],
+  speaking: [['#04323c', '#3fc9a6'], ['#f2ffe9', '#2fd6c4'], '#b9ffe4', .14],
+  asking: [['#42260a', '#dba03f'], ['#fff2cf', '#ffb648'], '#ffdf9e', .05],
+  paused: [['#141c30', '#66758f'], ['#c3cedf', '#7f8ea8'], '#8794ab', 0],
+  off: [['#16181d', '#4a4f59'], ['#8b93a1', '#5a616e'], '#3a3f48', 0],
+};
+const RESTING = ['paused', 'off'];
+const PAST = 512, SECOND = 60;   // the last eight seconds of the voice, sixty times a second
+const color = hex => new T.Color(hex), vector = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+const bumps = p => Math.sin(p.x * 3.1 + 1) * Math.cos(p.y * 2.7 + 2) + .6 * Math.sin(p.z * 4.3 + p.x * 2) + .4 * Math.cos(p.y * 6.1 - p.z * 3);
+
+const SKY = `uniform vec3 a,b,g;uniform float t,e;
+vec3 sky(vec3 p){float w=.05*sin(p.x*3.+t*.12)+.035*sin(p.x*7.-t*.09+p.z*4.);float h=smoothstep(.34,-.3,p.y+w);vec3 c=mix(a,b,pow(h,1.6));float d=distance(p,normalize(vec3(.16,-.02,-1.)));return c+g*(.32+.35*e)*exp(-d*d*16.);}`;
+// Glass without drawing the scene twice: the way of the light is worked out for red, green and blue alone, through the blade into the sky and into the lamps of a photo studio.
+const GLASS_POINT = `attribute float amp;varying vec3 n,v;varying float y,m;
+void main(){mat4 k=modelMatrix*instanceMatrix;vec4 w=k*vec4(position,1.);mat3 q=mat3(instanceMatrix);n=mat3(modelMatrix)*(q*(normal/vec3(dot(q[0],q[0]),dot(q[1],q[1]),dot(q[2],q[2]))));v=w.xyz-cameraPosition;y=position.y;m=amp;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const GLASS_LIGHT = SKY + `uniform vec3 l1,l2;uniform float on;varying vec3 n,v;varying float y,m;
+float box(vec3 d,vec3 at,vec3 up,vec2 s,float soft){vec3 z=normalize(at),x=normalize(cross(up,z)),q=vec3(dot(d,x),dot(d,cross(z,x)),dot(d,z));vec2 p=abs(q.xy/max(q.z,.05))-s;return q.z>0.?smoothstep(soft,-soft,max(p.x,p.y)):0.;}
+vec3 studio(vec3 d){float c=cos(t*.1),s=sin(t*.1);d.xz=mat2(c,s,-s,c)*d.xz;return l1*(3.4*box(d,vec3(-.8,.5,.5),vec3(0,1,0),vec2(.16,1.1),.05)+2.4*box(d,vec3(.1,1.,.25),vec3(0,0,1),vec2(.9,.16),.05)+1.7*box(d,vec3(.3,.2,-1.),vec3(0,1,0),vec2(.05,1.3),.03))+l2*(2.6*box(d,vec3(.9,-.1,.4),vec3(0,1,0),vec2(.22,.8),.12)+1.2*box(d,vec3(-.3,-1.,.3),vec3(0,0,1),vec2(1.2,.2),.1));}
+void main(){vec3 V=normalize(v),K=normalize(n);if(dot(K,V)>0.)K=-K;float c=-dot(K,V),f=.04+.96*pow(1.-c,5.);vec3 o;
+for(int i=0;i<3;i++){float ior=1.34+.075*float(i);vec3 q=refract(V,K,1./ior);q=normalize(q-K*.34*(1.-c));vec3 x=sky(q);x=pow(x,vec3(1.45))*1.12+studio(q)*.6;o[i]=x[i];}
+vec3 film=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+c*1.5+y*.35));o*=mix(vec3(1.),.5+1.05*film,.5*(1.-c));o*=1.-.42*pow(1.-c,2.);
+o+=(sky(reflect(V,K))*.8+studio(reflect(V,K)))*f*on+studio(reflect(V,K))*.2*on;o+=g*m*(1.5*exp(-y*3.4)+.12)*on;gl_FragColor=vec4(o,1.);}`;
+const DUST_POINT = `attribute vec4 s;uniform float t,e,px,f;varying float v;
+vec3 n(vec3 p){return vec3(sin(p.y*1.7+t*.31)+cos(p.z*2.3-t*.23),sin(p.z*1.9-t*.27)+cos(p.x*2.1+t*.19),sin(p.x*1.6+t*.21)+cos(p.y*2.7-t*.33));}
+void main(){float a=s.x*6.2832+t*(.05+.16*s.z),r=mix(1.1,4.8,pow(s.y,1.7));vec3 p=vec3(cos(a)*r,sin(a)*r,(s.w-.5)*(1.+r*.8));p+=n(p*.8)*.3*(1.+e*1.6);p+=n(p*2.1+4.)*.09;p*=1.+(1.-f)*1.4;
+vec4 q=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;v=(.25+.75*s.z)*(.35+e*.9)*smoothstep(5.4,1.6,r);gl_PointSize=px*(8.+26.*pow(s.w,6.))/-q.z;}`;
+const LENS = `uniform sampler2D tDiffuse;uniform float k,t;varying vec2 u;
+void main(){vec2 d=u-.5;float r=dot(d,d);vec2 o=d*r*(.012+k*.04);vec3 c=vec3(texture2D(tDiffuse,u-o).r,texture2D(tDiffuse,u).g,texture2D(tDiffuse,u+o).b);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+mod(t*60.,64.)*5.588,vec2(.06711056,.00583715))));c+=(n-.5)*.022;c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.16);c*=1.-r*.5;gl_FragColor=vec4(c,1.);}`;
+
+function blade() {   // twisted like that of a turbine
+  const outline = new T.Shape, w = .3, h = .03;
+  outline.moveTo(-w, 0); outline.quadraticCurveTo(-w, h, -w * .6, h); outline.quadraticCurveTo(w * .3, h * 1.25, w, 0); outline.quadraticCurveTo(w * .3, -h * .5, -w * .6, -h); outline.quadraticCurveTo(-w, -h, -w, 0);
+  const shape = new T.ExtrudeGeometry(outline, {depth: 1, steps: 12, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 2, curveSegments: 6});
+  shape.rotateX(-Math.PI / 2);
+  const p = shape.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), a = y * .75, x = p.getX(i) * (1 - .35 * y * y), z = p.getZ(i);
+    p.setXYZ(i, x * Math.cos(a) - z * Math.sin(a), y, x * Math.sin(a) + z * Math.cos(a));
+  }
+  return toCreasedNormals(shape, .7);
+}
+
+// How the blades stand in each place. `u` is 0 to 1 along them, and each one shows another moment of the voice: o = where, upwards, facing, how long, how wide, how bright
+const PLACES = {
+  now(e, i, u, o) {   // two rings that turn against each other; the newest sound is at the bottom and runs up both sides
+    const odd = i % 2, a = Math.PI / 2 + u * 2 * Math.PI + e.turned[odd], along = ((a / 2 / Math.PI - .25) % 1 + 1) % 1, amp = e.past(1 - Math.abs(2 * along - 1));
+    const open = e.state == 'speaking' ? .55 : e.state == 'thinking' ? .12 : .24, z = (odd ? .17 : -.17) * (e.state == 'thinking' ? 1.9 : 1), c = Math.cos(a), s = Math.sin(a), r = .92 + (odd ? .1 : 0);
+    const shut = RESTING.includes(e.state) ? 1.35 : .85 - amp * .5;
+    o.at.set(c * r, s * r, z); o.up.set(c * Math.cos(open), s * Math.cos(open), Math.sin(open) * (odd ? 1 : .35)).normalize(); o.face.set(-s * Math.sin(shut), c * Math.sin(shut), Math.cos(shut));
+    o.long = .62 + (odd ? .1 : .3) + amp * .62; o.wide = 1 - amp * .25; o.glow = amp;
+  },
+  today(e, i, u, o) {   // a skyline: the day as a row that goes into the distance
+    const day = Math.max(0, Math.sin(u * 9.4 + .2) * .5 + Math.sin(u * 23) * .24 + Math.sin(u * 51) * .12 + .34) ** 1.3, amp = e.past(u * .9);
+    o.at.set(u * 8.2 - .55, -1.25, 1.3 - u * 7.5); o.up.set(0, 1, 0); o.face.set(.86, 0, .5).normalize(); o.long = .12 + day * 2.1 + amp * .5; o.wide = .95; o.glow = day * .05 + amp * .8;
+  },
+  people(e, i, u, o) {   // a burst, uneven like the numbers of a voice
+    const y = 1 - 2 * (i + .5) / e.count, r = Math.sqrt(1 - y * y), a = i * 2.39996 + e.time * .08;
+    o.up.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    const own = Math.abs(bumps(o.up)), amp = e.past(.5 - .5 * y);
+    o.at.copy(o.up).multiplyScalar(.62); o.face.set(-Math.sin(a), .4, Math.cos(a)); o.long = .5 + own * .42 + amp * .45; o.wide = .36; o.glow = own * .12 + amp;
+  },
+  settings(e, i, u, o) {   // the inside of the engine, drawn out into a spiral
+    const a = u * Math.PI * 7 + e.time * .12, r = .7 + u * .75, amp = e.past(u * .8);
+    o.at.set(Math.cos(a) * r, Math.sin(a) * r, (u - .5) * 6.4); o.up.set(Math.cos(a), Math.sin(a), -.5).normalize(); o.face.set(-Math.sin(a) * .5, Math.cos(a) * .5, 1); o.long = .55 + amp * .7; o.wide = 1.05; o.glow = .06 + amp;
+  },
+};
+const EYES = {   // where the camera is, and what it looks at
+  now: [vector(-1.4, .35, 9), vector(-1.16, -.06, 0)], today: [vector(0, .55, 8.6), vector(-1, -.1, 0)], people: [vector(-1.4, .7, 7.2), vector(-1.25, 0, 0)], settings: [vector(-4.6, 1.9, 7.2), vector(-1.7, .1, 0)],
+  small: [vector(0, .1, 9.4), vector(0, -.78, 0)],
+};
+const slot = () => ({at: vector(), up: vector(), face: vector(), long: 1, wide: 1, glow: 0});
+
+class Engine {
+  constructor(canvas, {count = 168, dust = 6000, small = false, sharpest = 1.6} = {}) {
+    Object.assign(this, {count, small, sharpest, state: 'off', place: 'now', before: 'now', flip: 1, born: 0, time: 0, level: 0, energy: 0, soft: 0, since: 0, turned: [0, 0], heard: new Float32Array(PAST), head: 0, rest: 0, calm: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, lit: .12});
+    this.lean = vector(); this.leaning = vector();
+    const [air, lamps, glow] = STATES.off;
+    this.mix = {a: color(air[0]), b: color(air[1]), l1: color(lamps[0]), l2: color(lamps[1]), g: color(glow)};
+    this.renderer = new T.WebGLRenderer({canvas, antialias: false, powerPreference: small ? 'low-power' : 'high-performance'});
+    this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
+    this.scene = new T.Scene; this.camera = new T.PerspectiveCamera(30, 1, .1, 80);
+    this.eye = (this.small ? EYES.small : EYES.now)[0].clone(); this.aim = (this.small ? EYES.small : EYES.now)[1].clone();
+    this.build(dust); this.lenses();
+    [this.one, this.two, this.qa, this.qb, this.m, this.side, this.scale, this.spot, this.tint] = [slot(), slot(), new T.Quaternion, new T.Quaternion, new T.Matrix4, vector(), vector(), vector(), new T.Color];
+  }
+  build(dust) {
+    const {mix, count} = this, air = this.air = {a: {value: mix.a}, b: {value: mix.b}, g: {value: mix.g}, t: {value: 0}, e: {value: 0}};
+    this.scene.add(new T.Mesh(new T.SphereGeometry(40, 48, 32), new T.ShaderMaterial({side: T.BackSide, depthWrite: false, uniforms: air,
+      vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 p;${SKY}void main(){gl_FragColor=vec4(sky(normalize(p)),1.);}`})));
+    const shape = blade(); this.glow = new T.InstancedBufferAttribute(new Float32Array(count), 1); shape.setAttribute('amp', this.glow);
+    this.glass = new T.ShaderMaterial({side: T.DoubleSide, uniforms: {...air, l1: {value: mix.l1}, l2: {value: mix.l2}, on: {value: .12}}, vertexShader: GLASS_POINT, fragmentShader: GLASS_LIGHT});
+    this.blades = new T.InstancedMesh(shape, this.glass, count);
+    this.cores = new T.InstancedMesh(new T.CapsuleGeometry(.011, 1, 3, 8).translate(0, .5, 0), new T.MeshBasicMaterial({color: '#fff', transparent: true, blending: T.AdditiveBlending, depthWrite: false}), count);
+    const points = this.points = new T.BufferGeometry, seeds = new Float32Array(dust * 4);
+    let seed = 7;
+    for (let i = 0; i < seeds.length; i++) { seed = seed * 16807 % 2147483647; seeds[i] = seed / 2147483647; }
+    points.setAttribute('position', new T.BufferAttribute(new Float32Array(dust * 3), 3)); points.setAttribute('s', new T.BufferAttribute(seeds, 4));
+    this.dust = new T.Points(points, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {t: {value: 0}, e: {value: 0}, c: {value: mix.g}, px: {value: 1}, f: {value: 0}}, vertexShader: DUST_POINT,
+      fragmentShader: 'uniform vec3 c;varying float v;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c,smoothstep(.5,.05,d)*v);}'}));
+    this.blades.frustumCulled = this.cores.frustumCulled = this.dust.frustumCulled = false;
+    this.rig = new T.Group; this.rig.add(this.blades, this.cores, this.dust); this.scene.add(this.rig);
+  }
+  lenses() {
+    this.picture = new EffectComposer(this.renderer, new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: 4}));
+    this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), .3, .7, .95);
+    this.lens = new ShaderPass({uniforms: {tDiffuse: {value: null}, k: {value: 0}, t: {value: 0}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: LENS});
+    for (const pass of [new RenderPass(this.scene, this.camera), this.bloom, new OutputPass, this.lens]) this.picture.addPass(pass);
+  }
+
+  // What the page tells it
+  show(state) { if (STATES[state] && state != this.state) { this.state = state; this.since = 0; this.rest = 0; } }
+  go(place) { if (PLACES[place] && place != this.place) { this.before = this.place; this.place = place; this.flip = 0; this.rest = 0; } }
+  look(x, y) { this.leaning.set(x, y, 0); this.rest = 0; }
+  size(wide, high) {
+    if (wide == this.wide && high == this.high && this.shape == this.slower) return;
+    [this.wide, this.high, this.shape, this.rest] = [wide, high, this.slower, 0];
+    const ratio = Math.min(devicePixelRatio || 1, this.sharpest) * [1, .8, .64, .5][this.slower];
+    this.renderer.setPixelRatio(ratio); this.renderer.setSize(wide, high, false); this.picture.setPixelRatio(ratio); this.picture.setSize(wide, high); this.bloom.setSize(wide * ratio / 2, high * ratio / 2);
+    this.bloom.enabled = this.slower < 3; this.points.setDrawRange(0, this.slower < 3 ? Infinity : 2500);
+    this.camera.aspect = wide / high; this.camera.fov = this.small ? 28 : wide < high ? 44 : 30; this.camera.updateProjectionMatrix();
+    this.dust.material.uniforms.px.value = ratio * high / 760;
+  }
+
+  past(u) { return this.heard[(this.head - 1 - Math.floor(u * 420) + 2 * PAST) % PAST]; }
+  breath() {   // what moves while nobody speaks
+    const t = this.time;
+    return Math.max(this.level, {waiting: .05 + .035 * Math.sin(t * .9), listening: .03, thinking: .16 + .1 * Math.sin(t * 2), speaking: .04, asking: .1 + .08 * Math.sin(t * 2.4)}[this.state] ?? 0);
+  }
+  /** Is something going on that you should see smoothly, or can it draw less often, or not at all? */
+  get pace() {
+    if (this.flip < 1 || this.born < 1 || this.since < 3 || this.level > .02 || ['listening', 'speaking'].includes(this.state)) return 60;
+    if (RESTING.includes(this.state) || this.calm) return this.rest > 1.5 ? 0 : 60;
+    return this.state == 'thinking' ? 40 : this.rest < 4 ? 60 : 24;
+  }
+  step(dt) {
+    const still = this.calm ? .25 : 1;
+    this.time += dt * still; this.since += dt; this.rest += dt; this.flip = this.calm ? 1 : Math.min(1, this.flip + dt / 1.9); this.born = this.calm ? 1 : Math.min(1, this.born + dt / 2.6);
+    this.ticks = (this.ticks ?? 0) + dt * SECOND;
+    for (; this.ticks >= 1; this.ticks--) {   // always sixty moments a second, however often it is drawn
+      this.soft += (this.breath() - this.soft) * .18; this.heard[this.head] = this.soft; this.head = (this.head + 1) % PAST; this.energy += (this.soft - this.energy) * .11;
+    }
+    const [air, lamps, glow, speed] = STATES[this.state], {mix, tint} = this, k = 1 - Math.exp(-dt * 3.2);
+    this.turned[0] += dt * speed * still; this.turned[1] -= dt * speed * still * (this.state == 'thinking' ? 1 : .55);
+    for (const [one, wanted] of [[mix.a, air[0]], [mix.b, air[1]], [mix.l1, lamps[0]], [mix.l2, lamps[1]], [mix.g, glow]]) one.lerp(tint.set(wanted), k);
+    this.lit += ((this.state == 'off' ? .12 : this.state == 'paused' ? .45 : 1) - this.lit) * (1 - Math.exp(-dt * 3.6));
+    const [eye, aim] = EYES[this.small ? 'small' : this.place], c = this.calm ? 1 : 1 - Math.exp(-dt * 2.3);
+    this.eye.lerp(eye, c); this.aim.lerp(aim, c); this.lean.lerp(this.calm ? vector() : this.leaning, 1 - Math.exp(-dt * 3));
+  }
+  turn(o, q) { const {side} = this; side.crossVectors(o.up, o.face).normalize(); o.face.crossVectors(side, o.up); q.setFromRotationMatrix(this.m.makeBasis(side, o.up, o.face)); }
+  arrange() {
+    const {one, two, qa, qb, spot, scale, tint, mix, m} = this;
+    for (let i = 0; i < this.count; i++) {
+      const u = i / this.count;
+      PLACES[this.place](this, i, u, two); this.turn(two, qb); spot.copy(two.at);
+      if (this.flip < 1) {   // on the way from one place to the other, each blade a little later than the last
+        PLACES[this.before](this, i, u, one); this.turn(one, qa);
+        const f = ease(this.flip * 1.7 - .7 * (i * .618 % 1)), arc = Math.sin(f * Math.PI);
+        spot.lerpVectors(one.at, two.at, f).addScaledVector(one.up, arc * 1.1); spot.z += arc * .8; qb.copy(qa.slerp(qb, f));
+        for (const part of ['long', 'wide', 'glow']) two[part] = one[part] + (two[part] - one[part]) * f;
+        two.glow += arc * .25;
+      }
+      if (this.born < 1) { const b = ease(this.born * 1.8 - .8 * u); spot.addScaledVector(two.up, (1 - b) * 5); spot.z += (1 - b) * 3 * Math.sin(i * 2.4); two.long *= b + .001; two.wide *= b + .001; }
+      this.blades.setMatrixAt(i, m.compose(spot, qb, scale.set(two.wide, Math.max(.001, two.long), two.wide)));
+      this.cores.setMatrixAt(i, m.compose(spot, qb, scale.set(1, Math.max(.001, two.long * .8), 1)));
+      this.glow.array[i] = two.glow; this.cores.setColorAt(i, tint.copy(mix.g).multiplyScalar((.05 + two.glow * 1.1) * this.lit));
+    }
+    this.glow.needsUpdate = this.blades.instanceMatrix.needsUpdate = this.cores.instanceMatrix.needsUpdate = this.cores.instanceColor.needsUpdate = true;
+  }
+  draw() {
+    const dust = this.dust.material.uniforms, {camera, lean} = this;
+    this.arrange();
+    this.glass.uniforms.on.value = this.lit; this.air.t.value = dust.t.value = this.lens.uniforms.t.value = this.time; this.air.e.value = dust.e.value = this.energy;
+    dust.f.value = ease(this.born); this.dust.visible = !RESTING.includes(this.state); this.lens.uniforms.k.value = Math.sin(Math.min(1, this.flip) * Math.PI) + (1 - ease(this.born)) * .6;
+    this.rig.rotation.set(-.06 + lean.y * .13, (this.small ? -.2 : this.place == 'now' ? -.34 : -.1) + lean.x * .2, 0);
+    camera.position.copy(this.eye); camera.position.x += lean.x * .25; camera.lookAt(this.aim); this.picture.render();
+  }
+  /** A slow computer gets a softer picture, not a jerky one: one step at a time, and the last one is taken back when it did not help (a screen may simply show only 30 pictures a second). */
+  tune(passed) {
+    this.mean += (passed - this.mean) * .04; this.checked += passed;
+    if (this.tuned || this.checked < 2500) return;
+    this.checked = 0;
+    const helped = !this.earlier || this.mean < this.earlier * .93;
+    if (helped && this.mean < 19) { this.earlier = 0; return; }
+    if (helped && this.slower == 3) this.tuned = true;
+    else if (helped) { this.earlier = this.mean; this.slower++; }
+    else { this.tuned = true; this.slower--; }
+    this.size(this.wide, this.high);
+  }
+  /** Called for every picture of the screen; draws when it is time for one. Returns whether it goes on moving. */
+  frame(ms) {
+    const passed = ms - (this.looked ?? ms), pace = this.pace;
+    this.looked = ms;
+    if (!pace) { this.drawn = ms; return false; }
+    if (pace < 60 && ms - (this.drawn ?? 0) < 1000 / pace - 6) return true;
+    if (pace == 60 && passed < 200) this.tune(passed);
+    this.step(Math.min(.05, (ms - (this.drawn ?? ms - 16)) / 1000)); this.drawn = ms; this.draw();
+    return true;
+  }
+}
+window.Engine = Engine;

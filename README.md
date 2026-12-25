@@ -4,7 +4,7 @@ Talk to [Claude Code](https://code.claude.com) on Windows. Give the assistant an
 hear a short spoken answer. It works in every project on the computer, in Telugu, English, Hindi, Tamil and Kannada, and it
 listens only to the voices you teach it.
 
-![The app: the name built from yellow blocks on a dark wall, with the buttons for voice, people, repeat, turn off and pause](docs/images/home.jpg)
+![The app: a ring of glass blades in a blue sky, the words Say Nova, and the buttons Pause, Repeat last reply and Turn off](docs/images/home.jpg)
 
 **Version 0.9 beta.** Complete and in daily use, but so far tried on one computer and with one voice. [Tell us](CONTRIBUTING.md) what does not work for you. [What is new](CHANGELOG.md)
 
@@ -20,27 +20,25 @@ New computer, or never done this before? Follow **[docs/INSTALL.md](docs/INSTALL
 
 ## The app
 
-The wall of blocks shows what the assistant is doing at this moment.
+A ring of 168 glass blades moves with the real sound, and the sky has another colour for each thing the assistant does.
 
-| It listens to you | It answers |
+| It listens to you | Claude works |
 |---|---|
-| ![Rings that move with your voice, and the words I'm listening](docs/images/listening.jpg) | ![A wave that moves with the spoken answer, and a Stop button](docs/images/speaking.jpg) |
+| ![An orange sky: the blades move with your voice, and the words I'm listening](docs/images/listening.jpg) | ![A violet sky with turning rings, and the words Claude is on it](docs/images/thinking.jpg) |
+| **It answers** | **Claude needs a yes or no** |
+| ![A green sky with the answer in large words, and a Stop button](docs/images/speaking.jpg) | ![A golden sky, and the words Yes, or no?](docs/images/asking.jpg) |
 
-Every setting has its own page, and a change works at once.
+It has four places: **Now** (above), **Today**, **People** and **Settings**. The glass takes another shape in each, and every change works at once.
 
-| Give it any name, in any script | Choose the language, the voice and the speed |
+| See what was finished, and add reminders | Whose voice counts, and what it knows about you |
 |---|---|
-| ![The Names page with Nova, Jarvis and a Telugu name](docs/images/names.jpg) | ![The Voice page with a play button for each voice](docs/images/voice.jpg) |
-| **Say yes or no to small questions; risky ones need the keyboard** | **See what stays on the computer and what goes online** |
-| ![The Permissions page](docs/images/permissions.jpg) | ![The Privacy page](docs/images/privacy.jpg) |
-| **See what was finished, and add reminders** | **Teach it a call it missed, and check that everything works** |
-| ![The Today page with two reminders](docs/images/today.jpg) | ![The Help page](docs/images/help.jpg) |
-
-Three looks: Carbon (above), Paper and Ultramarine.
-
-| Paper | Ultramarine |
-|---|---|
-| ![The app in white and blue](docs/images/paper.jpg) | ![The app in deep blue and white](docs/images/ultramarine.jpg) |
+| ![The Today page with two reminders](docs/images/today.jpg) | ![The People page](docs/images/people.jpg) |
+| **Give it any name, in any script** | **Say yes or no to small questions; risky ones need the keyboard** |
+| ![The Names page with Nova, Jarvis and a Telugu name](docs/images/names.jpg) | ![The Permissions page](docs/images/permissions.jpg) |
+| **Choose the language, the voice and the speed** | **See what stays on the computer and what goes online** |
+| ![The Voice page with a play button for each voice](docs/images/voice.jpg) | ![The Privacy page](docs/images/privacy.jpg) |
+| **Teach it a call it missed, and check that everything works** | **Off is off: the glass goes dark, and the microphone is closed** |
+| ![The Help page](docs/images/help.jpg) | ![A dark ring, and the words I'm off](docs/images/off.jpg) |
 
 ## Every day
 
@@ -60,8 +58,8 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Stop, remind, look back:** "cancel that" stops Claude, "remind me in 20 minutes to check the tests" is said aloud at that time (also "every day at nine"), and "what did we finish today?" sums up the day. The app's Today page shows both.
 - **Back up:** `friday backup D:\` puts your names, voices, notes and settings in one file, locked with a password. `friday restore` brings them back.
 - **Several people:** say "group mode on", and two people or a whole table can talk to it together. Claude is told who said what.
-- **Take a break:** Pause and Resume on the app's Home page, or `friday pause` and `friday resume`.
-- **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
+- **Take a break:** Pause and Resume on the app's Now page, or `friday pause` and `friday resume`.
+- **Turn it off completely:** **Turn off** on the Now page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
   the assistant stays off, also after a restart, until you press **Turn on** or run `friday on`.
   Meanwhile Claude Code's own voice key works your way again, for example hold Space and speak.
 - **It did not hear you:** press "That was me" on the app's Help page, and it learns how you called, or how you sounded in a message that it did not send. Your words then wait in the input box, and Enter sends them.
@@ -108,9 +106,9 @@ These parts in this folder were made by others and keep their own terms. The tex
 | Voice without internet, English | [Piper voices](https://huggingface.co/rhasspy/piper-voices), ljspeech | Public domain |
 | Voice without internet, Telugu | Piper voices, padmavathi, from IndicVoices-R by AI4Bharat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Voice without internet, Hindi | Piper voices, priyamvada | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): **not for commercial use** |
-| The wall in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
+| The glass in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
 | Icons | [Lucide](https://lucide.dev) | ISC |
-| Fonts | Host Grotesk, Anek Telugu | OFL 1.1 |
+| Fonts | [Funnel Display and Funnel Sans](https://github.com/Dicotype/Funnel), Anek Telugu | OFL 1.1 |
 
 The installer loads the libraries in `requirements.txt` from their makers, each with its own licence. Private mode, group mode and a short "turn off" load Meta's Omnilingual ASR, through sherpa-onnx, when you first use them.
 The voices luna and leo load [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone when you first choose one. Its code is MIT, the model has the

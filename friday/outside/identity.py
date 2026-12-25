@@ -19,7 +19,7 @@ ICONS, MADE = state.HOME / 'icons', state.HOME / 'start-menu.txt'   # MADE: the 
 # A copy that is only for trying something out must not touch your real Start menu.
 START_MENU = state.HOME / 'start-menu' if os.environ.get('FRIDAY_HOME') else Path(os.environ['APPDATA']) / 'Microsoft/Windows/Start Menu/Programs'
 SIZES = (16, 24, 32, 48, 64, 256)
-PINS = {   # letters built from pins, like the wall; every other script is drawn with a font
+PINS = {   # letters built from pins; every other script is drawn with a font
     'A': '.##. #..# #### #..# #..#', 'B': '###. #..# ###. #..# ###.', 'C': '.### #... #... #... .###', 'D': '###. #..# #..# #..# ###.',
     'E': '#### #... ###. #... ####', 'F': '#### #... ###. #... #...', 'G': '.### #... #.## #..# .###', 'H': '#..# #..# #### #..# #..#',
     'I': '### .#. .#. .#. ###', 'J': '..## ...# ...# #..# .##.', 'K': '#..# #.#. ##.. #.#. #..#', 'L': '#... #... #... #... ####',

@@ -1,23 +1,27 @@
 """The page of the window with words in it that try to become a part of the page. It runs in Node.js without a browser: what counts here is the text that each page is made of."""
+import hashlib
 import json
+import os
+import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from test_friday import BLOCK   # noqa: F401  it gives every test an empty FRIDAY_HOME, before the assistant is loaded
 
-from friday.outside import state
+from friday.outside import live, state
 from friday.logic import desk
-from friday.ui import app
+from friday.ui import app, cli
 
 UI = Path(__file__).resolve().parent.parent / 'friday' / 'ui'
 BAD = '<b id=planted>" onplanted="1" \'${1}`&'
 # Everything that a page asks its browser for gives itself back, so the files load as they are.
 BROWSER = '''const any = new Proxy(function () {}, {get: (_, name) => name == Symbol.toPrimitive ? () => 0 : name == Symbol.iterator ? [][Symbol.iterator] : name == 'length' ? 0 : any, set: () => true, apply: () => any, construct: () => any});
-const document = any, Wall = any, setInterval = () => 0, addEventListener = () => 0, matchMedia = () => ({matches: true}), getComputedStyle = () => any, pywebview = {api: any}; const window = {};
+const document = any, setInterval = () => 0, addEventListener = () => 0, matchMedia = () => ({matches: true}), getComputedStyle = () => any, pywebview = {api: any}; const window = {};
 '''
 ASK = '''
 P = PICTURE; log = [['2026-01-01', '10:00', 'sent', BAD, BAD]];
@@ -30,6 +34,10 @@ P.talk_key = ''; made['key none'] = PAGES.listening(); P.talk_key = 'F9'; choosi
 made.keys = [{ctrlKey: 1, altKey: 1, keyCode: 84}, {keyCode: 120}, {shiftKey: 1, keyCode: 45}, {keyCode: 13}, {metaKey: 1, keyCode: 75}].map(keyName).join(' ');
 P.update = {}; busy = ['update', BAD]; made['update busy'] = PAGES.help(); busy = null;
 for (const kind of ['name', 'me']) { busy = [kind, BAD, {step: kind == 'me' ? 'voice' : 'name', phrase: BAD, good: 1, done: 5, of: 20}]; made['lesson ' + kind] = lesson(kind); }
+for (const each of Object.keys(MOODS)) { mood = each; made['first ' + each] = headline(); }
+busy = ['on', '']; made['first turning'] = headline(); busy = null;
+made.answers = ['', 'All tests pass. The page is ready.', 'Done! Look.', 'One short line.', 'long '.repeat(30), 'పని అయిపోయింది. ఇప్పుడు చూడండి.'].map(line => { said = line; return answer('otherwise'); });
+made.places = [PLACES, Object.keys(NAV)];
 console.log(JSON.stringify(made));
 '''
 
@@ -55,6 +63,18 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
         self.assertIn('Did I not send your message?', made['help waiting'])
         self.assertNotIn('Did I not send your message?', made['help off'])   # then it has nothing any more
 
+    def test_the_first_page_says_what_it_can_do_in_each_state(self):
+        made = self.made()
+        for state_, buttons in {'waiting': ['pause', 'repeat', 'off'], 'listening': ['pause', 'off'], 'thinking': ['pause', 'repeat', 'off'], 'speaking': ['hush', 'pause', 'off'], 'asking': ['pause', 'off'], 'paused': ['pause', 'off'], 'off': ['on'], 'turning': []}.items():
+            large, below, acts = made[f'first {state_}']
+            self.assertTrue(large and below or state_ == 'speaking', state_)
+            self.assertEqual(re.findall(r'data-act="(\w+)"', acts), buttons, state_)
+        self.assertEqual(made['answers'], [['otherwise', ''], ['All tests pass', 'The page is ready.'], ['Done!', 'Look.'], ['One short line', ''], ['otherwise', 'long ' * 30], ['పని అయిపోయింది', 'ఇప్పుడు చూడండి.']])
+
+    def test_every_page_is_in_one_of_the_places(self):
+        places, pages = self.made()['places']
+        self.assertEqual(sorted(sum(places.values(), [])), sorted(pages))
+
     def test_the_help_page_says_how_it_is_with_updates(self):
         made = self.made()
         for name in ('ready', 'done', 'failed', 'busy'):
@@ -77,7 +97,62 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
         self.assertIn('<b id=planted', made['people off'])
 
 
+@unittest.skipUnless(shutil.which('node'), 'Node.js is not here; the assistant itself does not need it')
+class TheEngine(unittest.TestCase):
+    """What it decides, without drawing: a real picture needs a graphics chip."""
+    def asked(self, script):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, 'engine.js')
+            file.write_text('const window = globalThis, self = globalThis;\n' + (UI / 'engine.js').read_text(encoding='utf-8') + '''
+const one = more => Object.assign(Object.create(Engine.prototype), {state: 'waiting', place: 'now', flip: 1, born: 1, since: 99, rest: 99, level: 0, calm: false, small: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, size() {}}, more);
+const after = (engine, seconds, passed) => { for (let gone = 0; gone < seconds * 1000; gone += passed(engine)) engine.tune(passed(engine)); return engine.slower; };
+console.log(JSON.stringify(''' + script + '));', encoding='utf-8')
+            done = subprocess.run([shutil.which('node'), str(file)], capture_output=True, encoding='utf-8', timeout=30, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        return json.loads(done.stdout)
+
+    def test_it_draws_only_as_often_as_there_is_something_to_see(self):
+        paces = self.asked('''[one({state: 'off'}), one({state: 'paused'}), one({calm: true}), one({}), one({state: 'thinking'}), one({state: 'speaking'}), one({state: 'listening'}), one({state: 'listening', calm: true}), one({state: 'off', flip: .5}), one({state: 'off', since: 1})].map(each => each.pace)''')
+        self.assertEqual(paces[:3], [0, 0, 0])   # nothing at all, so that an open window costs no battery
+        self.assertLess(paces[3], 30)
+        self.assertLess(paces[4], 60)
+        self.assertEqual(paces[5:], [60] * 5)
+
+    def test_a_slow_computer_gets_a_softer_picture_only_when_that_helps(self):
+        self.assertEqual(self.asked('''[after(one({}), 30, () => 16), after(one({}), 30, each => [30, 22, 16, 16][each.slower]), after(one({}), 60, each => [60, 45, 33, 25][each.slower]), after(one({}), 60, () => 33)]'''), [0, 2, 3, 0])
+
+    def test_it_knows_every_state_of_the_assistant(self):
+        source = (UI / 'src' / 'engine.js').read_text(encoding='utf-8')
+        known = set(re.findall(r'^  (\w+): \[\[', source, flags=re.MULTILINE))
+        self.assertEqual(known, {*live.MOODS, 'off'})
+        self.assertEqual({mood: colour for mood, colour in re.findall(r"(\w+): \['[^']+', \(\) => .+?, '(#\w{6})'\]", (UI / 'scene.js').read_text(encoding='utf-8'))}, app.SKY)   # the title bar has the colour of the page
+
+
 class TheWindowTellsTheTruth(unittest.TestCase):
+    def test_the_engine_in_use_is_the_one_in_src(self):
+        """The first line of the built file names what it was built from, see docs/HOW-IT-WORKS.md."""
+        source = (UI / 'src' / 'engine.js').read_text(encoding='utf-8')
+        self.assertIn(hashlib.sha256(source.encode()).hexdigest(), (UI / 'engine.js').read_text(encoding='utf-8')[:200])
+
+    def test_it_shows_the_line_that_is_being_said_and_no_old_one(self):
+        self.addCleanup(state.LAST.unlink, missing_ok=True)
+        asked = app.App().asked
+        state.LAST.unlink(missing_ok=True)
+        self.assertEqual(asked.said(), '')
+        state.write_atomic(state.LAST, 'The tests pass.')
+        self.assertEqual(asked.said(), 'The tests pass.')
+        os.utime(state.LAST, (time.time() - 60,) * 2)
+        self.assertEqual(asked.said(), '')
+        state.LAST.write_bytes(b'\xff\xfe\xff')
+        self.assertEqual(asked.said(), '')
+
+    def test_the_old_looks_change_nothing_any_more(self):
+        before = state.load_config()
+        with mock.patch('builtins.print') as told, mock.patch('sys.argv', ['friday', 'material', 'carbon']):
+            cli.main()
+        self.assertIn('one look', str(told.call_args_list))
+        self.assertEqual(state.load_config(), before)
+
     def test_a_change_that_was_refused_is_taken_back_on_the_page(self):
         """The page shows a new value at once. It said "your voice never leaves this computer" after private mode had been refused."""
         one = app.App()

@@ -126,7 +126,9 @@ These hold, too:
 
 | `ui/` | What it does |
 |---|---|
-| `app.py` and the page (`window.html`, `window.js`, `scene.js`, `style.css`) | The app window and the optional widget |
+| `app.py` | The app window and the optional widget: opens them, passes on what the page asks, colours the title bar |
+| The page: `window.html`, `window.js`, `style.css`; the widget: `widget.html`, `widget.js` | The four places and every setting; the small window |
+| `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is; without it the page works as well |
 | `cli.py`, `terminal.py` | The `friday` command: its words and how its answers look; the first setup, and everything that is typed unseen |
 
 | `logic/` | What it does |
@@ -193,14 +195,15 @@ These hold, too:
   menu, the `friday` command and the start list stay as they are, too. `friday protect` still changes who may write to the folder it is run from.
 - One test presses a real key (F24, which no program uses). It is skipped unless you ask for it: set `FRIDAY_REAL_KEYS` to 1 first.
 - After every push GitHub runs the same check on fresh Windows computers with Python 3.12, 3.13 and 3.14 (`.github/workflows/tests.yml`, the Actions tab). It gets no voice data and no keys.
-- `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data; `pictures.py help` only that page. The window is in front meanwhile. Only after a change that can be seen in the app.
+- `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data; `pictures.py help` only that page. It uses Microsoft Edge without a window, so nothing appears on the screen. Only after a change that can be seen in the app.
 - `tests/old` holds a locked backup with made-up data as the assistant wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
 - Claude finds eight skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-security`, `friday-upgrade`, `friday-release`.
 - **Before a push of code** `.githooks/pre-push` asks `tools/reviewed.py` whether a security review of each commit is finished, and git refuses the push when not. Only changes of pictures and of the guides that it names go without. That file notes it: from what Anthropic's plugin says, or by hand. The notes are in the `.git` folder.
 - **After every push** somebody looks how the run "tests" on GitHub ended, and notes it with `--green <address of the run>` or, for its repair, `--red "what failed"`. The same lock refuses the next push until then, also one of guides, a new branch or a version. It believes the note; it cannot look at GitHub itself.
 - `.claude/claude-security-guidance.md` tells Anthropic's plugin `security-guidance`, which looks at each commit, what matters in this project.
 - Restart after a change: `friday off`, then `friday on`.
-- `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
-  `npm install three@0.188 esbuild`, copy `src/wall.js` there, then
-  `npx esbuild wall.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline`, and copy `out.js` over `friday/ui/wall.js`.
+- `friday/ui/engine.js` is built from `friday/ui/src/engine.js` with three.js (revision 180) and esbuild. Only for changes to the glass, in a folder outside this one with Node.js:
+  `npm install --ignore-scripts three@0.180.0 esbuild@0.28.2`, copy `src/engine.js` there as `src.js`, then in Git Bash
+  `npx esbuild src.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline --banner:js="/* built from src/engine.js, sha256 $(sha256sum src.js | cut -d' ' -f1), see docs/HOW-IT-WORKS.md */"`, and copy `out.js` over `friday/ui/engine.js`.
+  The first line then names what it was built from; a test compares it.
 - A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones, also of its own tools for the tests (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.

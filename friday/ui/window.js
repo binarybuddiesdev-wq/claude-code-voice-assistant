@@ -1,8 +1,10 @@
 // The large window: every setting, connected to the real ones. A change here is saved at once; a change by voice shows up here.
-let tab = 'home', filter = 'all', log = [], busy = null, teaching = null, hoverName = null, waiting = false;
-const NAV = {home: 'Home', today: 'Today', names: 'Names', voice: 'Voice', people: 'People', listening: 'Listening', permissions: 'Permissions', history: 'History', privacy: 'Privacy', general: 'General', help: 'Help'};
+let tab = 'home', filter = 'all', log = [], busy = null, teaching = null, waiting = false;
+const NAV = {home: 'Now', today: 'Today', names: 'Names', voice: 'Voice', people: 'People', listening: 'Listening', permissions: 'Permissions', history: 'History', privacy: 'Privacy', general: 'General', help: 'Help'};
+// The four places of the engine, and which pages are in each
+const PLACES = {now: ['home'], today: ['today', 'history'], people: ['people', 'names', 'permissions'], settings: ['listening', 'voice', 'privacy', 'general', 'help']};
+const placeOf = page => Object.keys(PLACES).find(place => PLACES[place].includes(page));
 const LISTEN = {me: 'Only me', friends: 'Me and friends', everyone: 'Everyone'};
-const MATERIALS = {ultramarine: ['Ultramarine', '#1526e6', '#fff'], paper: ['Paper', '#e4e6ec', '#1c32f0'], carbon: ['Carbon', '#26282d', '#ffcf24']};
 const DAYS = {today: 'Today', yesterday: 'Yesterday', week: 'This week'};
 const EVERY = {'': 'Once', day: 'Every day', weekday: 'Monday to Friday', week: 'Every week'};
 const FILTERS = {all: 'All', sent: 'Sent', answered: 'Answered', missed: 'Almost', ignored: 'Not sent'};
@@ -37,18 +39,18 @@ const keyBox = () => {
   const ask = choosing || !P.talk_key;
   return `<div class="box" aria-live="polite"><b>${ask ? 'Press the key you want' : `${esc(P.talk_key)} makes me listen`}</b><span class="h">${ask ? 'One of F1 to F11, or a letter together with Ctrl+Alt or Ctrl+Shift. Then press it whenever you want to talk.' : P.key_taken ? 'Another program uses it now, so it does not work. Choose another one.' : 'Press it, let go, and talk after the two tones. Press it again when you have finished, or just stop talking.'}</span><div class="acts" style="margin-top:12px">${ask ? `${btn('use-key', `Use ${esc(P.key_suggested)}`, 'check', 'key', P.key_suggested)}${P.talk_key ? btn('keep-key', 'Keep the old one') : ''}` : btn('new-key', 'Choose another key')}</div></div>`;
 };
-const nameForm = () => teaching?.form ? `<div class="box"><b>What should I be called?</b><span class="h">Any language. Watch the wall while you type, then say it three times.</span><form data-form="name"><input type="text" name="n" aria-label="New name" maxlength="24" required autocomplete="off" spellcheck="false"><button class="b key">Record</button></form></div>` : `<div style="margin-top:18px">${btn('new-name', 'Teach a new name', 'plus', 'key')}</div>`;
+const nameForm = () => teaching?.form ? `<div class="box"><b>What should I be called?</b><span class="h">Any language. Say it three times after that, so that I know the sound.</span><form data-form="name"><input type="text" name="n" aria-label="New name" maxlength="24" required autocomplete="off" spellcheck="false"><button class="b key">Record</button></form></div>` : `<div style="margin-top:18px">${btn('new-name', 'Teach a new name', 'plus', 'key')}</div>`;
 
 const PAGES = {
   today: () => `<h1>Today</h1><p>What I told you about finished work, kept for a week, and what I will remind you of.</p><h2>Reminders</h2>${page_.reminders.waiting.map(([when, what, every, at]) => `<div class="item"><div class="w">${esc(what)}<span class="h">${esc(when)}${every ? `. ${EVERY[every]}` : ''}</span></div>${btn('forget-reminder', 'Forget', '', '', JSON.stringify([what, at]), `Forget ${what}`)}</div>`).join('')}${page_.reminders.last ? `<div class="item"><div class="w">${esc(page_.reminders.last)}<span class="h">I said this one already</span></div>${btn('snooze', 'Again in 10 minutes')}</div>` : ''}<div class="box"><b>Remind me</b><form data-form="reminder" class="many"><input type="text" name="n" aria-label="What to remind you of" placeholder="What should I say?" maxlength="160" required autocomplete="off"><input type="time" name="at" aria-label="At what time" required><select name="every" aria-label="How often">${Object.entries(EVERY).map(([v, words]) => `<option value="${v}">${words}</option>`).join('')}</select><button class="b key">Add</button></form></div><h2>Finished</h2>${choices('days', DAYS, 'Which days', which)}${finished()}`,
-  names: () => `<h1>Names</h1><p>Point at a name and the wall writes it. Every name stays saved, so switching back is instant.</p>${P.names.map(n => { const first = n == P.wake_phrase, extra = P.also_called.includes(n); return `<div class="item ${first ? 'on' : ''}" data-show="${esc(n)}"><div class="w">${esc(n)}<span class="h">${first ? 'I answer to this' : extra ? 'Also works' : 'Saved'}</span></div>${first ? '' : btn('name', 'Use', '', 'key', n) + btn(extra ? 'not' : 'also', extra ? 'Remove' : 'Add', '', '', n, extra ? `Stop answering to ${n}` : `Answer to ${n} as well`)}${btn(first || !extra ? 'name-again' : 'also-again', '', 'rotate-ccw', 'ico', n, `Record ${n} again and use it`)}</div>`; }).join('')}${lesson('name', 'also') || nameForm()}`,
-  voice: () => `<h1>Voice</h1><p>Press play. The wall moves with the real sound.</p>${row('Language', '', `<select data-choose="language" aria-label="Language">${Object.keys(P.voices).map(l => `<option value="${l}" ${l == P.language ? 'selected' : ''}>${cap(l)}</option>`).join('')}</select>`)}${row('Speed', '', slide('speed', 4, 'Speed'), 1)}<div style="margin-top:10px">${P.voices[P.language].map(({name: v, locked, paid, about}) => `<div class="item ${v == P.voice ? 'on' : ''}">${locked || paid ? `<span class="play" aria-hidden="true">${icon(locked ? 'lock' : 'audio-lines')}</span>` : `<button class="play ${playing == v ? 'on' : ''}" data-act="play" data-v="${v}" aria-label="Play ${cap(v)}">${icon(playing == v ? 'square' : 'play')}</button>`}<div class="w">${cap(v)}<span class="h">${esc(about)}</span></div>${locked ? '' : v == P.voice ? '<span class="h">In use</span>' : btn('voice', 'Use', '', 'key', v)}</div>`).join('')}</div>${P.language != 'telugu' ? '' : P.has_key ? `<div class="box"><b>Your Sarvam key is saved</b><span class="h">Encrypted for your Windows user. With a Sarvam voice, the line I say goes to Sarvam.</span><div style="margin-top:12px">${btn('forget-key', 'Remove the key')}</div></div>` : `<div class="box"><b>Unlock the Sarvam voices</b><span class="h">They need your own key from sarvam.ai and cost money after the free credit. The key is encrypted and stays on this computer.</span><form data-form="key"><input type="password" name="n" aria-label="Sarvam key" required autocomplete="off"><button class="b key">Save</button></form></div>`}`,
+  names: () => `<h1>Names</h1><p>What I answer to. Every name stays saved, so switching back is instant.</p>${P.names.map(n => { const first = n == P.wake_phrase, extra = P.also_called.includes(n); return `<div class="item ${first ? 'on' : ''}"><div class="w">${esc(n)}<span class="h">${first ? 'I answer to this' : extra ? 'Also works' : 'Saved'}</span></div>${first ? '' : btn('name', 'Use', '', 'key', n) + btn(extra ? 'not' : 'also', extra ? 'Remove' : 'Add', '', '', n, extra ? `Stop answering to ${n}` : `Answer to ${n} as well`)}${btn(first || !extra ? 'name-again' : 'also-again', '', 'rotate-ccw', 'ico', n, `Record ${n} again and use it`)}</div>`; }).join('')}${lesson('name', 'also') || nameForm()}`,
+  voice: () => `<h1>Voice</h1><p>Press play. The glass moves with the real sound.</p>${row('Language', '', `<select data-choose="language" aria-label="Language">${Object.keys(P.voices).map(l => `<option value="${l}" ${l == P.language ? 'selected' : ''}>${cap(l)}</option>`).join('')}</select>`)}${row('Speed', '', slide('speed', 4, 'Speed'), 1)}<div style="margin-top:10px">${P.voices[P.language].map(({name: v, locked, paid, about}) => `<div class="item ${v == P.voice ? 'on' : ''}">${locked || paid ? `<span class="play" aria-hidden="true">${icon(locked ? 'lock' : 'audio-lines')}</span>` : `<button class="play ${playing == v ? 'on' : ''}" data-act="play" data-v="${v}" aria-label="Play ${cap(v)}">${icon(playing == v ? 'square' : 'play')}</button>`}<div class="w">${cap(v)}<span class="h">${esc(about)}</span></div>${locked ? '' : v == P.voice ? '<span class="h">In use</span>' : btn('voice', 'Use', '', 'key', v)}</div>`).join('')}</div>${P.language != 'telugu' ? '' : P.has_key ? `<div class="box"><b>Your Sarvam key is saved</b><span class="h">Encrypted for your Windows user. With a Sarvam voice, the line I say goes to Sarvam.</span><div style="margin-top:12px">${btn('forget-key', 'Remove the key')}</div></div>` : `<div class="box"><b>Unlock the Sarvam voices</b><span class="h">They need your own key from sarvam.ai and cost money after the free credit. The key is encrypted and stays on this computer.</span><form data-form="key"><input type="password" name="n" aria-label="Sarvam key" required autocomplete="off"><button class="b key">Save</button></form></div>`}`,
   people: () => `<h1>People</h1><p>I compare every message with the voices you taught me.</p>${row('Listen to', '', choices('listen_to', LISTEN, 'Listen to', P.knows_you ? P.listen_to : 'everyone'), 1)}${flip('group', 'Several people talk to me', 'You call me, then everybody can talk. Claude is told who said what.' + (P.private_ready ? '' : ' Downloads 290 MB once.'))}${lesson('group')}${flip('learn', 'Keep learning my voice, and remember what we talk about', 'Gets better from messages that were clearly yours. What we talk about stays on this computer; what fits goes to Claude with your next message.')}<h2>Voices I know</h2><div class="item on"><div class="w">You<span class="h">${P.knows_you ? 'Learned' : 'Not learned yet'}</span></div>${btn('me', P.knows_you ? 'Learn again' : 'Learn', 'rotate-ccw', P.knows_you ? '' : 'key')}</div>${lesson('me')}${P.friends.map(f => `<div class="item"><div class="w">${esc(f)}<span class="h">${P.listen_to == 'me' ? 'Known, but not listened to now' : 'I listen to them'}</span></div>${btn('forget', 'Forget', '', '', f)}</div>`).join('')}${lesson('friend') || `<div class="box"><b>Add a friend</b><span class="h">They talk for 20 seconds, then I know them.</span><form data-form="friend"><input type="text" name="n" aria-label="Friend’s name" maxlength="24" required autocomplete="off" spellcheck="false"><button class="b key">Start</button></form></div>`}<h2>How you talk</h2>${P.style.map(n => `<div class="item"><div class="w">${esc(n)}</div>${btn('forget-note', 'Forget', '', '', n)}</div>`).join('') || '<p>Nothing noted yet. Claude notes your slang and how you like answers while you talk.</p>'}<h2>What I remember about you</h2>${P.facts.map(n => `<div class="item"><div class="w">${esc(n)}</div>${btn('forget-fact', 'Forget', '', '', n)}</div>`).join('') || '<p>Nothing yet. Tell me about yourself, your plans, or what we decided.</p>'}<h2>Words I hear wrongly</h2>${P.heard.map(([w, m]) => `<div class="item"><div class="w">${esc(m)}<span class="h">was written “${esc(w)}”</span></div>${btn('forget-word', 'Forget', '', '', w, `Forget ${m}`)}</div>`).join('')}<div class="box"><b>Add a word</b><span class="h">Claude then knows what you meant the next time.</span><form data-form="word" class="many"><input type="text" name="n" aria-label="What is written" placeholder="What is written" maxlength="60" required autocomplete="off" spellcheck="false"><input type="text" name="right" aria-label="What you say" placeholder="What you say" maxlength="60" required autocomplete="off" spellcheck="false"><button class="b key">Add</button></form></div><h2>Your own commands</h2>${P.own_commands.map(([said, means]) => `<div class="item"><div class="w">${esc(said)}<span class="h">${esc(means)}</span></div>${btn('forget-command', 'Forget', '', '', said, `Forget ${said}`)}</div>`).join('')}<div class="box"><b>Add a command</b><span class="h">Say a few words, and Claude does what you wrote here. It gives no permission: Claude still asks before anything risky.</span><form data-form="command" class="many"><input type="text" name="n" aria-label="What you say" placeholder="ship it" maxlength="60" required autocomplete="off" spellcheck="false"><input type="text" name="right" aria-label="What it means" placeholder="run the tests, then show me the changes" maxlength="300" required autocomplete="off"><button class="b key">Add</button></form></div>`,
   listening: () => `<h1>Listening</h1><p>How easily I wake up, and how long I wait for you.</p>${flip('by_key', 'Also listen when I press a key', 'My name goes on working. Off: only my name wakes me.')}${keyBox()}${row('Wake up', 'Easy hears you better. Strict wakes up less by mistake.', choices('sensitivity', {easy: 'Easy', normal: 'Normal', strict: 'Strict'}, 'Wake up'), 1)}${row('Longest pause before I send', 'Shorter is quicker, but may cut you off.', slide('end_silence_seconds', .5, 'Longest pause'), 1)}${flip('smart_end', 'Send sooner when you clearly finished')}${flip('conversation', 'Keep listening after each reply')}${row('Then sleep after', '', slide('follow_up_seconds', 1, 'Sleep after'), 1)}${flip('any_window', 'Work from any window', 'Brings Claude Code to the front when you call me.')}`,
   permissions: () => `<h1>Permissions</h1><p>Small questions by voice. Anything risky always needs the keyboard, and that cannot be changed here.</p>${flip('voice_answers', 'Answer small questions by voice', 'Only in your own voice, after the two tones.')}<h2>Your two answers</h2><div class="item"><div class="w">“Yes, allow it”<br>“No, stop there”<span class="h">${P.knows_answers ? 'Learned' : 'Not learned yet'}</span></div>${btn('answers', P.knows_answers ? 'Teach again' : 'Teach', 'rotate-ccw', P.knows_answers ? '' : 'key')}</div>${lesson('answers')}<div class="two"><div><h2>By voice</h2><ul><li>Look at a file</li><li>Change a file inside the project</li><li>Run the project’s tests or build</li></ul></div><div><h2>Keyboard only</h2><ul><li>Delete anything</li><li>Push code or install things</li><li>Passwords, keys, and anything unknown</li></ul></div></div>`,
   history: () => `<h1>History</h1><p>What I did with each sound, and why. Your words are not kept here.</p>${counted()}${choices('filter', FILTERS, 'Show', filter)}<div>${days()}</div>`,
   privacy: () => `<h1>Privacy</h1><p>What stays on this computer, and what goes online.</p>${flip('private', 'Private mode', P.private_ready ? 'Your voice never leaves this computer. English words are less exact.' : 'Your voice never leaves this computer. Downloads 290 MB once.')}${lesson('private')}${flip('local_voice', 'Speak without internet', 'A plainer voice for Telugu, English and Hindi. Nothing I say goes online.')}<h2>Stays here</h2>${['Waiting for my name', 'Checking whose voice it is', ...(P.private ? ['Turning your speech into text'] : []), ...(P.local_voice ? ['Speaking to you'] : []), 'Your voice prints, names and settings', 'What was finished, and reminders'].map(t => row(t, '', '')).join('')}<div class="box"><b>Make a backup</b><span class="h">Your names, voices, notes and settings in one locked file. Choose a folder, then type a password in the black window that opens. Without the password nobody can open the file, not even you.</span><div style="margin-top:12px">${btn('backup', 'Choose a folder', 'lock')}</div></div><h2>Goes online</h2>${P.private ? '' : row('Your voice, after you call me', '', '<span class="h">Claude Code</span>')}${row('Your request, as text', 'With what fits from what I remember. A second, small Claude answers what is not about your project, and looks on the internet when it must.', '<span class="h">Claude</span>')}${P.local_voice ? '' : row('What I say aloud, as text', 'One line of each answer, reminders, and a name while you teach it.', `<span class="h">${P.voices[P.language].find(({name}) => name == P.voice)?.paid ? 'Sarvam' : 'Microsoft'}</span>`)}${P.update_check ? row('Whether there is a newer version', 'Once a day. Nothing about you goes along.', '<span class="h">GitHub</span>') : ''}`,
-  general: () => `<h1>General</h1><p>On and off, the look, and when I speak.</p>${turning() ? row(turning(), 'One moment, please.', '') : mood == 'off' ? row(`${esc(P.name)} is off`, 'The microphone is closed.', btn('on', 'Turn on', 'mic', 'key')) : row(`Turn ${esc(P.name)} off`, 'Closes the microphone. I stay off until you turn me on.', btn('off', 'Turn off', 'power'))}${flip('startup', 'Start with Windows', 'Not after you turned me off.')}<h2>Look</h2>${row('Material', '', `<div class="mats" role="group" aria-label="Material">${Object.entries(MATERIALS).map(([k, [n, x, y]]) => `<button data-set="material" data-v="${k}" aria-pressed="${P.material == k}" style="--b:${x};--a:${y}"><i></i>${n}</button>`).join('')}</div>`, 1)}${row('Movement', 'Calm uses less battery.', choices('movement', {full: 'Full', calm: 'Calm'}, 'Movement'), 1)}${row('Text size', '', choices('text_size', {normal: 'Normal', large: 'Large', largest: 'Largest'}, 'Text size'), 1)}<h2>Widget</h2>${flip('widget', 'Show the widget')}${flip('on_top', 'Keep it above other windows')}${row('Corner', 'Or drag it anywhere.', choices('corner', {left: 'Bottom left', right: 'Bottom right'}, 'Corner', P.widget_place ? '' : P.corner), 1)}<h2>Speaking</h2>${row('Speak replies', '', choices('speak_replies', {voice: 'When I spoke', always: 'Always', never: 'Never'}, 'Speak replies'), 1)}${flip('on_it', 'Say “on it” when an answer takes a while')}${flip('send_now', 'Give Claude my message at once, also while it works')}${flip('updates', 'Tell me news during long work')}${flip('alerts', 'Tell me when Claude needs me')}${flip('quiet', 'Quiet hours', 'Then I speak only to answer you, and for your reminders.')}${P.quiet ? `<div class="r"><div>From</div>${clock('quiet_from', 'Quiet from')}<span>until</span>${clock('quiet_until', 'Quiet until')}</div>` : ''}`,
+  general: () => `<h1>General</h1><p>On and off, the window, and when I speak.</p>${turning() ? row(turning(), 'One moment, please.', '') : mood == 'off' ? row(`${esc(P.name)} is off`, 'The microphone is closed.', btn('on', 'Turn on', 'mic', 'key')) : row(`Turn ${esc(P.name)} off`, 'Closes the microphone. I stay off until you turn me on.', btn('off', 'Turn off', 'power'))}${flip('startup', 'Start with Windows', 'Not after you turned me off.')}<h2>Window</h2>${row('Movement', 'Calm uses less battery.', choices('movement', {full: 'Full', calm: 'Calm'}, 'Movement'), 1)}${row('Text size', '', choices('text_size', {normal: 'Normal', large: 'Large', largest: 'Largest'}, 'Text size'), 1)}<h2>Widget</h2>${flip('widget', 'Show the widget')}${flip('on_top', 'Keep it above other windows')}${row('Corner', 'Or drag it anywhere.', choices('corner', {left: 'Bottom left', right: 'Bottom right'}, 'Corner', P.widget_place ? '' : P.corner), 1)}<h2>Speaking</h2>${row('Speak replies', '', choices('speak_replies', {voice: 'When I spoke', always: 'Always', never: 'Never'}, 'Speak replies'), 1)}${flip('on_it', 'Say “on it” when an answer takes a while')}${flip('send_now', 'Give Claude my message at once, also while it works')}${flip('updates', 'Tell me news during long work')}${flip('alerts', 'Tell me when Claude needs me')}${flip('quiet', 'Quiet hours', 'Then I speak only to answer you, and for your reminders.')}${P.quiet ? `<div class="r"><div>From</div>${clock('quiet_from', 'Quiet from')}<span>until</span>${clock('quiet_until', 'Quiet until')}</div>` : ''}`,
   help: () => `<h1>Help</h1><p>When I did not hear you, or something does not work.</p><h2>Did you call me just now?</h2>${mood == 'off' ? '<p>I am off, so I hear nothing. Turn me on first.</p>' : page_.missed.length ? `<p>These sounds were almost my name. Was one of them you? Then I learn it. Leave the others alone: a television, for example.</p>${page_.missed.map(([when, time]) => `<div class="item"><div class="w">${esc(time)}</div>${btn('was-me', 'That was me', 'check', '', when, `The one at ${time} was me`)}</div>`).join('')}` : '<p>In the last ten minutes nothing sounded almost like my name. Say it once more, then look here again.</p>'}${mood != 'off' && page_.refused.length ? `<h2>Did I not send your message?</h2><p>I was not certain of the voice in these. Was one of them you? Then I learn how you sounded.</p>${page_.refused.map(([when, time]) => `<div class="item"><div class="w">${esc(time)}</div>${btn('was-me', 'That was me', 'check', '', when, `The message at ${time} was me`)}</div>`).join('')}` : ''}${P.sensitivity == 'easy' ? '' : `<p>${btn('easier', 'Wake up more easily', 'ear')}</p>`}<h2>Is everything all right?</h2><p>I look at the microphone, your voice, the internet and Claude Code. The microphone opens for two seconds; nothing is sent.</p><div class="found">${(page_.check ?? []).map(([what, good, words]) => `<div class="e two-columns"><b class="${good === false ? 'bad' : ''}">${esc(what)}${good === false ? ': needs you' : ''}</b><span class="h">${esc(words)}</span></div>`).join('')}</div><p>${btn('check', page_.checking ? 'Looking…' : page_.check ? 'Look again' : 'Look now', 'shield-check', 'key')}</p><h2>Report a problem</h2><p>I write down what helps to find a fault: versions, switches, and how often something went wrong. Nothing of your voice, your words, names or projects, and I send nothing. Read it, then copy it to whoever helps you.</p>${page_.report ? `<textarea id="report" class="report" aria-label="The report" spellcheck="false">${esc(page_.report)}</textarea>` : ''}<div class="acts">${btn('report', page_.report ? 'Write it again' : 'Write a report')}${page_.report ? ` ${btn('copy-report', 'Copy it', 'check', 'key')}` : ''}</div>${updates()}`,
 };
 function updates() {   // the version, and a newer one
@@ -89,6 +91,38 @@ const turning = () => POWER[busy?.[0]];
 let homeButtons = '', changedAt = 0;
 const justChanged = () => { const soon = performance.now() - changedAt < 1500; if (soon) changedAt = performance.now(); return soon; };
 
+// The first page: large words in the sky, a line below them, and what you can do now
+let said = '', written = '';
+function headline() {   // [large, below, buttons]
+  const pause = c => btn('pause', 'Pause', '', c), off = btn('off', 'Turn off'), again = btn('repeat', 'Repeat last reply');
+  if (turning()) return [turning(), 'One moment, please.', ''];
+  const large = MOODS[mood][1]();
+  if (mood == 'off') return [large, `The microphone is closed. I stay off until you turn me on.${P.private ? '' : ' In Claude Code, the Space key works your own way again.'}`, btn('on', 'Turn on', '', 'key')];
+  if (mood == 'paused') return [large, 'The microphone is closed until you resume.', btn('pause', 'Resume', '', 'key') + off];
+  if (mood == 'asking') return [large, answerHint(), pause('') + off];
+  if (mood == 'listening') return [large, 'Just stop talking when you’re done', pause('') + off];
+  if (mood == 'thinking') return [large, 'You can go on with something else', pause('') + again + off];
+  if (mood == 'speaking') return [...answer(large), btn('hush', 'Stop', '', 'key') + pause('') + off];
+  return [large, P.by_key && P.talk_key && !P.key_taken ? `or press ${P.talk_key}` : 'Until then I only listen for my name', pause('key') + again + off];
+}
+function answer(otherwise) {   // the line that is being said: its first sentence is large when it is short
+  const [, first, rest] = said.match(/^(.{4,58}?[.!?।])\s+(.+)$/su) ?? [, said, ''];
+  return !said ? [otherwise, ''] : first.length <= 60 ? [first.replace(/\.$/, ''), rest] : [otherwise, said];
+}
+function now() {
+  const [large, below, buttons] = headline(), key = JSON.stringify([large, below, buttons]);
+  if (key == written) return;   // what stays the same does not move again
+  const h = $('#head'), [before] = written ? JSON.parse(written) : [];
+  written = key;
+  if (large != before) {
+    h.lang = /[\u0c00-\u0c7f]/.test(large) ? 'te' : 'en'; h.classList.toggle('long', large.length > 24);
+    h.innerHTML = large.split(/\s+/).map((word, i) => `<span style="animation-delay:${i * .07}s">${esc(word)}</span>`).join(' ');
+  }
+  $('#sub').textContent = below;
+  if ($('#acts').innerHTML != buttons) $('#acts').innerHTML = buttons;
+}
+const parts = () => { const all = PLACES[placeOf(tab)]; return `<nav class="parts" aria-label="${cap(placeOf(tab))}">${all.map(name => `<button data-to="${name}" ${name == tab ? 'aria-current="page"' : ''}>${NAV[name]}${name == 'help' && P.update.news ? ' •' : ''}</button>`).join('')}</nav>`; };
+
 // Drawing the page
 const EASE = 'cubic-bezier(.16,1,.3,1)';
 const marks = () => new Map($$('.keys').map(k => [k.ariaLabel, $('[aria-pressed=true]', k)?.offsetLeft]));
@@ -99,72 +133,45 @@ const typing = () => {   // a form with something in it, or a time that is being
 let holding = false;
 function draw(fresh) {
   if (!P) return;
-  const p = $('#panel'), y = p.scrollTop, old = marks(), at = document.activeElement, focus = at?.dataset ?? {}, field = at?.name && at.form?.dataset.form, state = MOODS[mood];
+  const p = $('#panel'), y = p.scrollTop, old = marks(), at = document.activeElement, focus = at?.dataset ?? {}, below = p.contains(at), field = at?.name && at.form?.dataset.form, state = MOODS[mood];
   document.body.dataset.tab = tab; document.body.classList.toggle('busy', !!busy);
-  $('#who').textContent = document.title = P.name; $('#now').textContent = state[0];
+  $('#who').textContent = document.title = P.name; $('#mood').textContent = turning() ?? state[0];
   const set = turning() ?? (mood == 'off' ? 'off' : mood == 'paused' ? 'paused' : 'on');
   if (set != homeButtons) { homeButtons = set; changedAt = performance.now(); }
-  if (turning()) $('#now').textContent = turning();
-  $('#home').innerHTML = turning() ? `<h1>${turning()}</h1><p aria-live="polite">One moment, please.</p>` : `<h1>${esc(state[1]())}${mood == 'waiting' && P.by_key && P.talk_key && !P.key_taken ? `<small>or press ${esc(P.talk_key)}</small>` : ''}</h1>${mood == 'off' ? `<p>The microphone is closed. I stay off until you turn me on.${P.private ? '' : '<br>In Claude Code, the Space key works your own way again.'}</p>` : ''}<div class="acts">${mood == 'off' ? btn('on', 'Turn on', 'mic', 'key') : `${btn('go', `${cap(P.voice)}, ${cap(P.language)}`, 'audio-lines', '', 'voice')}${btn('go', P.knows_you ? LISTEN[P.listen_to] : 'Everyone', 'users', '', 'people')}${mood == 'speaking' ? btn('hush', 'Stop', 'square', 'key') : btn('repeat', 'Repeat last reply', 'repeat')}${btn('off', 'Turn off', 'power')}${btn('pause', mood == 'paused' ? 'Resume' : 'Pause', mood == 'paused' ? 'mic' : 'mic-off', mood == 'speaking' ? '' : 'key')}`}</div>`;
+  now();
   if (PAGES[tab]) {
     if (!fresh && (typing() || holding)) waiting = true;   // do not take away what you are typing or dragging
     else {
-      waiting = false; p.innerHTML = PAGES[tab](); p.scrollTop = fresh ? 0 : y;
-      const again = focus.act ? `[data-act="${focus.act}"][data-v="${CSS.escape(focus.v ?? '')}"]` : focus.set ? `[data-set="${focus.set}"][data-v="${focus.v}"]` : focus.flip ? `[data-flip="${focus.flip}"]` : focus.slide ? `[data-slide="${focus.slide}"]` : focus.choose ? `[data-choose="${focus.choose}"]` : field ? `[data-form="${field}"] [name="${at.name}"]` : '';
+      waiting = false; p.innerHTML = parts() + PAGES[tab](); p.scrollTop = fresh ? 0 : y;
+      const again = focus.to && below ? `[data-to="${focus.to}"]` : focus.act ? `[data-act="${focus.act}"][data-v="${CSS.escape(focus.v ?? '')}"]` : focus.set ? `[data-set="${focus.set}"][data-v="${focus.v}"]` : focus.flip ? `[data-flip="${focus.flip}"]` : focus.slide ? `[data-slide="${focus.slide}"]` : focus.choose ? `[data-choose="${focus.choose}"]` : field ? `[data-form="${field}"] [name="${at.name}"]` : '';
       if (again && !fresh) $(again, p)?.focus({preventScroll: true});
     }
   }
-  if (!$('#nav').children.length) $('#nav').innerHTML = '<i></i>' + Object.entries(NAV).map(([k, t]) => `<button data-to="${k}">${t}</button>`).join('');
-  $$('#nav button').forEach(e => e.dataset.to == tab ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
-  $('#nav [data-to=help]').textContent = P.update.news ? 'Help •' : 'Help';   // a newer version is ready
-  const on = $('#nav [aria-current]');
-  $('#nav i').style.transform = `translateX(${on.offsetLeft + 12}px) scaleX(${on.offsetWidth - 24})`;
+  if (!$('#nav').children.length) $('#nav').innerHTML = Object.entries(PLACES).map(([place, [first]]) => `<button data-to="${first}" data-place="${place}">${cap(place)}</button>`).join('');
+  $$('#nav button').forEach(e => e.dataset.place == placeOf(tab) ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
+  $('#nav [data-place=settings]').textContent = P.update.news ? 'Settings •' : 'Settings';   // a newer version is ready
   $('#panel').inert = tab == 'home'; $('#home').inert = tab != 'home';
   p.style.zoom = $('#home').style.zoom = {normal: 1, large: 1.12, largest: 1.25}[P.text_size];
   if (!calm()) for (const k of $$('.keys')) { const e = $('[aria-pressed=true]', k), x = old.get(k.ariaLabel); if (e && x != null && x != e.offsetLeft) e.animate([{translate: `${x - e.offsetLeft}px 0`}, {translate: '0 0'}], {duration: 420, easing: EASE}); }
-  shape();
+  wake();
 }
 const arrive = () => calm() || [...$('#panel').children].forEach((e, i) => e.animate([{opacity: 0, translate: '0 26px'}, {opacity: 1, translate: '0 0'}], {duration: 620, delay: 60 + Math.min(i, 8) * 38, easing: EASE, fill: 'backwards'}));
 let gone;
 const say = words => { if (!words) return; const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 3400); };
 
-// The wall
-let showing = '';
-const wall = new Wall($('#wall'), {cols: 132, rows: 96});
-const EYES = {home: [0, 90, 56], today: [16, 74, 70], help: [-10, 92, 44], names: [0, 96, 40], voice: [-26, 62, 74], people: [0, 88, 58], listening: [0, 100, 26], permissions: [14, 84, 62], history: [-22, 64, 76], privacy: [18, 82, 60], general: [0, 92, 50]};
-function shape() {
-  const c = $('#wall'), room = tab == 'home' ? 72 : Math.min(46, 58 * c.clientWidth / c.clientHeight * .56 - 2);
-  let make, key = '';
-  if (tab == 'home') { key = mood + P.wake_phrase; make = shapeFor(mood, room); }
-  else if (tab == 'names') { key = hoverName ?? P.wake_phrase; make = text(key.toUpperCase(), room, 24); }
-  else if (tab == 'people') { key = P.friends.length + P.listen_to; make = x => { const n = Math.min(P.friends.length, 2) + (P.listen_to == 'everyone' ? 2 : 0), a = P.listen_to == 'me' ? .35 : 1; if (n > 1) person(x, 16, 17, a); if (n) person(x, -16, 17, a); person(x, 0, 27); }; }
-  else make = {voice: none, today: x => tick(x, 0, 34), help: text('?', room, 34), listening: x => { x.beginPath(); x.arc(0, 0, 3.2, 0, 7); x.fill(); }, permissions: both(20), history: bars(44, 26), privacy: lock(30), general: sliders(25)}[tab];
-  key = tab + key + room;
-  if (key != showing) { showing = key; wall.relief(make); }
-  wall.eyeTo.set(...EYES[tab]); wall.shiftTo = tab == 'home' ? 0 : Math.min(248, $('#panel').offsetWidth / 2 + 8); wall.lookTo.set(0, 0, tab == 'home' ? 7 : 3);
-}
-let last = 0, ratio = 1, slow = 0, poke = null, lean = [0, 0], still = 0;
-$('#win').addEventListener('pointermove', e => { poke = {nx: e.clientX / innerWidth * 2 - 1, ny: 1 - e.clientY / innerHeight * 2, over: e.target.id == 'wall'}; lean = [poke.nx, -poke.ny]; });
-document.addEventListener('pointerleave', () => { poke = null; lean = [0, 0]; });
-const MOVES = {waiting: () => (i, x, z, d, t) => swell(x, z, t), listening: () => rings(loud), thinking: () => orbit(1), speaking: () => wave(tab == 'home' ? 1 / 42 : 1 / 25), asking: () => (i, x, z, d, t) => swell(x, z, t * 1.6)};
+// The engine
+const engine = start(), sky = {running: false};
+function wake() { if (engine && !sky.running && !document.hidden) { sky.running = true; requestAnimationFrame(loop); } }
 function loop(ms) {
-  requestAnimationFrame(loop);
-  const real = (ms - last) / 1000, dt = Math.min(.033, real), c = $('#wall'), quiet = calm(), sound = audible();
-  last = ms;
-  if (!c.clientWidth) return;
-  const now = sound ? 'speaking' : mood;
-  hear(sound ?? (mood == 'speaking' ? pitches : null), mood == 'listening' ? level : 0);
-  wall.size(c.clientWidth, c.clientHeight, Math.min(devicePixelRatio || 1, 1.5) * ratio);
-  let move = tab == 'home' || sound ? MOVES[now]?.() : tab == 'listening' ? rings({easy: .62, normal: .4, strict: .2}[P.sensitivity], .5, .05) : tab == 'voice' ? wave(1 / 24, .62) : MOVES.waiting();
-  if (quiet && !sound && !(tab == 'home' && ['listening', 'speaking'].includes(now))) move = null;
-  let at = null;
-  if (poke?.over && !quiet) { const a = wall.under(poke.nx, poke.ny); if (a) at = {x: a.x, z: a.z, k: 1.9}; }
-  const most = wall.step(dt, move, tab == 'home' ? 5.4 : 5, wall.live, at);
-  still = most < .02 && !move ? still + 1 : 0;
-  if (still < 40 || wall.U.front.value < 999) wall.draw(dt, wall.live, quiet ? [0, 0] : lean);
-  slow = real > .024 && real < .2 ? slow + 1 : Math.max(0, slow - .25);
-  if (slow > 30 && ratio > .56) { ratio -= .12; slow = 0; }   // a slower computer gets a softer picture, not a jerky one
+  const sound = audible();
+  if (document.hidden) { sky.running = false; return; }
+  engine.calm = calm(); engine.level = sound ? Math.min(1, sound.reduce((sum, one) => sum + one, 0) / sound.length * 2.2) : loudness();
+  engine.show(sound ? 'speaking' : mood); engine.go(placeOf(tab)); engine.size(innerWidth, innerHeight);
+  sky.running = engine.frame(ms) || !!sound;
+  if (sky.running) requestAnimationFrame(loop);
 }
+document.addEventListener('pointermove', e => { engine?.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); wake(); });
+document.addEventListener('visibilitychange', wake);
 
 // Examples of the voices
 let audio, playing = null, sound, meter, bins, mark;
@@ -188,13 +195,13 @@ async function play(v) {
   sound.resume(); sound.createMediaElementSource(mine).connect(meter);
   mine.playbackRate = 1 + P.speed / 100; mine.onended = () => { if (audio == mine) { hush(); draw(); } };
   playing = v; ask('sounding'); mark = setInterval(() => ask('sounding'), 250);   // so that the assistant does not take it for you
-  mine.play().catch(() => { hush(); say('The example could not be played.'); });
+  mine.play().then(wake).catch(() => { hush(); say('The example could not be played.'); });
   draw();
 }
 
 // What you do
 const change = async (k, v) => say(await ask('change', k, v));
-const teach = async (what, name = '', again = false) => { teaching = null; hoverName = name || null; say(await ask('teach', what, name, again)); };
+const teach = async (what, name = '', again = false) => { teaching = null; say(await ask('teach', what, name, again)); };
 const READS = {   // what a page shows besides the settings; looked at again every few seconds
   history: async () => { const [all, now] = await Promise.all([ask('history'), ask('counts')]); log = list(all); counts = Array.isArray(now) ? now : [0, 0, 0]; return [log, counts]; },
   today: async () => { const days = which, [waiting, done] = await Promise.all([ask('reminders'), ask('finished', days)]); if (days != which) return null;   // another button was pressed meanwhile
@@ -215,7 +222,7 @@ async function check() {
   page_.checking = false; page_.check = Array.isArray(found) ? found : [['The check', false, 'It did not finish.']];
   if (tab == 'help') draw();
 }
-function go(to) { if (to == tab || !NAV[to]) return; hush(); teaching = hoverName = null; choosing = false; tab = to; seen = ''; read(); draw(1); arrive(); }
+function go(to) { if (to == tab || !NAV[to]) return; hush(); teaching = null; choosing = false; tab = to; seen = ''; read(); draw(1); arrive(); }
 async function turn(on) {
   if (busy) return say('One moment, I am still busy.');
   busy = [on ? 'on' : 'off', '']; draw();
@@ -246,7 +253,7 @@ document.addEventListener('click', e => {
   if (d.to) go(d.to);
   else if (d.set == 'filter') { filter = d.v; draw(); }
   else if (d.set == 'days') { which = d.v; draw(); read(); }
-  else if (d.set) { P[d.set] = d.v; if (d.set == 'material') friday.picture({...P}); else draw(); change(d.set, d.v); }
+  else if (d.set) { P[d.set] = d.v; draw(); change(d.set, d.v); }
   else if (d.act) ACT[d.act]?.(d.v);
 });
 document.addEventListener('change', e => {
@@ -260,7 +267,6 @@ document.addEventListener('input', e => {
   const t = e.target, k = t.dataset.slide;
   if (k) { holding = true; t.style = fill(+t.value, +t.min, +t.max); t.nextElementSibling.textContent = reads[k](+t.value); }
   else if (t.id == 'report') page_.report = t.value;   // what you add stays when the page is drawn again
-  else if (t.name == 'n' && tab == 'names') { hoverName = t.value.trim() || null; shape(); }
 });
 document.addEventListener('focusout', () => setTimeout(() => waiting && draw(), 200));
 document.addEventListener('submit', async e => {
@@ -277,22 +283,20 @@ document.addEventListener('submit', async e => {
   if (form == 'key') { const problem = await ask('save_key', value); say(problem || 'Saved. The Sarvam voices are unlocked.'); }
   else teach(form, value, form == 'name' && P.names.includes(value));
 });
-$('#panel').addEventListener('pointerover', e => { if (tab != 'names' || teaching || busy) return; const n = e.target.closest('[data-show]')?.dataset.show ?? null; if (n != hoverName) { hoverName = n; shape(); } });
-$('#panel').addEventListener('pointerleave', () => { if (!teaching && !busy && hoverName) { hoverName = null; shape(); } });
 document.addEventListener('keydown', e => {
   if (tab == 'listening' && P?.by_key && (choosing || !P.talk_key) && !['Tab', 'Escape', 'Enter', ' '].includes(e.key) && !e.repeat && !/^(Control|Alt|AltGraph|Shift|Meta)$/.test(e.key)) { e.preventDefault(); return void takeKey(keyName(e)); }
   if (e.key == 'Escape' && choosing) { choosing = false; return draw(); }
   if (!/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,select,textarea')) return;
   const all = Object.keys(NAV), to = all[all.indexOf(tab) + (e.key == 'ArrowRight' ? 1 : -1)];
-  if (to) { go(to); $(`[data-to=${to}]`).focus(); }
+  if (to) { go(to); ($(`#panel [data-to=${to}]`) ?? $(`#nav [data-to=${to}]`)).focus({preventScroll: true}); }
 });
-addEventListener('resize', () => draw());
+addEventListener('resize', wake);
 setInterval(() => document.hidden || read(), 3000);
 
 const page = {
-  begin() { draw(1); requestAnimationFrame(loop); },
-  repaint(now) { paint(wall, now); },
-  mood: () => draw(), picture: () => draw(),
+  begin() { draw(1); },
+  mood(before) { said = ''; if (mood == 'speaking' && before != 'speaking') ask('said').then(words => { if (typeof words == 'string') { said = words; now(); } }); draw(); },
+  picture: () => draw(),
   busy(b) { busy = b; if (b) b.at = performance.now(); draw(); },
-  done(what, good, words) { busy = teaching = hoverName = null; draw(); if (!good || RECORDS.includes(what) || what == 'private' || what == 'group') say(words); },
+  done(what, good, words) { busy = teaching = null; draw(); if (!good || RECORDS.includes(what) || what == 'private' || what == 'group') say(words); },
 };

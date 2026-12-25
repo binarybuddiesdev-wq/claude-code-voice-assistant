@@ -2,7 +2,16 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: four layers
+## After 0.9 beta: a new app
+
+- **The app looks completely new.** A ring of glass blades moves with your real voice and with the answer. The colour of the sky says what the assistant does: blue waits, orange listens, violet works, green speaks, gold needs your yes or no.
+- **Four places instead of eleven pages in a row:** Now, Today, People and Settings. Every setting is still there, on the page of the same name.
+- **The answer stands in large words** on the Now page while it is spoken.
+- **Less battery:** the picture stands still when nothing happens, and a slower computer gets a softer picture by itself. Without 3D the app works with a plain sky.
+- **The widget** has the new look, too. It is still off unless you switch it on.
+- **Gone:** the looks Carbon, Paper and Ultramarine. `friday material` still works in a script, but changes nothing.
+
+## After 0.9 beta: four layers (`ac31fef`)
 
 - **"Listen only to me", said before it has learned your voice,** is no longer answered with "okay": it tells you to teach it your voice first. Until then everybody would have gone on counting as you.
 - **For those who change the program:** `friday/` has four folders now, `ui`, `logic`, `rules` and `outside`, that load one way only. A new look changes only `ui`. Nothing else is different for you, and what you saved stays as it is.

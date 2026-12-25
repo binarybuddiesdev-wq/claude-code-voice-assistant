@@ -83,7 +83,7 @@ If something fails, the window says why. Fix it and double-click `install.cmd` a
 2. Say the name. Two rising tones play, and a red **REC** appears in Claude Code's input box.
 3. Say a full sentence of about five seconds, such as "Tell me in one sentence what this folder is for".
 4. Stop talking. Your words are sent, and the assistant speaks the answer.
-5. Open the app (Windows key, type the name you gave), press **Turn off** on the Home page, then **Turn on**. You control the microphone from here.
+5. Open the app (Windows key, type the name you gave), press **Turn off** on the Now page, then **Turn on**. You control the microphone from here.
 
 How it gets to know you, and what to say on the first day: [FIRST-STEPS.md](FIRST-STEPS.md).
 
@@ -100,7 +100,6 @@ friday voice shruti
 friday listen me             # only your voice
 friday private off           # Claude Code's own voice input: the red REC, and the best spelling
 friday widget off            # only the app window, no small window in the corner
-friday material carbon       # the dark look
 friday startup on
 ```
 

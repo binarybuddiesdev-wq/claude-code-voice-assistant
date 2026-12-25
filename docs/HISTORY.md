@@ -102,6 +102,9 @@
 39. **Four layers.** The window knew files, limits and other parts, so a new look would have meant changes everywhere. Now `ui`, `logic`, `rules` and `outside` are folders that load one way only, and a test refuses every line that goes back.
     The rules can be tried without a file or a microphone. 1,216 functions stayed word for word the same, the other 259 were read one by one. 66,320 permission questions got the same answer from the old and the new program, and the hook is as fast as before. Two faults came up on the way. "Listen only to me" by voice was answered
     with "okay" also before a voice had been learned, while everybody still counted. And a stand-in at a function's old place replaced nothing, so one test opened the real microphone (nothing was kept); now no test can.
+40. **The voice engine.** The wall of pins was replaced: the user wished for something of today, in 3D and moving. Several designs were refused, among them one from folk art; the one with glass blades was chosen at first sight. 168 blades show the last eight seconds of the real sound and stand differently in each of the four places,
+    and the sky says what is happening. The eleven pages became four places with their pages below them, and no setting was lost. The light through the glass is worked out for red, green and blue alone, without drawing the scene twice, so the graphics chip of a usual laptop manages 60 pictures a second at 1920 x 1080. It draws nothing while the assistant is off or paused.
+    How well each word can be read was measured on the finished picture in every colour. The three looks went, because the colour has a meaning now; the setting stays in the file, so that nothing saved is lost.
 
 ## Tried and dropped
 
@@ -117,6 +120,7 @@
 | A model that turns sentences into numbers, for the memory | Would find other words for the same thing, but must be downloaded and loaded with every prompt. The related words that Claude writes anyway do it without |
 | A model that hears the mood in your voice | One more download, trained on actors and mostly on English. Claude judges the words, together with how you differ from your own usual way |
 | Mango-leaf and liquid-metal designs | The pin wall was liked better |
+| The wall of 3D pins, and its looks Carbon, Paper and Ultramarine | Liked for two days; then it looked old beside the glass. In git up to `ac31fef` |
 
 ## Known limits
 

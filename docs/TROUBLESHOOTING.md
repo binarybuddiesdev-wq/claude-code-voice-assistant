@@ -78,11 +78,12 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
 | `friday uninstall` says that it still runs in the background | Everything else is removed. Sign out of Windows once |
 | The assistant did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
-| You said "turn off" and it stays on | Two words are often too short to recognise your voice. After a call in your own voice the assistant obeys them anyway, and the log says `not certain that it was you, but you called and said`. If you hear only a tone, it was not sure of the call either: call again, a little clearer. `friday off` and the button on the Home page always work |
-| "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it, except right after your own call. The button on the Home page always works |
+| You said "turn off" and it stays on | Two words are often too short to recognise your voice. After a call in your own voice the assistant obeys them anyway, and the log says `not certain that it was you, but you called and said`. If you hear only a tone, it was not sure of the call either: call again, a little clearer. `friday off` and the button on the Now page always work |
+| "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it, except right after your own call. The button on the Now page always works |
 | It cannot be turned on by voice | It cannot hear while it is off. Use the app or `friday on` |
 | The app is not in the Start menu | It has the name you gave it last: search for that one. `friday settings` always opens it, and `friday off`, `friday on` makes the entry again |
 | The task bar shows the old name | It was pinned under the old name. Unpin it, open the app and pin it again |
+| The app shows a plain sky without the glass | The graphics part of this computer cannot draw it, or its driver is too old. Everything else works as usual; a newer driver from Windows Update may help |
 | The app does not open | Install Microsoft Edge WebView2, see step 1 of [INSTALL.md](INSTALL.md) |
 | Nothing works after moving the folder | Run `install.cmd` in the new place |
 | `the update to ... did not work` | The version from before is here again, and nothing of yours is lost. The words behind it say why. "still running": close the app's windows, `friday off`, and try again. Otherwise wait for the next version, or tell us |

@@ -33,7 +33,8 @@ DEFAULTS = {
     'alerts': True,             # say when Claude needs you, failed, or finished a long typed task
     'widget': False,            # the small window in the corner
     'corner': 'right', 'on_top': True,
-    'material': 'ultramarine', 'movement': 'full', 'text_size': 'normal',   # the looks, see CHOICES
+    'movement': 'full', 'text_size': 'normal',   # the looks, see CHOICES
+    'material': 'ultramarine',  # has no effect any more: the window has one look since the glass engine. Kept, so that saved settings and older versions still fit
     'quiet': False, 'quiet_from': '22:00', 'quiet_until': '07:00',   # hours in which the assistant speaks only to answer you, and for reminders
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours
     'private': False,           # turn speech into text on this computer, see stt.py

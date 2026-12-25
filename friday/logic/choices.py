@@ -6,7 +6,8 @@ from friday.outside import claude_settings, startup, state, talk_key   # the par
 from friday.rules import settings
 from friday.rules.languages import change_to, find_voice, LANGUAGES, voice_names
 
-KEY_SUGGESTED, VERSION, LOOKS = talk_key.SUGGESTED, state.VERSION, settings.CHOICES
+KEY_SUGGESTED, VERSION = talk_key.SUGGESTED, state.VERSION
+LOOKS = {setting: possible for setting, possible in settings.CHOICES.items() if setting != 'material'}
 LISTENS = 'me', 'friends', 'everyone'
 NEEDS_YOUR_VOICE = 'I need to learn your voice first.'
 # What is simply on or off, with the words for the typed command.
@@ -30,8 +31,13 @@ def switch(setting, on):
     tell(f'{setting.replace("_", " ").capitalize()}: {"on" if on else "off"}')
 
 
+def material(_):
+    """There were three looks once, and somebody may still type this or have it in a script."""
+    tell('The window has one look now: its colour shows what I am doing. Nothing was changed.')
+
+
 def pick(setting, value, title=''):
-    """One of a few words, such as the colour of the window."""
+    """One of a few words, such as the size of the letters."""
     if setting not in settings.OPTIONS or value not in settings.OPTIONS[setting]:
         raise Refused('That is not possible.')
     state.save_config(**{setting: value}, **({'widget_place': None} if setting == 'corner' else {}))

@@ -25,6 +25,8 @@ The hook runs from this folder on every prompt. **While the assistant is on, a m
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
 | Way to start a program, go online, press keys or open the microphone | `friday-security` first, then `DOORS` in `tests/test_rules.py` and the table in that skill |
 | Check of foreign words (a name, a note, an answer that is kept) | Through `words.bare`, `private.says` or `private.permits`, never a search of its own; then a line in `GUARDS` in `tests/test_disguises.py` |
+| Something in the 3D glass | `ui/src/engine.js`, then build it ("`engine.js` is built" in `docs/HOW-IT-WORKS.md`). It gets a state, a place and a loudness from the page and decides nothing |
+| State of the assistant | `MOODS` in `outside/live.py`, `MOODS` in `ui/scene.js`, `STATES` in `ui/src/engine.js`, `SKY` in `ui/app.py`; a test compares them |
 | Question of the page | A method of `Asked` in `logic/desk.py`, or in `ui/app.py` when it is about the window itself. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
 | Kind of log line | No words the user said and no names of friends (`state.without_name`). Add it to `EVENTS` in `rules/events.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
 | Something that adds to the talk with Claude (it knows, notes, learns or answers something) | A file of its own with `plug_...` functions, and its name in `EXTRAS`; the top of `extras.py` describes them. Never import such a part at the top of another file |

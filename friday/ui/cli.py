@@ -189,6 +189,7 @@ def parsed():
         commands.add_parser(command.replace('_', '-'), help=text).add_argument('mode', choices=['on', 'off'])
     for setting, possible in choices.LOOKS.items():
         commands.add_parser(setting.replace('_', '-'), help='how the window looks').add_argument('choice', choices=possible)
+    commands.add_parser('material', help='not needed any more: the window has one look now').add_argument('choice', nargs='?')
     commands.add_parser('sensitivity', help='how easily it wakes up').add_argument('level', choices=['easy', 'normal', 'strict'])
     commands.add_parser('silence', help='seconds of silence before sending').add_argument('seconds', type=float)
     commands.add_parser('follow-up', help='seconds in which I listen for you after an answer').add_argument('seconds', type=float)
@@ -263,7 +264,7 @@ def run(options):
         simple[options.command]()
     else:
         {'not': teaching.not_called, 'language': language, 'voice': set_voice, 'replies': lambda mode: choices.pick('speak_replies', mode, 'Speaks replies'), 'say': teaching.say, 'export': upkeep.export,
-         'restore': terminal.restore_backup, 'silence': silence, 'follow-up': follow_up, 'quiet': quiet, 'sensitivity': partial(choices.pick, 'sensitivity'), 'friend': teaching.friend, 'forget': teaching.forget,
+         'restore': terminal.restore_backup, 'silence': silence, 'follow-up': follow_up, 'quiet': quiet, 'sensitivity': partial(choices.pick, 'sensitivity'), 'material': choices.material, 'friend': teaching.friend, 'forget': teaching.forget,
          'listen': teaching.listen, 'speed': speed, 'startup': on_or_off(upkeep.start_with_windows), 'private': on_or_off(choices.private), 'group': on_or_off(choices.group),
          **{setting.replace('_', '-'): partial(choices.pick, setting) for setting in choices.LOOKS},
          **{setting.replace('_', '-'): on_or_off(partial(choices.switch, setting)) for setting in choices.SWITCHES if setting not in ('startup', 'private', 'group')}
