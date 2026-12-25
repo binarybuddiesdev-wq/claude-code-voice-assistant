@@ -7,7 +7,6 @@ import json
 import os
 import queue
 import re
-import subprocess
 import sys
 import threading
 import time
@@ -150,6 +149,7 @@ def plug_take(moment):
     file = FOLDER / f'{time.time_ns()}-{uuid.uuid4().hex[:6]}.ask'
     state.write_atomic(file, json.dumps({'prompt': text, 'who': moment.who, 'project': moment.project, 'session': moment.session, 'signs': moment.signs, 'beside': moment.beside, 'program': str(program)}, ensure_ascii=False))
     _tidy()
+    import subprocess
     subprocess.Popen(state.python('small_talk', file.name, window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
     decided = _wait_for(file.with_suffix('.place'), min(DECIDE_SECONDS, moment.seconds_left()))
@@ -185,6 +185,7 @@ def _environment():
 def _ask(program, rules, text, seconds, tools=''):
     """Gives the answer piece by piece. Raises when none comes in time or Claude reports a fault, such as a used-up plan."""
     FOLDER.mkdir(parents=True, exist_ok=True)
+    import subprocess
     asked = subprocess.Popen([program, '-p', '--model', MODEL, '--effort', 'low', '--tools', tools, *(['--allowedTools', tools] if tools else []), '--permission-mode', 'dontAsk', '--strict-mcp-config', '--setting-sources', '',
                               '--no-session-persistence', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--system-prompt', rules],
                              cwd=FOLDER, env=_environment(), encoding='utf-8', errors='replace', stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)

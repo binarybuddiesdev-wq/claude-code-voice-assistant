@@ -13,7 +13,7 @@ ignore = [
 ]
 
 [lint.mccabe]
-max-complexity = 14   # the most today. Lower it when the largest get smaller, never raise it
+max-complexity = 12   # the most today. Lower it when the largest get smaller, never raise it
 
 [lint.per-file-ignores]
 "tests/*" = ["B023", "PLW1510"]   # a loop's function is called before the loop goes on

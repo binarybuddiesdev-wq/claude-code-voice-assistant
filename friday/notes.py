@@ -39,17 +39,32 @@ def in_answer(message):
     return sorted(reversed(found[:MOST_NOTES]), key=lambda one: ORDER.index(one[0]))
 
 
-def _attached(entry):
-    """(is it yours, the words) of something that Claude Code put beside your message, or None when there is nothing of others in it."""
-    about = entry.get('attachment') or {}
+def _attached(about):
+    """[(is it yours, the words)] of something that Claude Code put beside your message."""
     if about.get('type') == 'queued_command':   # sent while Claude worked: by you, or by a program; when it does not say so, not by you
         prompt = about.get('prompt')
-        return (about.get('origin') or {}).get('kind') == 'human' and not about.get('isMeta'), prompt if isinstance(prompt, str) else json.dumps(prompt, ensure_ascii=False)
-    return (False, json.dumps(about, ensure_ascii=False)) if ATTACHED.search(str(about.get('type'))) else None
+        return [((about.get('origin') or {}).get('kind') == 'human' and not about.get('isMeta'), prompt if isinstance(prompt, str) else json.dumps(prompt, ensure_ascii=False))]
+    return [(False, json.dumps(about, ensure_ascii=False))] if ATTACHED.search(str(about.get('type'))) else []
+
+
+def _message(entry):
+    """[(is it yours, the words)] of one message: beside what you typed it can hold what a tool gave back, or what a command printed."""
+    content = (entry.get('message') or {}).get('content')
+    yours = (entry.get('origin') or {}).get('kind', 'human') == 'human' and not entry.get('isMeta') and not entry.get('isCompactSummary')   # a summary also has words of files in it
+    found = []
+    for part in [{'type': 'text', 'text': content}] if isinstance(content, str) else content or []:
+        if not isinstance(part, dict):
+            continue
+        if part.get('type') == 'text':
+            text, *printed = PRINTED.split(str(part.get('text', '')), maxsplit=1)
+            found += [(yours, text), *((False, one) for one in printed)]
+        else:
+            found.append((False, json.dumps(part.get('content'), ensure_ascii=False) if part.get('type') == 'tool_result' else str(part.get('text', ''))))
+    return found
 
 
 def _conversation(path):
-    """(what was said by the user, what Claude read: files, pages, results of tools, messages of programs), from the end of the file that Claude Code writes."""
+    """(what was said by the user, what Claude read: files, pages, results of tools, messages of programs), from the end of the file that Claude Code writes. ('', None) when it cannot be told."""
     said, read = [], []
     try:
         with open(path, 'rb') as file:
@@ -68,17 +83,9 @@ def _conversation(path):
         except ValueError:   # not known whose, so not yours
             read.append(line)
             continue
-        if attached := _attached(entry) if entry.get('type') == 'attachment' else None:
-            (said if attached[0] and not attached[1].lstrip().startswith(state.AUTOMATED) else read).append(attached[1])
-        content = (entry.get('message') or {}).get('content') if entry.get('type') == 'user' else None
-        yours = (entry.get('origin') or {}).get('kind', 'human') == 'human' and not entry.get('isMeta') and not entry.get('isCompactSummary')   # a summary also has words of files in it
-        for part in [{'type': 'text', 'text': content}] if isinstance(content, str) else content or []:
-            if isinstance(part, dict):
-                text = json.dumps(part.get('content'), ensure_ascii=False) if part.get('type') == 'tool_result' else str(part.get('text', ''))
-                if part.get('type') == 'text':
-                    text, *printed = PRINTED.split(text, maxsplit=1)
-                    read += printed
-                (said if yours and part.get('type') == 'text' and not text.lstrip().startswith(state.AUTOMATED) else read).append(text)
+        parts = _message(entry) if entry.get('type') == 'user' else _attached(entry.get('attachment') or {}) if entry.get('type') == 'attachment' else []
+        for yours, text in parts:
+            (said if yours and not text.lstrip().startswith(state.AUTOMATED) else read).append(text)
     return '\n'.join(said), re.sub(r'\\[nrt"]', ' ', '\n'.join(read))
 
 

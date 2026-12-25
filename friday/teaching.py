@@ -3,12 +3,26 @@ import os
 import queue
 import sys
 import time
+from contextlib import contextmanager
 
 from friday import identity, state
 from friday.languages import LANGUAGES
 
 TAKES = 3
 LEARN_SECONDS = 20
+
+
+@contextmanager
+def not_listening():
+    """The assistant must not take a recording for a call. A pause of your own stays."""
+    was_paused = state.PAUSED.exists()
+    if not was_paused:
+        state.write_atomic(state.PAUSED, str(os.getpid()))
+    try:
+        yield
+    finally:
+        if not was_paused:
+            state.PAUSED.unlink(missing_ok=True)
 
 
 def record_take():
@@ -107,10 +121,7 @@ def learn_name(phrase, request='learn_name'):
     phrase = ' '.join(phrase.split())
     if not phrase:
         sys.exit('Give a name, for example: friday name "Hey Jarvis"')
-    was_paused = state.PAUSED.exists()
-    if not was_paused:
-        state.write_atomic(state.PAUSED, str(os.getpid()))
-    try:
+    with not_listening():
         print(f'After each tone, say "{phrase}" once, the way you will normally say it. {TAKES} times.')
         speak_aloud(request, name=phrase, times=TAKES)
         takes, templates, attempts = [], None, 0
@@ -138,9 +149,6 @@ def learn_name(phrase, request='learn_name'):
             speak_aloud('name_failed' if request == 'learn_name' else 'voice_too_short')
             sys.exit(f'I did not hear {TAKES} takes that sound alike.' + (' The old name still works.' if request == 'learn_name' else ''))
         return phrase, templates
-    finally:
-        if not was_paused:
-            state.PAUSED.unlink(missing_ok=True)
 
 
 def learn_answers():
@@ -202,10 +210,7 @@ def learn_voice(request, file, **details):
     from friday import speaker, voice
     from friday.listener import microphone
     from friday.wake import Speech, write_arrays
-    was_paused = state.PAUSED.exists()
-    if not was_paused:
-        state.write_atomic(state.PAUSED, str(os.getpid()))
-    try:
+    with not_listening():
         print(f'After the tone, talk normally for about {LEARN_SECONDS} seconds, about anything. Only you, in a quiet place.')
         speak_aloud(request, seconds=LEARN_SECONDS, **details)
         time.sleep(0.4)
@@ -231,9 +236,6 @@ def learn_voice(request, file, **details):
             speak_aloud('voice_mixed')
             sys.exit('That did not sound like one person. Try again in a quiet place. Nothing was changed.')
         write_arrays(file, np.save, voiceprint)
-    finally:
-        if not was_paused:
-            state.PAUSED.unlink(missing_ok=True)
 
 
 def listen(who):

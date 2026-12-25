@@ -38,7 +38,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
   1. **Every `.md` file in the project:** read each one thoroughly against the change (`git ls-files "*.md"`), `README.md`, `CLAUDE.md`, `CHANGELOG.md` and all of `docs/` included, and update what is no longer true
      or missing. Do not only run the tests. The updated files go along in the same push.
   2. **Every skill in `.claude/skills`:** does it still say the right thing, and did this work teach something that belongs in it? Update it.
-  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `app.py`) or the Help page? Change it.
+  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `history.py`) or the Help page? Change it.
      **Pictures only when this change made the app itself look different:** then take only those pages again (`tools\pictures.py help today`, with sample data). Otherwise do not run it, and open no window or browser.
 
   Tell the user for each of the three what was updated, or that nothing had to be.

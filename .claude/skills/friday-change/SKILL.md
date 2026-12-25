@@ -24,7 +24,7 @@ The hook runs from this folder on every prompt. **While the assistant is on, a m
 | Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `hook.py` |
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
 | Question of the page | A method of `Asked` in `app.py`. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
-| Kind of log line | No words the user said. Add it to `EVENTS` in `app.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
+| Kind of log line | No words the user said. Add it to `EVENTS` in `history.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
 | Something that adds to the talk with Claude (it knows, notes, learns or answers something) | A file of its own with `plug_...` functions, and its name in `EXTRAS`; the top of `extras.py` describes them. Never import such a part at the top of another file |
 | Program file | `docs/HOW-IT-WORKS.md`. Is it personal data? Then `WANTED` in `backup.py` and `docs/PRIVACY-AND-SECURITY.md` |
 

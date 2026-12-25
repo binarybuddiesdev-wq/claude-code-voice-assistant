@@ -1,13 +1,18 @@
 """Claude Code hooks: ask for a spoken summary, then queue it. Must stay fast and must never break Claude."""
 import json
 import os
-import subprocess
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from friday import box, extras, permission, state, telling, window
+from friday import state
+
+if __name__ == '__main__' and not state.is_running() and not state.WANTED.exists():   # off: every prompt in every project comes through here, so nothing more is loaded
+    sys.stdin.buffer.read()   # Claude Code is still writing it
+    sys.exit()
+
+from friday import extras, telling
 from friday.languages import command_in
 from friday.telling import MOST_CHARS, VOICE_TURN_SECONDS, spoken_line
 
@@ -96,6 +101,7 @@ def perhaps_spoken():
 
 def keep_from_claude(why, prompt):
     """This message does not reach Claude Code, and its work goes on. It would put the text back into its input box, so that is emptied."""
+    from friday import box, window   # what only some events need is loaded there: it would cost every prompt some milliseconds
     name = state.load_config()['wake_phrase']
     print(json.dumps({'decision': 'block', 'reason': f'{name}: {why}', 'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'suppressOriginalPrompt': True}}, ensure_ascii=False))
     try:
@@ -146,10 +152,9 @@ def answered_here(data, moment):
     return bool(doubtful) and obey(command, moment.who, data)
 
 
-def on_prompt(data):
+def understood(data, automated):
+    """(this message with all that is known about it, the words for Claude when somebody else may have spoken in it)"""
     began, prompt, config = time.monotonic(), str(data.get('prompt', '')), state.load_config()
-    busy, automated = state.session_file(state.BUSY, data), prompt.lstrip().startswith(state.AUTOMATED)
-    state.remove(state.session_file(state.ASKING, data))
     who = None if automated else who_spoke()
     found = {'group': config['group'], **who_said_what()} if who is not None else {}
     others = several(found) or (NOT_KNOWN if 'turns' not in found and len(found) > 1 else '')   # late or damaged: somebody else may have spoken, too
@@ -158,30 +163,55 @@ def on_prompt(data):
     moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, certainly_you(who, others, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
                             '' if automated else telling.signs_of_the_moment(), began)
     moment.beside = bool(others) and not found['group'] and who == 'me' and not perhaps_spoken()
-    if who is not None and answered_here(data, moment):
-        return
+    return moment, others
+
+
+def mark_work(busy, spoken, automated, config):
+    """Claude Code has this message now. Returns whether it was still at work on another one."""
     going_on = busy.exists()
-    joined_in = going_on and turn_file(data).exists()
-    if who is not None and busy.exists() and config['send_now']:
+    if going_on and spoken and config['send_now']:
         state.write_atomic(state.SEND_NOW, '')
-    if not (automated and busy.exists()):
+    if not (automated and going_on):
         state.write_atomic(busy, 'automated' if automated else 'yours')
-    if automated:
-        return
-    extras.each('begin', moment, going_on)
-    if others:   # also when nothing is spoken: whose word it is always counts
+    return going_on
+
+
+def tell_who(who, others):
+    """Also when nothing is spoken: whose word it is always counts."""
+    if others:
         print(others)
     elif who not in (None, '', 'me'):
         print(FRIEND.format(name=who))
+
+
+def is_answered_aloud(who, config):
+    if config['speak_replies'] == 'never':
+        return False
+    return who is not None or config['speak_replies'] == 'always' and not state.is_quiet(config)
+
+
+def on_prompt(data):
+    automated = str(data.get('prompt', '')).lstrip().startswith(state.AUTOMATED)
+    state.remove(state.session_file(state.ASKING, data))
+    moment, others = understood(data, automated)
+    who, config, turn = moment.who, moment.config, turn_file(data)
+    if who is not None and answered_here(data, moment):
+        return
+    going_on = mark_work(state.session_file(state.BUSY, data), who is not None, automated, config)
+    if automated:
+        return
+    joined_in = going_on and turn.exists()
+    extras.each('begin', moment, going_on)
+    tell_who(who, others)
     for text in moment.add:
         print(text)
-    if config['speak_replies'] == 'never' or (who is None and (config['speak_replies'] != 'always' or state.is_quiet(config))):
+    if not is_answered_aloud(who, config):
         if not joined_in:  # typed while a spoken request is still being answered: that answer is still spoken
-            state.remove(turn_file(data))
+            state.remove(turn)
         return
-    state.write_atomic(turn_file(data), json.dumps(started(data)))
+    state.write_atomic(turn, json.dumps(started(data)))
     if who is not None and config['on_it']:
-        state.write_atomic(state.ON_IT, state.session_file(state.TURNS, data).name)
+        state.write_atomic(state.ON_IT, turn.name)
     print(telling.texts_for(moment, MOST_CHARS - len(others) - sum(map(len, moment.add))))
 
 
@@ -228,6 +258,7 @@ def on_failed(data):
 
 def on_ask(data):
     """Also answers a small question for you when you say yes or no. Without an answer the question stays on the screen."""
+    from friday import permission, window
     mark = state.session_file(state.ASKING, data)
     claude = window.claude_above(os.getppid())
     state.mark_question(mark, 'asked', claude)
@@ -255,6 +286,7 @@ def on_ask(data):
 
 
 def on_shown(data):
+    from friday import window
     mark = state.session_file(state.ASKING, data)
     if state.question_kind(mark) == 'voice':
         return  # it is being asked aloud right now
@@ -270,6 +302,13 @@ def writable(value):
     return value.encode('utf-8', 'replace').decode('utf-8') if isinstance(value, str) else value
 
 
+def start_again():
+    import subprocess
+    # `signin`: it ends by itself when you turn it off before it has started. Its folder is the assistant's, or it would hold on to your project's.
+    subprocess.Popen(state.python('listener', 'signin', window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding='utf-8')
@@ -277,9 +316,7 @@ def main():
         if not state.is_running():
             if state.WANTED.exists() and sys.argv[1] == 'prompt':   # it stopped by accident
                 state.log('was not running any more; started again')
-                # `signin`: it ends by itself when you turn it off before it has started. Its folder is the assistant's, or it would hold on to your project's.
-                subprocess.Popen(state.python('listener', 'signin', window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL, creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+                start_again()
             return
         if not state.PAUSED.exists():
             EVENTS[sys.argv[1]](data)

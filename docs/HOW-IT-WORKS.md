@@ -97,7 +97,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |
 | `progress.py` | Short news during long work |
 | `window.py` | Windows, keys, processes |
-| `app.py`, `live.py`, `ui/` | The app window and the optional widget; its live picture of the sound |
+| `app.py`, `history.py`, `live.py`, `ui/` | The app window and the optional widget; what its History page reads out of the log; its live picture of the sound |
 | `cli.py`, `teaching.py`, `upkeep.py` | The `friday` command: its small settings; names, voices, yes and no; setup, on, off, backup, removal |
 | `shim.py` | Makes `friday.exe`, the command itself, with the same tool that pip uses |
 | `checkup.py`, `missed.py` | `friday check`; calls that just failed, for "That was me" |
@@ -136,7 +136,7 @@ flowchart TD
 
 `tests/test_rules.py` checks the first three and the last of these, so they cannot slip:
 
-- The hook runs on every prompt, so all that it loads is Python's own library.
+- The hook runs on every prompt, so all that it loads is Python's own library. While the assistant is off it loads only `state.py`, and what only some events need is loaded there.
 - The window and the command load sound and models only inside the function that needs them. Otherwise they would start slowly.
 - No two files load each other, and nobody uses `app.py`, `cli.py` or `run.py` as a library.
 - The programs talk to each other through small files in your data folder (`state.py`), and the window sees the sound of the moment in shared memory (`live.py`); never directly. So one can stop or crash

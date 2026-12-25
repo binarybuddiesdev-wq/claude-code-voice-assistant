@@ -726,7 +726,7 @@ class TheHookItself(unittest.TestCase):
         self.assertIn('half a sign', state.LOG.read_text(encoding='utf-8'))
 
     def test_a_fault_at_the_input_box_leaves_the_answer_readable(self):
-        with mock.patch.object(hook.box, 'clean_up', side_effect=OSError('the pipe is gone')):
+        with mock.patch('friday.box.clean_up', side_effect=OSError('the pipe is gone')):
             self.assertEqual(json.loads(self.prompt(b'{"prompt": "go to sleep", "session_id": "h"}'))['decision'], 'block')
         for file in state.QUEUE.glob('*'):
             file.unlink()
@@ -918,13 +918,13 @@ class QuickerAndTheSame(unittest.TestCase):
         self.assertEqual([file.name for file in sarvam.KEY.parent.glob(sarvam.KEY.stem + '*')], [sarvam.KEY.name])
 
     def test_the_history_follows_the_log(self):
-        from friday import app
+        from friday import history
         forget(self, state.LOG, state.LOG.with_suffix('.old.log'))
         for number in range(1, 4):
             state.log('almost woke up (distance 0.45, limit 0.40)')
-            self.assertEqual((len(app.history()), len(app.history()), len(app.history(1)), len(app._log()[1])), (number, number, 1, number))
-        with mock.patch.object(app.re, 'match', side_effect=AssertionError('read again')):   # nothing is new
-            self.assertEqual(len(app.history()), 3)
+            self.assertEqual((len(history.shown()), len(history.shown()), len(history.shown(1))), (number, number, 1))
+        with mock.patch.object(history.re, 'match', side_effect=AssertionError('read again')):   # nothing is new
+            self.assertEqual(len(history.shown()), 3)
 
 
 if __name__ == '__main__':

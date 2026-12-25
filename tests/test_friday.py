@@ -523,7 +523,7 @@ class NeverSilent(unittest.TestCase):
     def test_a_listener_that_died_is_started_by_the_next_prompt_unless_you_switched_it_off(self):
         for wanted in (True, False):
             state.write_atomic(state.WANTED, '') if wanted else state.WANTED.unlink(missing_ok=True)
-            with mock.patch.object(hook.subprocess, 'Popen') as started, mock.patch.object(hook.sys, 'argv', ['hook', 'prompt']), \
+            with mock.patch('subprocess.Popen') as started, mock.patch.object(hook.sys, 'argv', ['hook', 'prompt']), \
                     mock.patch.object(hook.sys, 'stdin', mock.Mock(buffer=mock.Mock(read=lambda: b'{}'))), mock.patch.object(hook.sys, 'stdout'), \
                     mock.patch.object(state, 'is_running', return_value=False):
                 hook.main()
@@ -1888,7 +1888,7 @@ class Audit(unittest.TestCase):
     def test_off_holds_although_the_hook_was_just_starting_it_again(self):
         from friday import listener
         state.write_atomic(state.WANTED, '')
-        with mock.patch.object(hook.subprocess, 'Popen') as started, mock.patch.object(hook.sys, 'argv', ['hook', 'prompt']), \
+        with mock.patch('subprocess.Popen') as started, mock.patch.object(hook.sys, 'argv', ['hook', 'prompt']), \
                 mock.patch.object(hook.sys, 'stdin', mock.Mock(buffer=mock.Mock(read=lambda: b'{}'))), mock.patch.object(hook.sys, 'stdout'), \
                 mock.patch.object(state, 'is_running', return_value=False), mock.patch.object(state, 'log'):
             hook.main()
@@ -2299,11 +2299,11 @@ class Safe(unittest.TestCase):
                 self.assertEqual(reader.now()[0], 'off')
 
     def test_history_has_no_likeness_numbers_and_reads_every_day(self):
-        from friday import app
+        from friday import history
         state.LOG.parent.mkdir(parents=True, exist_ok=True)
         with state.LOG.open('a', encoding='utf-8') as log:
             log.write('2026-12-23 10:00:00 sent (likeness 0.88, Ravi); ended by silence after 9 s, 7 s of speech\n2026-12-23 10:00:09 answered after 6 s\n')
-        self.assertEqual(app.history()[:2], [['2026-12-23', '10:00', 'answered', 'Answered', '6 seconds after you spoke.'],
+        self.assertEqual(history.shown()[:2], [['2026-12-23', '10:00', 'answered', 'Answered', '6 seconds after you spoke.'],
                                              ['2026-12-23', '10:00', 'sent', 'Sent to Claude', 'Ravi’s voice. You spoke for 7 seconds.']])
 
 

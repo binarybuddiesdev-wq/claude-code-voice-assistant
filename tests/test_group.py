@@ -263,10 +263,10 @@ class InTheApp(unittest.TestCase):
     def test_the_history_shows_several_people(self):
         import re
 
-        from friday import app
+        from friday import history
         for line, title in (('3 people spoke in this message, 1 of them I know', 'Several people spoke'), ("could not tell who spoke: ValueError('no')", 'Could not tell who spoke'),
                             ("hook failed: OSError('the disk is full')", 'A fault between me and Claude')):
-            self.assertEqual(next(event[2] for event in app.EVENTS if re.match(event[0], line)), title)
+            self.assertEqual(next(event[2] for event in history.EVENTS if re.match(event[0], line)), title)
 
 
 class TheMessageOfAGroup(unittest.TestCase):

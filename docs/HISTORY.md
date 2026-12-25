@@ -70,6 +70,9 @@
 30. **A third review of everything.** Each suspicion was tried in a copy before anything was changed, and the new tests were run against the old program, too: they fail there. The worst was one sign. Python's `splitlines` also ends a line at
     signs that a web page can hold (U+2028), so a page could cut its own words out of the conversation that the check for planted notes looks at. Left as they are: Python needs 0.04 of the 0.14 seconds that the hook takes, and loading its own files
     the rest; the check for speech (2 milliseconds for 100 of sound) is the model's own work.
+31. **Tidier inside.** Measured first: 706 functions, half of them no longer than 6 lines, no copied code and no circles, but a few that decided a dozen things at once. Those were split, and proved by running the old and the new
+    program through the same 33,984 situations. Looked at and left alone: making the sound of the online voice (25 milliseconds in a whole sentence; most of the 0.65 seconds until its first sound is the service), and `permission.py`, whose one long
+    function is easier to check when all its rules stand together.
 
 ## Tried and dropped
 

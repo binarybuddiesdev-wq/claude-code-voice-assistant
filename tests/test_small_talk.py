@@ -62,7 +62,7 @@ def say(said, reply, who='me', window='one', delay=0.0, looked=''):
     if who is not None:
         state.write_atomic(state.VOICE_TURN, who)
     out = io.StringIO()
-    with mock.patch.object(small_talk, '_ask', ask), mock.patch.object(small_talk.subprocess, 'Popen', start), contextlib.redirect_stdout(out):
+    with mock.patch.object(small_talk, '_ask', ask), mock.patch('subprocess.Popen', start), contextlib.redirect_stdout(out):
         hook.on_prompt({'prompt': said, 'session_id': window, 'cwd': 'C:/x/shop'})
     for one in running:
         one.join(10)
@@ -448,7 +448,7 @@ class TheRealProgram(unittest.TestCase):
     def run_with(self, code, seconds=10):
         """`code` stands for Claude's program."""
         start = subprocess.Popen
-        with mock.patch.object(small_talk.subprocess, 'Popen', lambda command, **more: start([sys.executable, '-X', 'utf8', '-c', code], **more)):
+        with mock.patch('subprocess.Popen', lambda command, **more: start([sys.executable, '-X', 'utf8', '-c', code], **more)):
             return ''.join(small_talk._ask('claude.exe', 'rules', 'a question', seconds))
 
     def test_the_answer_comes_in_pieces(self):
@@ -564,7 +564,7 @@ class AskedAloud(unittest.TestCase):
             asked.append(said)
             if reply and 'reply' in said:
                 state.write_atomic(state.ANSWERS / said['reply'], reply)
-        with (mock.patch.object(hook.permission, 'question_for', return_value=question), mock.patch.object(hook.window, 'claude_above', return_value=1), mock.patch.object(state, 'queue_speech', queue),
+        with (mock.patch('friday.permission.question_for', return_value=question), mock.patch('friday.window.claude_above', return_value=1), mock.patch.object(state, 'queue_speech', queue),
               mock.patch.object(hook, 'ANSWER_SECONDS', 0.3), contextlib.redirect_stdout(out)):
             hook.on_ask(data)
         return out.getvalue(), asked, state.question_kind(state.session_file(state.ASKING, data))

@@ -2,7 +2,20 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a review of the whole program
+## After 0.9 beta: tidier inside
+
+Nothing works differently for you.
+
+**Quicker**
+- While the assistant is off, a prompt in Claude Code waits about 30 milliseconds less for it (78 instead of 110): it finds out that it is off before it loads anything else.
+
+**For whoever works on it**
+- The functions that decided the most at once are split into steps with names: the end of a message (`listener.py`), what to say next (`speaking.py`), a prompt (`hook.py`), which voice speaks (`voice.py`) and whose words something is (`notes.py`).
+  Old and new gave the same result in 33,984 made-up situations. The limit for how much one function may decide went from 14 to 12.
+- `history.py` is new: what the History page reads out of the log. Until now it was a part of `app.py`.
+- Teaching a name and a voice has tests now, also for what must not get lost when it fails.
+
+## After 0.9 beta: a review of the whole program (`d2fbadb`)
 
 Every fault here was reproduced first, and has a test now.
 

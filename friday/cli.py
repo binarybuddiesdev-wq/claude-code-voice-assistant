@@ -209,9 +209,8 @@ SWITCHES = {
 }
 
 
-def main():
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding='utf-8')
+def parsed():
+    """What was typed. Every command and its words are here; what it does is in `main`."""
     parser = argparse.ArgumentParser(prog='friday', description='Voice assistant for Claude Code')
     parser.add_argument('--version', action='version', version=state.VERSION)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -270,7 +269,13 @@ def main():
     commands.add_parser('restore', help='bring them back from such a file').add_argument('file')
     commands.add_parser('say', help='speak a sentence').add_argument('text')
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
-    options = parser.parse_args()
+    return parser.parse_args()
+
+
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding='utf-8')
+    options = parsed()
     simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'uninstall': uninstall,
               'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings, 'protect': protect,
               'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),

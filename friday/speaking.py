@@ -46,49 +46,68 @@ class Speaking:
     """A part of `Listener`, which holds everything that is shared with the listening half."""
 
     def next_item(self):
-        """What to say next as (audio pieces, whether to listen afterwards), or None."""
-        entry = LANGUAGES[self.config['language']]
-        waiting = sorted(state.QUEUE.glob('*.json'))
-        if waiting:
-            text = waiting[0].read_text(encoding='utf-8')
-            state.remove(waiting[0])   # first of all: a damaged one must not come again and again
-            item = json.loads(text)
-            if 'command' in item:
-                return self.obey(item['command'], bool(item.get('working')))
-            if 'question' in item:
-                too_late = str(item['reply']).isdigit() and time.time_ns() - int(item['reply']) > (QUESTION_SECONDS * 10 ** 9)
-                if not str(item['reply']).isdigit():
-                    return None
-                if self.answers is None or too_late:
-                    self.reply('none', item['reply'])
-                    return None
-                return self.ask(item, voice.phrase(entry[item['question']], self.config)), False
-            if 'text' in item:
-                if self.sent_at:
-                    state.log(f'answered after {time.monotonic() - self.sent_at:.0f} s')
-                    self.sent_at = None
-                state.write_atomic(state.LAST, item['text'])
-                return voice.synthesize(item['text'], self.config), True
-            self.again = bool(item.get('again'))
-            return iter([voice.phrase(entry[item['phrase']], self.config)]), self.again
+        """What to say next as (audio pieces, whether to listen afterwards), or None. What waits in the queue comes first, then these in their order."""
+        if waiting := sorted(state.QUEUE.glob('*.json')):
+            return self.from_queue(waiting[0])
+        return self.on_it() or self.reminder() or self.long_work()
+
+    def from_queue(self, file):
+        text = file.read_text(encoding='utf-8')
+        state.remove(file)   # first of all: a damaged one must not come again and again
+        item = json.loads(text)
+        if 'command' in item:
+            return self.obey(item['command'], bool(item.get('working')))
+        if 'question' in item:
+            return self.question_aloud(item)
+        if 'text' in item:
+            if self.sent_at:
+                state.log(f'answered after {time.monotonic() - self.sent_at:.0f} s')
+                self.sent_at = None
+            state.write_atomic(state.LAST, item['text'])
+            return voice.synthesize(item['text'], self.config), True
+        self.again = bool(item.get('again'))
+        return iter([self.sentence(item['phrase'])]), self.again
+
+    def sentence(self, name):
+        """One of the fixed sentences in your language; of several, another one each time."""
+        words = LANGUAGES[self.config['language']][name]
+        return voice.phrase(words if isinstance(words, str) else self.varied.pick(words), self.config)
+
+    def question_aloud(self, item):
+        name = str(item['reply'])
+        if not name.isdigit():
+            return None
+        if self.answers is None or time.time_ns() - int(name) > QUESTION_SECONDS * 10 ** 9:
+            self.reply('none', item['reply'])
+            return None
+        return self.ask(item, self.sentence(item['question'])), False
+
+    def on_it(self):
         try:
-            due = time.time() - state.ON_IT.stat().st_mtime >= ON_IT_SECONDS
+            if time.time() - state.ON_IT.stat().st_mtime < ON_IT_SECONDS:
+                return None
         except FileNotFoundError:
-            due = False
-        if due:
-            state.remove(state.ON_IT)
-            return iter([voice.phrase(self.varied.pick(entry['on_it']), self.config)]), False
-        if time.monotonic() - self.reminded >= REMINDERS_EVERY and not state.PAUSED.exists():
-            self.reminded = time.monotonic()
-            if reminder := reminders.due():
-                state.log('a reminder was due')
-                self.reminding = reminder
-                return voice.synthesize(entry['reminder'].format(text=reminder[1]), self.config), False
-        chatty = self.config['updates'] and not state.is_quiet(self.config)
-        news = self.progress.news() if chatty else None
-        if news:
+            return None
+        state.remove(state.ON_IT)
+        return iter([self.sentence('on_it')]), False
+
+    def reminder(self):
+        if time.monotonic() - self.reminded < REMINDERS_EVERY or state.PAUSED.exists():
+            return None
+        self.reminded = time.monotonic()
+        if not (reminder := reminders.due()):
+            return None
+        state.log('a reminder was due')
+        self.reminding = reminder
+        return voice.synthesize(LANGUAGES[self.config['language']]['reminder'].format(text=reminder[1]), self.config), False
+
+    def long_work(self):
+        """News from Claude, or at least that it goes on."""
+        if not self.config['updates'] or state.is_quiet(self.config):
+            return None
+        if news := self.progress.news():
             return voice.synthesize(news, self.config), False
-        return (iter([voice.phrase(self.varied.pick(entry['still_working']), self.config)]), False) if chatty and self.takes_long() else None
+        return (iter([self.sentence('still_working')]), False) if self.takes_long() else None
 
     def takes_long(self):
         """Whether you have been waiting for a spoken answer without hearing anything, so that silence never looks like a failure."""

@@ -176,18 +176,24 @@ def synthesize(text, config):
             raise ValueError(f'there is no voice on this computer for {language}')
         yield from spoken
         return
-    if lively.is_one(voice):
-        if spoken := _lively(text, voice, config['speed'], how):
+    if lively.is_one(voice) or sarvam.is_one(voice):
+        if spoken := _lively(text, voice, config['speed'], how) if lively.is_one(voice) else _from_sarvam(text, voice, config['speed'] + how[1]):
             yield from spoken
             return
         voice = LANGUAGES[language]['backup']
-    if sarvam.is_one(voice):
-        try:
-            yield sarvam.speak(text, voice, config['speed'] + how[1], SPEECH_RATE)
-            return
-        except Exception as error:  # the message can hold details of the account, so only its kind is written down
-            state.log(f'the Sarvam voice did not answer ({type(error).__name__} {getattr(error, "code", "")}); used the free one')
-            voice = LANGUAGES[language]['backup']
+    yield from _free(text, language, voice, config, how)
+
+
+def _from_sarvam(text, voice, speed):
+    try:
+        return [sarvam.speak(text, voice, speed, SPEECH_RATE)]
+    except Exception as error:  # the message can hold details of the account, so only its kind is written down
+        state.log(f'the Sarvam voice did not answer ({type(error).__name__} {getattr(error, "code", "")}); used the free one')
+        return None
+
+
+def _free(text, language, voice, config, how):
+    """Microsoft's voice; when it says nothing at all, the one on this computer."""
     voices = dict.fromkeys([voice, LANGUAGES[language]['backup'] if language in LANGUAGES else voice_for('european', voice)])  # each once, the chosen one first
     pitch = [f'{how[2]:+d}Hz'] if how[2] else []
     attempts = [(each, rate_for(each, language, config['speed'] + how[1]), *pitch) for each in voices]

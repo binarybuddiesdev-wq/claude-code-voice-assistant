@@ -43,6 +43,11 @@ as we think. It does not show that a key arrives, that a sound is heard, or what
 7. Put back what you changed: `addCleanup`. A test that starts the hook leaves files in `busy`, `turns` and `talks`, and another class then sees Claude at work. A temporary folder that stands for a project gets its real name, `Path(tempfile.mkdtemp()).resolve()`: on GitHub it is a short one (`RUNNER~1`), and the assistant refuses those.
 8. Proof that a test guards something: break the program in a copy, and see the test fail.
 
+## When only the form changes
+
+Splitting or moving code must change nothing, and the tests do not see everything. Run the old version (a copy of the last commit) and the new one through all combinations of what the function looks at, write down each key, tone,
+log line and result, and compare. It takes seconds, and shows at once what was turned round.
+
 ## Lines that no test runs
 
 `tools\run_tests.py --lines` shows for each file how much of it the tests run. `LEAST` in that file is the floor, highest for the parts that decide who may do what. A floor, not a goal: a line that ran is not
