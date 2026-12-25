@@ -149,12 +149,12 @@ def on_prompt(data):
     state.remove(state.session_file(state.ASKING, data))
     who = None if automated else who_spoke()
     found = {'group': config['group'], **who_said_what()} if who is not None else {}
-    others, unclear = several(found), 'turns' not in found and len(found) > 1   # somebody else may have spoken, too
+    others = several(found) or (NOT_KNOWN if 'turns' not in found and len(found) > 1 else '')   # late or damaged: somebody else may have spoken, too
     if others and found['group']:
         who = 'a group'   # nobody's word counts as yours
-    moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, certainly_you(who, others or unclear, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
+    moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, certainly_you(who, others, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
                             '' if automated else telling.signs_of_the_moment(), began)
-    moment.beside = bool(others or unclear) and not found['group'] and who == 'me' and not perhaps_spoken()
+    moment.beside = bool(others) and not found['group'] and who == 'me' and not perhaps_spoken()
     if who is not None and answered_here(data, moment):
         return
     going_on = busy.exists()

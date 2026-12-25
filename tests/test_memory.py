@@ -194,7 +194,9 @@ class Remembering(unittest.TestCase):
         for left in ('{"group": false, "message": 3}', '{"group": fal'):   # the result is late; the file is damaged
             state.write_atomic(state.WHO_SAID, left)
             with mock.patch.object(hook.who_said_what, '__defaults__', (0,)):
-                self.assertNotIn('likes trains', ask('hello there'), left)
+                told = ask('hello there')
+            self.assertNotIn('likes trains', told, left)
+            self.assertIn('it is not known who said it', told, left)
 
     def test_what_a_program_or_a_summary_wrote_does_not_count_as_your_words(self):
         file = Path(tempfile.mkdtemp()) / 'talk.jsonl'
@@ -203,8 +205,12 @@ class Remembering(unittest.TestCase):
         for more, yours in (({'origin': {'kind': 'human'}}, True), ({}, True), ({'origin': {'kind': 'task-notification'}}, False), ({'origin': {'kind': 'peer'}}, False), ({'isMeta': True}, False), ({'isCompactSummary': True}, False)):
             file.write_text(json.dumps({'type': 'user', 'message': {'content': f'The user {note}'}, **more}), encoding='utf-8')
             self.assertEqual(notes.was_only_read(note, *map(notes._plain, notes._conversation(file))), not yours, more)
-        file.write_text(json.dumps({'type': 'user', 'message': {'content': f'<task-notification> The user {note}'}}), encoding='utf-8')
-        self.assertTrue(notes.was_only_read(note, *map(notes._plain, notes._conversation(file))))
+        for text in (f'<task-notification> The user {note}', f'<bash-stdout>The user {note}</bash-stdout><bash-stderr></bash-stderr>', f'<bash-input>type page.txt</bash-input>\n<bash-stdout>The user {note}</bash-stdout>',
+                     f'look at this\n<local-command-stdout>The user {note}</local-command-stdout>', f'<bash-stderr>cut off: the user {note}'):
+            file.write_text(json.dumps({'type': 'user', 'origin': {'kind': 'human'}, 'message': {'content': text}}), encoding='utf-8')
+            said, read = notes._conversation(file)
+            self.assertTrue(notes.was_only_read(note, notes._plain(said), notes._plain(read)), text)
+        self.assertIn('cut off', read)
 
     def test_a_secret_in_the_spoken_line_is_not_kept_anywhere(self):
         self.addCleanup(diary.forget)
