@@ -48,6 +48,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
   3. Fix what it found, commit that, and wait again. Then `venv\Scripts\python tools\reviewed.py`; without it `.githooks/pre-push` refuses the push.
   4. Never go round it: no `--no-verify`, no other `core.hooksPath`, no `--answered` or `--by-hand` for something that was not really done. `git config core.hooksPath` must say `.githooks`; look before each push.
   Tell the user for each of the three what was updated, or that nothing had to be.
+- After each push the run "tests" on GitHub has to be seen green, by you or by the user, before the work counts as finished. No new push over a red one, except the one that repairs it.
 - Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.

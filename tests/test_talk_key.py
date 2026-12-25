@@ -335,6 +335,26 @@ class KeptWords(unittest.TestCase):
         with mock.patch.object(box, 'KEEP_SECONDS', 0.05):
             self.assertEqual(box.keep_here(screen, sleep=quick), '')
 
+    def test_a_slow_window_shows_the_sign_late(self):
+        """Seen on GitHub's computers: the words were remembered without the sign, and later not known any more."""
+        for late in (3, 6):
+            screen, looks = Screen('❯ fix the login page'), itertools.count()
+            lines, write = screen.lines, screen.write
+            screen.write, screen.typed = lambda text, screen=screen: setattr(screen, 'typed', screen.typed + text), ''
+            def slowly(screen=screen, looks=looks, lines=lines, write=write, late=late):
+                if screen.typed == '.' and next(looks) == late:
+                    write('')
+                    screen.rows = [screen.rows[0] + '.']
+                return lines()
+            screen.lines = slowly
+            mark = box.keep_here(screen, sleep=quick)
+            self.assertTrue(box.take_back_here(screen, mark, sleep=quick), late)
+
+    def test_a_window_that_does_not_show_the_sign_keeps_the_words_all_the_same(self):
+        screen = Screen('❯ fix the login page', after=lambda rows: rows)
+        with mock.patch.object(box, 'KEEP_SECONDS', 0.05):
+            self.assertTrue(box.keep_here(screen, sleep=quick))
+
     def test_letters_that_a_terminal_loses(self):
         """Seen in the usual text window of Windows with Claude Code 2.1.358."""
         text = 'Tell the shop project to run the tests, మరి తర్వాత status చెప్పు. And then stop'
@@ -357,12 +377,13 @@ class KeptWords(unittest.TestCase):
         """A hidden text window whose program draws such a box and ends with what it got."""
         code = ('import ctypes, msvcrt, sys, time\nsys.stdout.reconfigure(encoding="utf-8")\nctypes.windll.kernel32.SetConsoleOutputCP(65001)\n'
                 'def draw(end):\n    print("\\n" * 40 + "─" * 40); print("❯ fix the login page" + end); print("─" * 40, flush=True)\n'
-                'draw("")\nuntil = time.time() + 15\ngot = ""\n'
+                'draw("")\nuntil = time.time() + 60\ngot = ""\n'
                 'while time.time() < until:\n    if msvcrt.kbhit():\n        got += msvcrt.getwch()\n        draw(got)\n        if got.endswith("\\x15"): sys.exit(len(got))\n    time.sleep(0.01)\n')
         shown = subprocess.Popen([sys.executable, '-c', code], creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0))
         self.addCleanup(shown.kill)
-        time.sleep(1)
-        mark = box.keep(shown.pid)
+        until = time.monotonic() + 20
+        while not (mark := box.keep(shown.pid)) and time.monotonic() < until:   # it has not drawn its box yet, and then nothing was written
+            time.sleep(0.2)
         self.assertEqual(len(mark), 64)
         self.assertFalse(box.take_back(shown.pid, 'another mark'))
         self.assertTrue(box.take_back(shown.pid, mark))

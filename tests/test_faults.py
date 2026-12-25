@@ -877,12 +877,13 @@ class NobodyBecomesYou(unittest.TestCase):
 
     def test_more_files_with_a_login_or_that_run_by_themselves_stay_on_the_keyboard(self):
         with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder).resolve()   # GitHub gives a short name, RUNNER~1, and such names are refused
             for path in ('C:/x/.codex/auth.json', 'C:/x/.gemini/oauth_creds.json', 'C:/x/AuthKey_1.p8', 'C:/x/kubeconfig'):
-                self.assertIsNone(permission.question_for('Read', {'file_path': path}, folder), path)
+                self.assertIsNone(permission.question_for('Read', {'file_path': path}, str(folder)), path)
             for name in ('gulpfile.babel.js', 'jakefile.js', 'docs/conf.py', 'build.zig'):
-                self.assertIsNone(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, folder), name)
+                self.assertIsNone(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, str(folder)), name)
             for name in ('login.py', 'config_page.js', 'credit.py'):
-                self.assertEqual(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, folder), permission.EDIT, name)
+                self.assertEqual(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, str(folder)), permission.EDIT, name)
 
 
 class DamagedOrInUse(unittest.TestCase):

@@ -188,7 +188,7 @@ def _mark(shown):
 
 def keep_here(terminal, sleep=time.sleep):
     """Ends the recording and leaves the words. Returns their mark, or '' when they were not seen to stay."""
-    if written(terminal.lines()) is None:   # not what is known of Claude Code's screen: nothing is touched
+    if (first := written(terminal.lines())) is None:   # not what is known of Claude Code's screen: nothing is touched
         return ''
     terminal.write(STOP_SIGN)
     before, times, until = None, 0, time.monotonic() + KEEP_SECONDS
@@ -197,8 +197,10 @@ def keep_here(terminal, sleep=time.sleep):
         now = written(terminal.lines())
         times = times + 1 if now and now == before else 1
         before = now
-        if times >= SETTLED and now and len(now) > len(STOP_SIGN):
+        if times >= SETTLED and now and now != first and len(now) > len(STOP_SIGN):   # the same as before: a slow window has not shown the sign yet, and these words would not be recognised later
             return _mark(now)
+    if times >= SETTLED and before and len(before) > len(STOP_SIGN):   # it never showed the sign
+        return _mark(before)
     if before == pieces(STOP_SIGN):   # there were no words, so the sign goes, too
         terminal.press_control_u()
     return ''

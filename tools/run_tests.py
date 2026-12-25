@@ -1,5 +1,6 @@
 """All tests in groups at the same time: venv\\Scripts\\python tools\\run_tests.py. Shows only what went wrong, the numbers, and which part of the program the tests run.
 Python itself counts the lines. The usual library for it would also start inside the assistant, because it adds itself to every start of Python in venv."""
+import ctypes
 import json
 import os
 import re
@@ -31,10 +32,26 @@ def one_group(names, result):
     monitoring.register_callback(monitoring.COVERAGE_ID, monitoring.events.LINE, line)
     monitoring.set_events(monitoring.COVERAGE_ID, monitoring.events.LINE)
     sys.path.insert(0, '')
-    done = unittest.main(module=None, argv=['tests', *names], exit=False).result
+    done = unittest.main(module=None, argv=['tests', *names], exit=False, testRunner=unittest.TextTestRunner(resultclass=Result)).result
     monitoring.set_events(monitoring.COVERAGE_ID, 0)
     Path(result).write_text(json.dumps(sorted(seen)), encoding='utf-8')
     sys.exit(not done.wasSuccessful())
+
+
+class Result(unittest.TextTestResult):
+    """Each test begins without the marks of a message that another one left. Which tests share a program changes with every new one, so a leftover failed only now and then, and only on GitHub."""
+
+    def startTest(self, test):
+        if state := sys.modules.get('friday.state'):
+            for mark in (state.VOICE_LOST, state.VOICE_TURN, state.WHO_SAID, state.SEND_NOW):
+                state.remove(mark)
+        super().startTest(test)
+
+
+def short(folder):
+    """The same folder as GitHub's computers give it: with a short name, RUNNER~1. The assistant refuses such names, so a test that forgets it fails here, too. Without short names on this drive it stays."""
+    name = ctypes.create_unicode_buffer(300)
+    return name.value if 0 < ctypes.windll.kernel32.GetShortPathNameW(folder, name, len(name)) < len(name) else folder
 
 
 def lines_of(file):
@@ -64,10 +81,10 @@ def main():
     names = [f'{file.stem}.{name}' for file in sorted(FOLDER.glob('test_*.py'))
              for name in re.findall(r'^class (\w+)\(unittest\.TestCase\)', file.read_text(encoding='utf-8'), flags=re.MULTILINE)]
     good, count, seen = True, 0, set()
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(prefix='friday tests ', ignore_cleanup_errors=True) as folder:
         results = [Path(folder, f'{group}.json') for group in range(GROUPS)]
         running = [subprocess.Popen([sys.executable, __file__, '--group', str(result), *names[group::GROUPS]], cwd=FOLDER, encoding='utf-8', errors='replace',
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env={**os.environ, 'PYTHONUTF8': '1'}) for group, result in enumerate(results)]
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env={**os.environ, 'PYTHONUTF8': '1', 'TEMP': short(folder), 'TMP': short(folder)}) for group, result in enumerate(results)]
         for one, result in zip(running, results, strict=True):
             said = one.communicate()[1]
             ran = re.search(r'^Ran (\d+) tests?', said, flags=re.MULTILINE)

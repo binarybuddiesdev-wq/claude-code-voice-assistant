@@ -427,7 +427,7 @@ class InputBox(unittest.TestCase):
     def test_a_real_console(self):
         """A text window of its own, hidden, in which a program draws such a box and waits for the key."""
         code = ('import ctypes, msvcrt, sys, time\nsys.stdout.reconfigure(encoding="utf-8")\nctypes.windll.kernel32.SetConsoleOutputCP(65001)\n'
-                'print("─" * 40); print("❯ tell me a joke"); print("─" * 40, flush=True)\nuntil = time.time() + 15\n'
+                'print("─" * 40); print("❯ tell me a joke"); print("─" * 40, flush=True)\nuntil = time.time() + 60\n'
                 'while time.time() < until:\n    if msvcrt.kbhit():\n        sys.exit(ord(msvcrt.getwch()))\n    time.sleep(0.02)\n')
         hidden = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0)
         shown = subprocess.Popen([sys.executable, '-c', code], creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=hidden)

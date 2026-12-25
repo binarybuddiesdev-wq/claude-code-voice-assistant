@@ -97,6 +97,7 @@
     to all keys would have been simpler to write and could read passwords. For the refused messages Claude Code's guide helped: writing one sign ends its recording and leaves the words. Escape comes only when the recording is seen to go on, because without one it would stop Claude's work.
     For another project the wrong window was the danger, so nothing is guessed. A real Claude Code in a hidden window showed two things no stand-in had: its empty box shows grey words that look like written ones, hence one letter first; and the text window of Windows loses Telugu letters where two scripts meet,
     which had left Telugu messages in the box after small talk, too. The microphone together with a real key press was not tried.
+    GitHub's run had been red for nine pushes, unseen: a test took the short name of a folder there for a real one, and a mark that one test left upset another. Both now fail or cannot happen on the own computer, too. The third fault there was real: on a slow computer the words that wait were remembered before the sign was drawn, and not recognised afterwards.
 
 ## Tried and dropped
 

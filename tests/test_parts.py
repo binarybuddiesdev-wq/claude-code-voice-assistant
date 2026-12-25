@@ -468,7 +468,7 @@ class HandingOver(unittest.TestCase):
         """A hidden text window of its own; its program draws a box and tells what it was given with Enter."""
         code = ('import ctypes, msvcrt, sys, time\nsys.stdout.reconfigure(encoding="utf-8")\nctypes.windll.kernel32.SetConsoleOutputCP(65001)\ngot = ""\n'
                 'def draw():\n    print("\\n" * 40 + "─" * 60); print("❯ " + (got or "Try this")); print("─" * 60, flush=True)\n'
-                'draw()\nuntil = time.time() + 15\nwhile time.time() < until:\n    if msvcrt.kbhit():\n        one = msvcrt.getwch()\n        if one == "\\r": sys.exit(got != sys.argv[1])\n        got = got[:-1] if one == "\\x08" else got + one\n'
+                'draw()\nuntil = time.time() + 60\nwhile time.time() < until:\n    if msvcrt.kbhit():\n        one = msvcrt.getwch()\n        if one == "\\r": sys.exit(got != sys.argv[1])\n        got = got[:-1] if one == "\\x08" else got + one\n'
                 '        if not msvcrt.kbhit(): draw()\n    time.sleep(0.001)\nsys.exit(5)\n')
         there = subprocess.Popen([sys.executable, '-c', code, self.TEXT], creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0))
         self.addCleanup(there.kill)

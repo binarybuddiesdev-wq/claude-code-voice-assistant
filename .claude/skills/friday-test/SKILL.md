@@ -44,7 +44,8 @@ as we think. It does not show that a key arrives, that a sound is heard, or what
 4. Test what comes out (a key, a word, what Claude is told), not how it is done inside.
 5. For everything about safety also the bad ways: a missing file, a damaged one, one in use, an error in the middle, a result that comes late.
 6. No waiting with `sleep` for something that can be asked for; no internet; no real key.
-7. Put back what you changed: `addCleanup`. A test that starts the hook leaves files in `busy`, `turns` and `talks`, and another class then sees Claude at work. A temporary folder that stands for a project gets its real name, `Path(tempfile.mkdtemp()).resolve()`: on GitHub it is a short one (`RUNNER~1`), and the assistant refuses those.
+7. Put back what you changed: `addCleanup`. A test that starts the hook leaves files in `busy`, `turns` and `talks`, and another class then sees Claude at work. A temporary folder that stands for a project gets its real name, `Path(tempfile.mkdtemp()).resolve()`: on GitHub it is a short one (`RUNNER~1`), and the assistant refuses those. `tools\run_tests.py` gives the tests such a name here, too, but `python -m unittest` alone does not.
+   A program that a test starts gets a minute, and is waited for until it answers, never for a fixed second: GitHub's computers are several times slower.
 8. Proof that a test guards something: break the program in a copy, and see the test fail.
 
 ## When only the form changes
