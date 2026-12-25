@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import reviewed  # noqa: E402  it is in the folder tools
 
-BEGUN = '[t] Commit review: reflog shows 1 fresh unreviewed commit(s) ({}...)\n'
+RESOLVED = '[{}] Commit review: 1/1 sha(s) resolved, 3 files\n'
+BEGUN = '[2026-12-25 16:00:00.000] Commit review: reflog shows 1 fresh unreviewed commit(s) ({}...)\n'
 NOTHING, OVER = '[t] Commit review: no security issues found\n', '[t] Review usage: review=commit session=x\n'
 
 
@@ -39,7 +40,7 @@ class ThePush(unittest.TestCase):
         return reviewed.git('rev-parse', 'HEAD')
 
     def push(self, commit):
-        reviewed.before_push(f'refs/heads/main {commit} refs/heads/main {"0" * 40}\n')
+        reviewed.before_push(f'refs/heads/main {commit} refs/heads/main {"0" * 40}\n', 'origin')
 
     def log(self, text):
         reviewed.LOG.write_text(text, encoding='utf-8')
@@ -59,6 +60,21 @@ class ThePush(unittest.TestCase):
                 self.push(self.first)
         self.log(BEGUN.format(self.first[:12]) + NOTHING + OVER)
         self.run_it()
+        self.push(self.first)
+
+    def test_the_result_of_another_commit_does_not_count(self):
+        mine, other = BEGUN.format(self.first[:12]), BEGUN.format('0' * 12)
+        early, late = RESOLVED.format('2026-12-25 15:59:00.000'), RESOLVED.format('2026-12-25 15:00:00.000')
+        self.assertEqual(reviewed.result(self.first, mine + other + NOTHING + OVER), reviewed.NOT_YET)
+        self.assertEqual(reviewed.result(self.first, early + mine + NOTHING + OVER), reviewed.NOT_YET)   # the one before may still have been going on
+        self.assertEqual(reviewed.result(self.first, early + NOTHING + OVER + mine + NOTHING + OVER), reviewed.CLEAN)
+        self.assertEqual(reviewed.result(self.first, late + mine + NOTHING + OVER), reviewed.CLEAN)      # that one broke off long ago
+
+    def test_what_another_place_has_was_not_reviewed_for_this_one(self):
+        reviewed.git('update-ref', 'refs/remotes/somebody/main', self.first)
+        with self.assertRaises(SystemExit):
+            self.push(self.first)
+        reviewed.git('update-ref', 'refs/remotes/origin/main', self.first)
         self.push(self.first)
 
     def test_findings_need_an_answer_in_words(self):
@@ -84,7 +100,7 @@ class ThePush(unittest.TestCase):
         self.run_it('--by-hand', 'the whole skill, nothing was found')
         self.push(self.commit('docs/x.md'))
         self.push('0' * 40)   # a branch is deleted
-        for name in ('.claude/skills/x/SKILL.md', 'CLAUDE.md', '.githooks/pre-push', 'install.cmd', 'unknown'):
+        for name in ('.claude/skills/x/SKILL.md', 'CLAUDE.md', 'docs/CLAUDE.md', 'x/claude.local.md', 'AGENTS.md', 'x/.claude/y.md', 'requirements.txt', 'tools/requirements.txt', '.githooks/pre-push', 'install.cmd', 'unknown'):
             with self.subTest(name), self.assertRaises(SystemExit):
                 self.push(self.commit(name))
 
@@ -95,7 +111,7 @@ class ThePush(unittest.TestCase):
         (self.root / 'tools').mkdir()
         (self.root / 'tools' / 'reviewed.py').write_bytes((ROOT / 'tools' / 'reviewed.py').read_bytes())
         hook = (ROOT / '.githooks' / 'pre-push').read_text(encoding='utf-8')
-        self.assertIn('exec venv/Scripts/python tools/reviewed.py --before-push', hook)
+        self.assertIn('exec venv/Scripts/python tools/reviewed.py --before-push "$@"', hook)
         (self.root / 'hooks').mkdir()
         (self.root / 'hooks' / 'pre-push').write_text(hook.replace('venv/Scripts/python', f'"{Path(sys.executable).as_posix()}"'), encoding='utf-8', newline='\n')
         reviewed.git('config', 'core.hooksPath', 'hooks')

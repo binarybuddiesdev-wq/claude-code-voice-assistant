@@ -61,7 +61,7 @@ def wanted_in(text):
 
 _NOT_ENGLISH = re.compile(r'[^\x00-\x7f]+')
 _UNSEEN = re.compile('[\u00ad\u0300-\u036f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\U000e0000-\U000e0fff]')   # also accents, but not the vowel signs of Indian letters
-_LOOKS_LIKE = str.maketrans('аеорсухіјѕһԁԛԝкмтвнАВЕКМНОРСТУХІЈЅαοιυνρκτχΑΒΕΖΗΙΚΜΝΟΡΤΥΧıʼʻ’‘ʹ′`´', 'aeopcyxijshdqwkmtbhABEKMHOPCTYXIJSaoiuvpktxABEZHIKMNOPTYXi' + "'" * 8)
+_LOOKS_LIKE = str.maketrans('μаеорсухіјѕһԁԛԝкмтвнАВЕКМНОРСТУХІЈЅαοιυνρκτχΑΒΕΖΗΙΚΜΝΟΡΤΥΧıʼʻ’‘ʹ′`´', 'uaeopcyxijshdqwkmtbhABEKMHOPCTYXIJSaoiuvpktxABEZHIKMNOPTYXi' + "'" * 8)
 
 
 def bare(text):
@@ -71,7 +71,20 @@ def bare(text):
 
 @lru_cache(20000)
 def _bare(text):
-    return unicodedata.normalize('NFC', _UNSEEN.sub('', unicodedata.normalize('NFD', unicodedata.normalize('NFKC', text)))).translate(_LOOKS_LIKE)
+    letters = _UNSEEN.sub('', unicodedata.normalize('NFD', unicodedata.normalize('NFKC', text))).translate(_LOOKS_LIKE)
+    return unicodedata.normalize('NFC', ''.join(map(_plain_letter, letters)))
+
+
+@lru_cache(5000)
+def _plain_letter(letter):
+    """Unicode's own name says which letter it is: LATIN SMALL LETTER O WITH STROKE, LATIN LETTER SMALL CAPITAL P. A list made by hand is never complete."""
+    if letter.isascii() or '\u0900' <= letter <= '\u0d7f':
+        return letter
+    if unicodedata.category(letter) in ('Cf', 'Mn', 'Me'):   # not to be seen, or a mark on another letter
+        return ''
+    name = unicodedata.name(letter, '')
+    found = re.match(r'LATIN .*\bLETTER (?:[A-Z]+ )*?([A-Z]{1,2})(?: WITH .*)?$', name) or re.match(r'LATIN .*\bLETTER SHARP (S)$', name)
+    return letter if not found else found[1] if ' CAPITAL LETTER ' in name else found[1].lower()
 
 
 def clean(text, longest=60):

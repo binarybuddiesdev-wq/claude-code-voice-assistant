@@ -16,6 +16,12 @@ MISHEARD = ('Speech-to-text wrote this message down and often gets this user\'s 
 NEVER = frozenset('yes no not don\'t dont do stop cancel ok okay allow deny అవును కాదు వద్దు ఆపు సరే हाँ हां नहीं मत'.split())
 
 
+def _allows(wrong, right):
+    """Claude reads both sides, and the line that they make together."""
+    whole = [clean(one, len(one)) for one in (wrong, right)]   # also what would be cut off
+    return any(map(permits, (*whole, ' means '.join(whole))))
+
+
 def words():
     """Cleaned again here, because they are given to Claude and somebody else may have written the file."""
     try:
@@ -23,13 +29,13 @@ def words():
     except (OSError, ValueError):
         return {}
     known = known if isinstance(known, dict) else {}
-    return {clean(wrong): clean(right) for wrong, right in [*known.items()][-MOST:] if isinstance(right, str) and clean(wrong) and clean(right) and not permits(right)}
+    return {clean(wrong): clean(right) for wrong, right in [*known.items()][-MOST:] if isinstance(right, str) and clean(wrong) and clean(right) and not _allows(wrong, right)}
 
 
 def remember(wrong, right):
-    wrong, right = clean(wrong), clean(right)
+    allows, wrong, right = _allows(wrong, right), clean(wrong), clean(right)
     was, now = set(wrong.lower().split()), set(right.lower().split())
-    if not was or not now or was == now or max(len(was), len(now)) > MOST_WORDS or NEVER & (was ^ now) or permits(right):   # also "do not push" = "push"
+    if not was or not now or was == now or max(len(was), len(now)) > MOST_WORDS or NEVER & (was ^ now) or allows:   # also "do not push" = "push"
         return False
     with one_at_a_time():   # Claude and the window may both add a word
         before_change(FILE, dict)

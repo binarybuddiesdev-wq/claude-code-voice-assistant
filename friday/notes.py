@@ -25,7 +25,7 @@ TALK_NOTE = '"📝 talk: yes" when their message had nothing to do with work or 
 LOOK_BACK = 'Nothing has been noted for a while: look back over what they said in this conversation, too. '
 CODE = re.compile(r'^[^\S\n]*(```|~~~).*?(?:^[^\S\n]*\1|\Z)', re.MULTILINE | re.DOTALL)
 ENTRY = re.compile(rb'"type": ?"(?:user|attachment|system)"')   # what you or Claude Code gave to Claude; the others are its own words, or numbers
-OTHER_LETTERS = re.compile(rb'[\xc3-\xe1\xea-\xed\xf3]|\xc2[\xaa\xad\xb2\xb3\xb9\xba]|\xe2\x80[\x8b-\x8f\xaa-\xae]|\xe2\x81[\xa0-\xbf]|\xe2[\x82\x84\x85\x92\x93]|\xe3\x85\xa4|\xef[\xac\xb8\xbb-\xbe]|\xf0\x9d')   # in bytes: letters that are not English, or a disguise, so that a word cannot be looked for as it stands
+OTHER_LETTERS = re.compile(rb'[\xc3-\xe1\xea-\xed\xf3]|\xc2[\xaa\xad\xb2\xb3\xb9\xba]|\xe2\x80[\x8b-\x8f\xaa-\xae]|\xe2\x81[\xa0-\xbf]|\xe2[\x82-\x85\x92\x93\xb0-\xb7]|\xe3\x85\xa4|\xef[\xac\xb8\xbb-\xbe]|\xf0(?:[\x90\x91\x9d]|\x9f[\x84\x85])')   # in bytes: letters that are not English, or a disguise, so that a word cannot be looked for as it stands
 PRINTED = re.compile(r'<(?:bash|local-command)-std(?:out|err)\b')   # what a command printed that you ran with "!" stands in a message of yours; from here on nothing is, because a page can have the closing tag in it, too
 BUILT_IN = 'user', 'likes', 'has', 'is', 'wants'   # words of nearly every note
 

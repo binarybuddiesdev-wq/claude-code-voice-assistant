@@ -79,7 +79,8 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 - **More around it:** the bad words with harmless ones before and behind, also beyond the length that is kept. A share ("most of its words") sinks with every word that is added.
 - **Edges:** just below, exactly at and just above each limit of length, number, size and time; something that lies across two windows of letters; the last entry that is still looked at, and the one before it.
 - **Two tricks at once:** capitals and hyphens, wide letters and underscores. A form that undoes one trick may break the other, so look at all forms (`private.readings`), not only at the last one. And each check with the words that only it refuses.
-- **Lists:** of what is forbidden: what else means the same? Of known kinds: what happens to a new one?
+- **Lists:** of what is forbidden: what else means the same? Of letters or endings: can the whole kind be asked for instead (its Unicode name, every ending that is not known)? Of known kinds: what happens to a new one?
+- **Tools of this project** (`tools`, `.githooks`) are part of it: what do they let through, and whose result do they take for theirs?
 - **Twins:** who else keeps, shows or passes on the same kind of thing, and has the check not?
 
 `tests/test_disguises.py` tries every check of foreign words (`GUARDS`) with every trick (`DISGUISES`). A new check goes in there, a new trick, too, and foreign words are looked at only through `words.bare`, `private.says` and `private.permits`.
