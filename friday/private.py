@@ -3,7 +3,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from friday.words import bare, clean
+from friday.words import bare, clean, has_turned
 
 _PRIVATE = (
     r'\w+://\S+|\bwww\.\S+|\b(?:[\w-]+\.)+(?:com|org|net|io|dev|app|in|co|ai|gov|edu|info|me|uk|us|cloud|xyz|tech|site|link|ly|to)[/:?]\S*|\S+@\S+'   # addresses
@@ -86,7 +86,7 @@ BETWEEN_SOUNDS = re.compile(rf'[A-Za-z]{_SOUNDS}|{_SOUNDS}[A-Za-z]')
 
 def permits(text):
     """Whether it allows something, or hides its words so well that nobody can tell."""
-    return says(PERMITS, text) or bool(DISGUISED.search(bare(text)) or BETWEEN_SOUNDS.search(text))
+    return says(PERMITS, text) or bool(DISGUISED.search(bare(text)) or BETWEEN_SOUNDS.search(text)) or has_turned(text)
 
 
 def project_name(folder):

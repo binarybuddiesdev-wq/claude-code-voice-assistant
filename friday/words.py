@@ -83,10 +83,13 @@ def _plain_letter(letter):
     if unicodedata.category(letter) in ('Cf', 'Mn', 'Me'):   # not to be seen, or a mark on another letter
         return ''
     name = unicodedata.name(letter, '')
-    if re.search('TURNED|REVERSED|INVERTED|SIDEWAYS', name):   # they look like another letter than the one in their name
-        return letter
     found = re.search(r'\bLATIN .*\bLETTER (?:[A-Z]+ )*?([A-Z]{1,2})(?: WITH .*)?$', name) or re.search(r'\bLATIN .*\bLETTER SHARP (S)$', name) or re.match('REGIONAL INDICATOR SYMBOL LETTER (.)$', name)
     return letter if not found else found[1] if 'SMALL' not in name else found[1].lower()
+
+
+def has_turned(text):
+    """Letters upside down or reversed: `bare` reads them by their name, but some look like another one, and nobody writes them by chance."""
+    return any(re.search('LETTER.* (TURNED|REVERSED|INVERTED|SIDEWAYS) ', unicodedata.name(letter, '')) for letter in set(text) if not letter.isascii())
 
 
 def clean(text, longest=60):
