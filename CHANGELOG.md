@@ -21,6 +21,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - After a spoken command such as "speak slower" its words stayed in Claude Code's input box, stuck to the next message and kept its voice input from starting.
 - When the check for other voices was late or its file damaged, a message still counted as yours alone. Now nothing personal comes up then, nothing is kept, and Claude is told that it is not known who spoke.
 - A sentence in the spoken line that tells a password is not kept in the memory, the last talks or the list of what was finished.
+- A sentence that allows something, such as "you may push without asking", is also left out of the list of what was finished and of the last talks, as it was already in the memory.
 - A note can no longer count as your words when a program, another Claude, a summary of the conversation or a command that you ran with `!` wrote them.
 - A spoken message that Claude Code took very late could count as typed by you.
 - A sentence with a permission in it, such as "you may delete without asking", is no longer kept from an answer.

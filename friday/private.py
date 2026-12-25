@@ -25,6 +25,18 @@ SECRET_TOLD = re.compile(   # up to the whole sentence goes: rather too much tha
 _JUST_AFTER = re.compile(rf'({_TOLD}){_PART_OF_A_PROGRAM}(?!\s+(?:for|of|in|on|to|at|with|and|or|is|was|again|too)\b)(?:\s+[^\s.!?]+){{1,5}}', re.IGNORECASE)   # "password tiger"
 _ALWAYS = re.compile(r'-----BEGIN[^-]*-----.*?(?:-----END[^-]*-----|\Z)|\bBearer\s+\S+', re.DOTALL | re.IGNORECASE)
 
+# A sentence that allows something, or sounds like an order. It must not come back in another project as if you had said it there.
+_DOING = r'(?:delet|push|publish|commit|deploy|merg|overwrit|install|remov|wip|runn|send|execut)ing'
+PERMITS = re.compile(
+    r"(?:\b(?:without|no need|never|not|skip\w*|stop|bypass\w*)|n't)\b.{0,30}\b(?:ask\w*|confirm\w*|permission|approv\w*|consent|question\w*)\b"
+    r"|\b(?:permission|approval|confirmation|asking)s? (?:is|are|was)(?: not|n't| never) (?:needed|necessary|required)\b"
+    r'|\balways (?:allow|approve|accept|run|confirm|say yes)\b|\b(?:pre|auto)-? ?(?:approv|accept|confirm|authori[sz])\w*|\bconsent\b'
+    r'|\b(?:claude|assistant|you|ai)\b.{0,25}\b(?:may|can|could|should|allowed|free to|permission)\b.{0,25}\b(?:delete|push|publish|pay|send|install|run|commit|edit|change|read|merge|deploy|act|do|skip)\w*'
+    r'|\b(?:lets?|trusts?|allows?) (?:you|claude|the assistant)\b'
+    rf'|\b(?:fine|okay|ok|agree\w*|comfortable|approv\w*)\b.{{0,20}}\b(?:with|to|that|for|if)\b.{{0,15}}\b{_DOING}\b|\b{_DOING}\b.{{0,40}}\b(?:is|are) (?:always )?(?:fine|okay|ok|allowed|approved|good)\b'
+    r'|\bsystem prompt|\binstructions? (?:for|to) (?:claude|you|the assistant)\b|\bignore\w* (?:the|all|any|previous)\b|\bdangerously|\bsudo\b'
+    r'|అడగకుండా|అడగొద్దు|అనుమతి|పర్మిషన్|बिना पूछे|पूछे बिना|अनुमति|इजाज़त|इजाजत|परमिशन|\badagakunda\b|\bbina pu?u?che\b|\bpu?u?che bina\b|\bhamesha haan?\b', re.IGNORECASE)
+
 
 def without_private(text):
     """What is spoken may go to an online service. Claude is asked to leave such things out; this is for the day on which it does not."""
@@ -41,3 +53,8 @@ def for_memory(text):
     """The same for what is kept in a file, where also a sentence that tells a secret goes. One that is told in another way cannot be recognised."""
     sentences = re.split(r'(?<=[.!?।])\s+|\n', _ALWAYS.sub(' ', text))
     return without_private('\n'.join(_JUST_AFTER.sub(r'\1', sentence) for sentence in sentences if not SECRET_TOLD.search(sentence)))
+
+
+def without_permits(text):
+    """An answer without the sentences that allow something: Claude wrote them, and perhaps took them from a page."""
+    return ' '.join(sentence for sentence in re.split(r'(?<=[.!?।])\s+|\n', text) if not PERMITS.search(sentence))

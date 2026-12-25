@@ -104,7 +104,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `claude_settings.py` | Adds the assistant to `~/.claude/settings.json` and takes it out again |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
 | `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |
-| `private.py` | Takes addresses, keys and told secrets out of what is spoken or kept |
+| `private.py` | Takes addresses, keys and told secrets out of what is spoken or kept, and sentences that allow something out of kept answers |
 | `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
 | `backup.py` | Everything personal in one locked file, and back |
 | `identity.py` | The name you gave: icon, title, task bar, Start menu |

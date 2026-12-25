@@ -7,7 +7,7 @@ from pathlib import Path
 
 from friday import extras
 from friday.feeling import split
-from friday.private import for_memory
+from friday.private import PERMITS, for_memory, without_permits
 from friday.state import HOME, patiently, write_atomic
 from friday.words import clean
 
@@ -20,7 +20,7 @@ def note(text, project, clock):
     """`clock` is a time.localtime()."""
     FOLDER.mkdir(parents=True, exist_ok=True)
     today = date(*clock[:3])
-    line = f'{clock.tm_hour:02}:{clock.tm_min:02} [{clean(Path(project).name) or "?"}] {clean(for_memory(text), LONGEST) or "(private)"}\n'
+    line = f'{clock.tm_hour:02}:{clock.tm_min:02} [{clean(Path(project).name) or "?"}] {clean(without_permits(for_memory(text)), LONGEST) or "(private)"}\n'
 
     def write():
         with (FOLDER / f'{today}.txt').open('a', encoding='utf-8') as file:
@@ -59,7 +59,7 @@ def for_claude(first, last, room=MOST_CHARS):
     kept = []
     for day, lines in reversed(finished('week')):
         for line in reversed(lines):
-            if str(first) <= day <= str(last) and line:
+            if str(first) <= day <= str(last) and line and not PERMITS.search(line):   # also one from before they were left out
                 room -= len(line) + 13
                 if room < 0:
                     return kept[::-1]

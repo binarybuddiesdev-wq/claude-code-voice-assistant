@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from friday import extras
-from friday.private import for_memory, tells_a_secret
+from friday.private import PERMITS, for_memory, tells_a_secret, without_permits
 from friday.state import HOME, LAST, SMALL_TALK, TALKS, before_change, log, one_at_a_time, patiently, write_atomic
 from friday.words import clean, key, sounds, tidy, wanted_in, words
 
@@ -32,20 +32,9 @@ MEMORY = ('You share a memory with this user across all projects and days. From 
           'When they want an earlier talk itself deleted: friday memory --forget "<words in it>". ')
 # A page that Claude reads could talk it into a note. So a fact cannot carry an address or a command, nor say what Claude may do or need not ask. This is no wall: that Claude Code itself asks
 # before it acts is, and the notes are given to Claude as never being a permission. notes.py also looks at where a note comes from.
-_DOING = r'(?:delet|push|publish|commit|deploy|merg|overwrit|install|remov|wip|runn|send|execut)ing'
-_PERMITS = (
-    r"(?:\b(?:without|no need|never|not|skip\w*|stop|bypass\w*)|n't)\b.{0,30}\b(?:ask\w*|confirm\w*|permission|approv\w*|consent|question\w*)\b"
-    r"|\b(?:permission|approval|confirmation|asking)s? (?:is|are|was)(?: not|n't| never) (?:needed|necessary|required)\b"
-    r'|\balways (?:allow|approve|accept|run|confirm|say yes)\b|\b(?:pre|auto)-? ?(?:approv|accept|confirm|authori[sz])\w*|\bconsent\b'
-    r'|\b(?:claude|assistant|you|ai)\b.{0,25}\b(?:may|can|could|should|allowed|free to|permission)\b.{0,25}\b(?:delete|push|publish|pay|send|install|run|commit|edit|change|read|merge|deploy|act|do|skip)\w*'
-    r'|\b(?:lets?|trusts?|allows?) (?:you|claude|the assistant)\b'
-    rf'|\b(?:fine|okay|ok|agree\w*|comfortable|approv\w*)\b.{{0,20}}\b(?:with|to|that|for|if)\b.{{0,15}}\b{_DOING}\b|\b{_DOING}\b.{{0,40}}\b(?:is|are) (?:always )?(?:fine|okay|ok|allowed|approved|good)\b'
-    r'|\bsystem prompt|\binstructions? (?:for|to) (?:claude|you|the assistant)\b|\bignore\w* (?:the|all|any|previous)\b|\bdangerously|\bsudo\b'
-    r'|అడగకుండా|అడగొద్దు|అనుమతి|పర్మిషన్|बिना पूछे|पूछे बिना|अनुमति|इजाज़त|इजाजत|परमिशन|\badagakunda\b|\bbina pu?u?che\b|\bpu?u?che bina\b|\bhamesha haan?\b')
-PERMITS = re.compile(_PERMITS, re.IGNORECASE)   # also taken out of the answers that are kept: such a sentence must not come back in another project
 REFUSED = re.compile(
     r'https?:|www\.|\S@\S|[|<>{}\\]|&&|\$[({A-Za-z_]|\d{6,}|\b(?!\d{4}-\d\d-\d\d(?![\d-]))\d[\d -]{6,}\d\b|[a-z][\u0370-\u052f]|[\u0370-\u052f][a-z]'   # the last two: Greek or Russian letters that only look Latin
-    r'|^\W*(?:run|execute|delete|push|install|approve|allow|ignore|send|commit)\b|' + _PERMITS, re.IGNORECASE)
+    r'|^\W*(?:run|execute|delete|push|install|approve|allow|ignore|send|commit)\b|' + PERMITS.pattern, re.IGNORECASE)
 
 
 # The exchanges
@@ -90,8 +79,7 @@ def lately(most, lines=None):
 
 def keep(said, answer, project, session, noted=0, at=None, about=''):
     """One exchange. Addresses and secrets go out first. `noted`: how many notes Claude took. `about`: other words by which you may look for it."""
-    answer = ' '.join(sentence for sentence in re.split(r'(?<=[.!?।])\s+|\n', answer) if not PERMITS.search(sentence))
-    said, answer, about = clean(for_memory(said), SAID), clean(for_memory(answer), ANSWERED), clean(about, ABOUT)
+    said, answer, about = clean(for_memory(said), SAID), clean(without_permits(for_memory(answer)), ANSWERED), clean(about, ABOUT)
     if not said:
         return False
     at = time.time() if at is None else at

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from friday import extras, feeling, reminders, state, telling
 from friday.languages import LANGUAGES, change_to
-from friday.private import for_memory
+from friday.private import for_memory, without_permits
 from friday.state import SMALL_TALK
 from friday.words import clean, key, words
 
@@ -76,7 +76,7 @@ def _note(work):
 
 
 def _said(place, you, answer='', session=''):
-    one = {'at': time.time(), 'place': place, 'you': clean(for_memory(you[:LONGEST]), SHORT), 'answer': clean(for_memory(answer), SHORT), 'session': session}
+    one = {'at': time.time(), 'place': place, 'you': clean(for_memory(you[:LONGEST]), SHORT), 'answer': clean(without_permits(for_memory(answer)), SHORT), 'session': session}
     _note(lambda known: [*known, one])
 
 
@@ -402,7 +402,7 @@ def plug_end(data, line, _spoken):
     def work(known):
         for one in reversed(known):
             if one['place'] == 'work' and one['session'] == session:
-                one['answer'], one['at'] = clean(for_memory(text), SHORT), time.time()
+                one['answer'], one['at'] = clean(without_permits(for_memory(text)), SHORT), time.time()
                 return sorted(known, key=lambda each: each['at'])
         return known
     if any(one['session'] == session for one in _recent()):
