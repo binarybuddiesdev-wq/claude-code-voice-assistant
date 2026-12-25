@@ -2,7 +2,19 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: fewer refused messages, less waiting
+## After 0.9 beta: check for updates
+
+**New**
+- **Check for updates.** The app's Help page looks whether there is a newer finished version, says what is new in it, and puts it in when you press "Update now". Also `friday update`. Your names, voices and settings stay, and the assistant is on again afterwards only when it was on before.
+  When the new version does not start, the one from before comes back by itself, also after a power cut in the middle.
+- **Once a day by itself, if you want that:** a switch on the same page, off until you say yes. The installer asks new users.
+- **Only the original.** A new version is taken only with the signature of the makers, and each of its files is checked. Somebody who got into the project's place on GitHub could still not send you a program.
+- This begins with the first version that is published in this way. A copy that was made with Git goes on with Git.
+
+**For whoever works on it**
+- `updating.py` looks and gets, `swap.py` exchanges the files, `tools/release.py` makes and signs a version, `tools/try_update.py` tries real updates in two copies.
+
+## After 0.9 beta: fewer refused messages, less waiting (`053287d`)
 
 Measured first: 25 % of the messages since 24 December, noon, were refused, and "still working" was said 96 times for 58 answers.
 

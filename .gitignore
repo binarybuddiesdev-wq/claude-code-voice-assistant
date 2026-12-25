@@ -3,3 +3,5 @@ __pycache__/
 *.zip
 .claude/settings.local.json
 *.backup
+.update/
+releases/

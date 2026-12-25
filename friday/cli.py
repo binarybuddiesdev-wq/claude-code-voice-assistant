@@ -6,7 +6,7 @@ import sys
 import time
 from functools import partial
 
-from friday import claude_settings, extras, identity, reminders, state
+from friday import claude_settings, extras, identity, reminders, state, updating
 from friday.languages import LANGUAGES, change_to, find_voice, voice_names
 from friday.teaching import also, forget, friend, learn_answers, listen, me, name, names, not_called, repeat, say, test
 from friday.upkeep import check, export, off, on, protect, restore_backup, sarvam_key, save_backup, setup, start_with_windows, status, uninstall
@@ -196,6 +196,19 @@ def quiet(hours):
     print(f'From {config["quiet_from"]} until {config["quiet_until"]} I speak only to answer you, and for your reminders.' if config['quiet'] else 'No quiet hours.')
 
 
+def update(only_look, window):
+    """`friday update` gets the newest finished version. --look only says whether there is one."""
+    try:
+        if not only_look:
+            updating.update(window)
+        elif offer := updating.look():
+            print(f'Version {offer["version"]} is ready. Get it with: friday update', *(f'- {line}' for line in offer['news']), sep='\n')
+        else:
+            print(f'You have the newest version, {state.VERSION}.')
+    except updating.Wrong as problem:
+        sys.exit(str(problem))
+
+
 SWITCHES = {
     'startup': 'start with Windows', 'conversation': 'keep talking without the wake phrase', 'alerts': 'say when Claude needs you',
     'voice_answers': 'answer small permission questions by voice',
@@ -204,6 +217,7 @@ SWITCHES = {
     'on_it': 'say "I\'m on it" when an answer takes a while', 'widget': 'show the small window in the corner',
     'on_top': 'keep the widget above other windows', 'local_voice': 'speak only with the voice on this computer, never online',
     'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice and remember what we talk about while you use it',
+    'update_check': 'look once a day whether there is a newer version',
     'private': 'turn speech into text on this computer',
     'group': 'several people talk to me together',
 }
@@ -260,6 +274,9 @@ def parsed():
     reminding.add_argument('--forget', metavar='TEXT', help='remove one reminder, or: everything')
     commands.add_parser('quiet', help='hours in which I speak only to answer you: 22:00-07:00, on, off').add_argument('hours')
     commands.add_parser('check', help='look for problems with the microphone, the voice and the connection').add_argument('--json', action='store_true')
+    newer = commands.add_parser('update', help='get the newest version; your names, voices and settings stay')
+    newer.add_argument('--look', action='store_true', help='only say whether there is one')
+    newer.add_argument('--window', action='store_true', help=argparse.SUPPRESS)
     done = commands.add_parser('finished', help='what the spoken answers reported')
     done.add_argument('which', nargs='?', default='today', choices=['today', 'yesterday', 'week'])
     done.add_argument('--forget', action='store_true', help='delete these notes')
@@ -281,7 +298,7 @@ def main():
               'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
     notes = {'heard': lambda: misheard(options.wrong, options.right), 'style': lambda: your_style(options.note, options.forget),
-             'memory': lambda: what_is_remembered(options.about, options.remember, options.forget)}
+             'memory': lambda: what_is_remembered(options.about, options.remember, options.forget), 'update': lambda: update(options.look, options.window)}
     if options.command in notes:
         notes[options.command]()
     elif options.command == 'remind':

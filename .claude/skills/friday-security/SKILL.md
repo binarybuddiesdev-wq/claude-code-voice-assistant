@@ -51,15 +51,16 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 | Names of projects, friends, wake names | `words.py`, `private.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; a project's name allows nothing (`project_name`); no friend becomes "me", and no two become one; Claude reads a friend's name through `hook.person` |
 | Reminders | `reminders.py`, `small_talk.py`, `cli.py` | Anybody in the room can set one. A Claude reads its words only through `reminders.for_claude`; saved and spoken as they are |
 | A backup, a download | `backup.py`, `fetch.py` | Everything checked before anything is written; no path from inside the file is used |
+| A newer version | `updating.py`, `swap.py` | Only with a signature that fits the public key in the program folder (`KEY`), checked before anything in it is used; only a higher number; each file by its fingerprint; no name that leads out of the folder or into what is yours; nothing changed before all is here; it turns on only what was on |
 | Text on the screen | `box.py` | Only compared, never kept or logged |
 
 **Where something happens.** `DOORS` in `tests/test_rules.py` is the full list, and a file that is not on it stops the commit. Add one only after this review, there and here.
 
 | What | Files | What must hold |
 |---|---|---|
-| Starts a program | `app.py`, `box.py`, `claude_settings.py`, `cli.py`, `hook.py`, `identity.py`, `listener.py`, `notes.py`, `small_talk.py`, `speaking.py`, `upkeep.py` | A list, never a shell. Its own parts through `state.python` (`run.py`, `-I`, `cwd` is the program's folder), Windows' own by `system_program`. Foreign words only after `--`, in the environment or through stdin |
-| Loads code by a name | `extras.py`, `run.py`, `shim.py` | The name comes from a fixed list or the program itself |
-| Goes online | `voice.py`, `sarvam.py`, `fetch.py`, `checkup.py` | `https`, a fixed address, nothing with `local_voice` on; a model only with its fingerprint; words only through `telling.for_voice` or fixed sentences |
+| Starts a program | `app.py`, `box.py`, `claude_settings.py`, `cli.py`, `hook.py`, `identity.py`, `listener.py`, `notes.py`, `run.py`, `small_talk.py`, `speaking.py`, `swap.py`, `updating.py`, `upkeep.py` | A list, never a shell. Its own parts through `state.python` (`run.py`, `-I`, `cwd` is the program's folder), Windows' own by `system_program`. Foreign words only after `--`, in the environment or through stdin |
+| Loads code by a name | `extras.py`, `run.py`, `shim.py`, `updating.py` | The name comes from a fixed list or the program itself |
+| Goes online | `voice.py`, `sarvam.py`, `fetch.py`, `checkup.py` | `https`, a fixed address, nothing that is said with `local_voice` on; a look for a newer version only when it was asked for or `update_check` is on, with nothing about the user in it; a model only with its fingerprint; words only through `telling.for_voice` or fixed sentences |
 | Presses keys | `window.py`, `box.py` | Asked just before: right window, no open question, a real recording. Text only in private mode |
 | Opens the microphone | `listener.py` | Not while off or paused, and closed again on every way out |
 | Reads arrays | `backup.py`, `speaker.py`, `voice.py`, `wake.py` | `allow_pickle` stays off, else a file is a program |

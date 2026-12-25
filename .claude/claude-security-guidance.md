@@ -14,6 +14,7 @@ A Windows voice assistant for Claude Code, written in Python. There is no server
 - Something that was only read becomes a lasting note, or a sentence that allows something comes back to Claude on another day: `notes.py`, `memory.py`, `style.py`, `heard.py`, `diary.py`, `reminders.py`, `private.py`.
 - A spoken yes does more than the spoken question said: `permission.py`.
 - An error, a missing or damaged file, or a late result ends in "yes", "it was the user", "not private" or "on".
+- A newer version is put in that does not have the signature of the makers, that is older, or that reaches outside the program folder: `updating.py`, `swap.py`. The secret key of `tools/release.py` gets into the project, the log or the output.
 - Names, spoken words or keys get into the log or to an online service.
 
 ## Look hardest at this

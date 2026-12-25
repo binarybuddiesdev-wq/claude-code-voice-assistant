@@ -22,6 +22,9 @@ P = PICTURE; log = [['2026-01-01', '10:00', 'sent', BAD, BAD]];
 Object.assign(page_, {reminders: {waiting: [[BAD, BAD, 'day', 5]], last: BAD}, finished: [['2026-01-01', [[BAD, BAD, BAD]]]], missed: [[5, BAD]], refused: [[6, BAD]], check: [[BAD, false, BAD]]});
 const made = {};
 for (const each of ['waiting', 'off']) { mood = each; for (const name in PAGES) made[name + ' ' + each] = PAGES[name](); }
+mood = 'off';
+for (const [name, update] of Object.entries({ready: {possible: true, version: BAD, news: [BAD], size: 5e6}, done: {possible: true, result: 'updated', version: BAD}, failed: {possible: true, result: 'failed', version: BAD}, git: {git: true}, none: {}})) { P.update = update; made['update ' + name] = PAGES.help(); }
+P.update = {}; busy = ['update', BAD]; made['update busy'] = PAGES.help(); busy = null;
 for (const kind of ['name', 'me']) { busy = [kind, `After each tone, say "${BAD}" once`]; made['lesson ' + kind] = lesson(kind); }
 console.log(JSON.stringify(made));
 '''
@@ -47,6 +50,14 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
             self.assertIn('&lt;b id=planted&gt;', made[f'{name} off'], name)
         self.assertIn('Did I not send your message?', made['help waiting'])
         self.assertNotIn('Did I not send your message?', made['help off'])   # then it has nothing any more
+
+    def test_the_help_page_says_how_it_is_with_updates(self):
+        made = self.made()
+        for name in ('ready', 'done', 'failed', 'busy'):
+            self.assertIn('&lt;b id=planted&gt;', made[f'update {name}'], name)
+        self.assertEqual([name for name, text in made.items() if 'Update now' in text], ['update ready'])
+        self.assertIn('made with Git', made['update git'])
+        self.assertNotIn('Check for updates', made['update git'] + made['update none'])
 
     def test_this_test_would_notice_it(self):
         made = self.made(lambda text: text.replace('const esc = s => String(s)', 'const esc = s => String(s); const unused = s => String(s)'))

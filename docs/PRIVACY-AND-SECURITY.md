@@ -20,6 +20,7 @@ into each version that you save, and everybody can read them in a public reposit
 | Text of your message | To Anthropic (Claude) | To Anthropic (Claude) |
 | A spoken message that is not clearly for your project | Once more to Anthropic, to a small Claude that sorts and answers it, with what fits from the memory. If it needs the internet, a question made from it goes to Anthropic's web search | The same |
 | What the assistant says: one line of an answer, reminders, a name while you teach it | To Microsoft as text; to Sarvam with one of its voices | The same |
+| Looking for a newer version, only when you press the button or switched on "Check once a day" | GitHub is asked for a file; it sees your internet address, as with every page you open | The same |
 | Listening for the name, voice check | On this computer | On this computer |
 
 `friday local-voice on` speaks with a voice on this computer, so that no spoken line goes online. There is none for Tamil and Kannada. With luna or leo as your voice, English lines stay here without it.
@@ -87,6 +88,7 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 | Words become a part of the app's window, or it says something untrue about privacy | Every value is escaped; the page has no way to the internet; after a refused change it shows the real settings again | `test_page.NothingBecomesAPartOfThePage`, `test_page.TheWindowTellsTheTruth` | The first of these two tests needs Node.js |
 | A new part opens a new way in | Each place that starts a program, goes online, presses keys or opens the microphone is on a list; another one stops the commit | `test_rules.Doors` | The list says where to look, not that all is right there |
 | A library was changed by somebody | Fingerprints for each one, and as few as possible | `test_friday.Safe` for the speech model; `pip` for the libraries | A bad version published by the maker |
+| A false new version is put in | Only one with the signature of the makers and a higher number, each file by its fingerprint, and only when you say so. The secret key is not on GitHub | `test_updating.OnlyTheOriginal`, `test_updating.TheExchange` | Whoever has the makers' key and its password. Whoever controls the project's place on GitHub can hide a newer version |
 | Your names and voices are lost | Files are written in one step, damaged ones are kept, locked backups | `test_faults.DamagedFiles`, `test_friday.Backup`, `test_saved_data.OldBackups` | A backup is made only when you ask for it |
 
 ## Security
@@ -96,6 +98,7 @@ What could go wrong, what stands against it, which test watches over it (in `tes
   list of things, and every value is checked.
 - **Your Sarvam key** is encrypted with Windows' data protection, is sent only to Sarvam, and is never shown again.
 - **Libraries and the models** are installed only when they match the fingerprints published by their makers.
+- **Newer versions** are signed with a key that only the makers have. The list of files, the number and the text about what is new are covered by it, so the place where they lie need not be trusted. Everything is loaded and checked before anything is changed, and no file outside of the program folder can be reached.
 - **Projects you work in** cannot run their own code inside the assistant, even when Claude starts a `friday` command there. Windows' own programs are started by
   their full path, so a `powershell.exe` in a project is never used.
 - **Permissions by voice** are asked for looking at a file, for a search or a git command that shows only names of files or short lists, for a change to a source or text file, and for the project's own tests. Lines out of a whole

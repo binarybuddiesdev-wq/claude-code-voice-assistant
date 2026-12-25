@@ -8,7 +8,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from friday import claude_settings, identity, shim, startup, state
+from friday import claude_settings, identity, shim, startup, state, updating
 from friday.languages import change_to
 from friday.teaching import follow_name, listens_to, me, name
 from friday.window import system_program
@@ -66,6 +66,7 @@ def on():
 
 
 def off():
+    state.ON_AFTER.unlink(missing_ok=True)   # also in the seconds of an update: off means off
     if not state.is_running():
         state.WANTED.unlink(missing_ok=True)
         give_space_back()   # it may have been stopped from outside
@@ -150,6 +151,8 @@ def setup():
             print(problem, 'You can do this later: friday me')
     if wanted(f'Start {identity.app_name()} by itself when you sign in to Windows? The microphone is then on.'):
         start_with_windows('on')
+    if updating.possible() and wanted('Look once a day whether there is a newer version? GitHub is asked for it and gets nothing from me. You decide when it is installed.'):
+        state.save_config(update_check=True)
     on()
     called = state.load_config()['wake_phrase']
     print(f'''

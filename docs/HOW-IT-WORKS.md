@@ -74,11 +74,18 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
   from anybody when the assistant cannot know who speaks: with `friday listen everyone`, or before it has learned your voice.
   When the voice check is not certain of such a short word, but the call before it was yours, `perhaps_turn_off` in `sending.py` reads it on this computer and obeys only "turn off" and "go to sleep".
 
+## A newer version
+
+1. **tools/release.py** makes four files out of a commit: `update.json` with the number, what is new and a fingerprint for each file; its signature; and two archives, because the models are large and seldom change. They are published as a release on GitHub.
+2. **updating.py** gets the first two. Only when the signature fits the public key in `friday` and the number is higher does it go on: it loads what is different, checks each file and lays it into the folder `.update`. Do the libraries differ, a second `venv` is made there. The assistant goes on meanwhile.
+3. Then it turns the assistant off, asks the window to close and starts a copy of **swap.py** with the Python outside of `venv`, because no program can move the folder it runs from.
+4. **swap.py** waits until both have ended, keeps a copy of the old files, and puts each new one in the place of the old one in a single step. While they are mixed there is the file `swapping`; `run.py` looks for it at each start. The new version is asked to load all its parts (`run.py updating try`), and turned on if it was on before. When one of these fails, everything goes back.
+
 ## Files
 
 | File in `friday/` | What it does |
 |---|---|
-| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box` and `notes`, and `shim` for the installer. Only `hook.py` is started directly by Claude Code, also with `-I` |
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
 | `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
 | `group.py` | Several people in one message: who said what, with their words, while you still talk |
 | `recording.py` | Which programs have a microphone open now, from Windows' sound system |
@@ -87,7 +94,8 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `turn.py` | Did the sentence end? |
 | `voice.py`, `offline.py`, `lively.py`, `sarvam.py` | Speaking: Microsoft online, plain on this computer, lively on this computer, Sarvam |
 | `feeling.py` | How a line should sound, and in which language it is |
-| `fetch.py` | Gets a model from its makers and uses only the original |
+| `fetch.py` | Gets a model from its makers and uses only the original; also the files of a newer version |
+| `updating.py`, `swap.py` | Looks for a newer version, gets and checks it; puts it in the place of the old one, or the old one back |
 | `stt.py` | Speech to text on this computer: private mode, the words of each person in group mode, and a short "turn off" that the voice check was not certain of |
 | `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question |
 | `telling.py` | What Claude is told together with your message |

@@ -33,4 +33,14 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
 10. **Afterwards.** The push starts the check "tests" on GitHub. Look at its result, about two minutes later: with `gh`. Without it tell the user to look at the Actions tab; open a browser for it only when the user has said yes to that, because it uses up their plan.
    A red cross there is a fault to fix, also when all is good here: it once stayed unseen for eleven runs.
 
+## A finished version for everybody
+
+A push to `main` reaches nobody who uses "Check for updates". They get only what is published on GitHub as a release, signed. Only when the user wants one:
+
+1. The number: `VERSION` and all of "A new version?" in step 6. A higher one each time, or nobody is offered it. The bold beginnings of the points in its part of `CHANGELOG.md` are what users read in the app.
+2. `venv\Scripts\python tools\try_update.py` has to be good, then commit, review and push as above.
+3. **Only the user**, in their own terminal, because a password is typed: `tools\release.py key` once and for all (then commit `update.pub`, the public half), and `tools\release.py make` for each version. Never ask for that password, never open or copy the secret key.
+   It lies in `%USERPROFILE%\.friday-voice-release`. When it is lost, no installed copy can be updated any more; when somebody else has it, they can send a program to every user: then say so in public at once.
+4. The user publishes the four files as the tool says: not as a pre-release, and as the latest one. The repository has to be public. Then "Check for updates" in a copy that did not come from Git.
+
 Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If the assistant was off before, it is still off.

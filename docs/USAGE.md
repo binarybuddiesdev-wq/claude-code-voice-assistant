@@ -70,6 +70,15 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 - **"Is everything all right?"**, on the same page, or `friday check`: looks at the microphone, the name, your voice, Claude Code and the voice service, and says what to do.
   It opens the microphone for two seconds, also while the assistant is off, and sends nothing.
 
+## Newer versions
+
+- The app's Help page, **Check for updates**, or `friday update --look`: says whether there is a newer finished version, and what is new in it.
+- **Update now**, or `friday update`: gets it, checks that it is the original, and puts it in. The assistant goes on listening until all of it is here. Then it is off for about ten seconds, and the window closes and opens again. After it was started with the command, open the window yourself.
+- It is on again only when it was on before; when it was paused, it is off afterwards. Names, voices, settings and memory are not touched. When something goes wrong, the version from before comes back.
+- **Check once a day** (the same page, or `friday update-check on`) looks by itself when the app is open. A point beside "Help" then says that there is something new. It is never put in without you.
+- Changes that you made to the program's own files are replaced. A file that the new version does not have is kept in `before-update` in `%USERPROFILE%\.friday-voice`.
+- A copy that you made with Git is updated with Git, see [INSTALL.md](INSTALL.md#update).
+
 ## It gets used to you
 
 With "Keep learning my voice, and remember what we talk about" on (People page; it is on unless you switch it off), every message that was certainly yours teaches the assistant something. Switched off, it learns nothing new.
@@ -131,10 +140,11 @@ In any new terminal, or ask Claude to do it for you.
 | `friday memory` / `friday memory "login page"` / `yesterday` / `2026-12-20` | What it remembers about you; earlier talks. `--remember`, `--forget` |
 | `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` removes the next one with these words, `--forget everything` all. `--every day`, `weekday` or `week` repeats it, `--snooze 10` says the last one again |
 | `friday quiet 22:00-07:00` / `on` / `off` | Hours in which the assistant speaks only to answer you, and for reminders |
+| `friday update` / `friday update --look` | Get the newest version / only say whether there is one |
 | `friday check` | Look for problems, with what to do about each |
 | `friday finished today` / `yesterday` / `week` | What the spoken answers reported; `friday finished --forget` deletes it |
 | `friday backup D:\` / `friday restore "D:\friday-....backup"` | Your names, voices, notes and settings in one file locked with a password; and back, on this or another computer. The Privacy page has a button for the backup |
-| `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn` + `on` / `off` | Switch single features |
+| `friday alerts`, `updates`, `send-now`, `any-window`, `voice-answers`, `on-it`, `widget`, `on-top`, `conversation`, `learn`, `update-check` + `on` / `off` | Switch single features. `updates` is news during long work, `update-check` looks for a newer version once a day |
 | `friday say "హాయ్"` / `friday repeat` / `friday test` | Hear the voice, the last reply, check the wake phrase |
 | `friday export D:\` / `friday uninstall` | Make a zip for another computer / disconnect and restore |
 

@@ -27,6 +27,7 @@ Look first, then change. Nearly every fault so far left a line in the log.
 | `the small talk was not ready` | Claude Code got it instead. Internet, or the plan is used up |
 | `sent`, but no answer | Claude is busy, or the hooks are not connected: `friday check` |
 | `you were still talking when I sent it` | It already waits longer by itself. Otherwise `friday silence 5` |
+| `the update to ... did not work` / `was interrupted` | The version from before is back. The words behind it say why; after `was interrupted` the assistant is off until the user turns it on |
 | `hook failed` / `stopped because of an error` | A fault in the program. Find it in the code |
 
 5. Say the cause in one sentence, and how sure you are. With one single event you suspect; with several alike you know.

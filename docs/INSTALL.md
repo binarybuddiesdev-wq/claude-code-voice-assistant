@@ -36,7 +36,10 @@ turns your speech into text, needs the account. The current instructions are at 
 
 Choose a folder that will stay where it is, such as `C:\friday-voice`. Not OneDrive, and not a USB stick.
 
-**With Git:**
+**Without Git:** on the [page of the project](https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant/releases/latest) press "Source code (zip)" under the newest version, and unzip it to `C:\friday-voice`, so that `install.cmd` lies directly in it.
+Newer versions then come with a button in the app. No such page yet? Then there is no finished version, and one of the other two ways is right.
+
+**With Git,** to work on it yourself, or to have each change at once:
 
 ```powershell
 git clone https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant.git C:\friday-voice
@@ -44,7 +47,7 @@ git clone https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant.git
 
 If Git opens a browser window to sign in to GitHub, do that once.
 
-**With a zip:** on the old computer run `friday export D:\` (any folder). Copy `friday-voice.zip` over and unzip it to `C:\friday-voice`.
+**From another computer of yours:** there run `friday export D:\` (any folder). Copy `friday-voice.zip` over and unzip it to `C:\friday-voice`.
 The zip contains the program and none of your voice data.
 
 **Check:** `C:\friday-voice\install.cmd` exists.
@@ -70,6 +73,7 @@ It does this, in this order:
    The Start menu entry and the icon get this name.
 7. **`Learn your voice now`:** `Y`. After the tone talk normally for 20 seconds, alone, about anything. This is why other people are ignored.
 8. **`Start ... by itself when you sign in`:** `Y` if you want that. It then starts with Windows, except when you turned it off yourself.
+9. **`Look once a day whether there is a newer version`:** `Y` if you want that. It asks GitHub and sends nothing about you. Not asked in a copy that was made with Git.
 
 If something fails, the window says why. Fix it and double-click `install.cmd` again: it continues, and nothing is lost.
 
@@ -117,6 +121,10 @@ taught on the new computer stay in the list. Not in the file: the Sarvam key (en
 Even locked, do not put the file in Git or a chat.
 
 ## Update
+
+The app's Help page, **Check for updates**, or `friday update`. That is all; more in [USAGE.md](USAGE.md#newer-versions).
+
+**A copy that was made with Git:**
 
 ```powershell
 friday off

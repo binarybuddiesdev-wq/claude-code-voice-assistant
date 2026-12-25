@@ -13,7 +13,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from friday import extras, history, identity, live, missed, reminders, state
+from friday import extras, history, identity, live, missed, reminders, state, updating
 from friday.languages import LANGUAGES
 
 UI = state.ROOT / 'friday' / 'ui'
@@ -24,7 +24,7 @@ BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-network
 WIDGET = 344, 176
 EDGE = 20
 COLOURS = {'ultramarine': '#0a128c', 'paper': '#c9ccd6', 'carbon': '#0c0d0f'}
-SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice', 'quiet'}
+SWITCHES = {'smart_end', 'conversation', 'any_window', 'learn', 'voice_answers', 'updates', 'send_now', 'on_it', 'alerts', 'widget', 'on_top', 'local_voice', 'quiet', 'update_check'}
 RECORDINGS = {'name', 'also', 'friend', 'me', 'answers'}
 LONGEST_NAME = 40
 user32 = ctypes.windll.user32
@@ -48,7 +48,7 @@ def picture():
     return {**config, 'version': state.VERSION, 'limits': state.LIMITS, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
             'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': extras.ask('style', 'notes', otherwise=[]), 'facts': [fact for _, fact in extras.ask('memory', 'facts', otherwise=[])], 'lively_ready': all((state.HOME / 'lively-voice' / name).exists() for name in ('vector_estimator.int8.onnx', 'voice.bin')), 'heard': list(extras.ask('heard', 'words', otherwise={}).items()),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
-            'startup': startup.enabled(), 'has_key': has_key,
+            'update': updating.known(), 'startup': startup.enabled(), 'has_key': has_key,
             'private_ready': all((state.HOME / 'speech-to-text' / name).exists() for name in ('model.int8.onnx', 'tokens.txt'))}
 
 
@@ -208,6 +208,18 @@ class Asked:
         except (OSError, ValueError, subprocess.TimeoutExpired) as error:
             state.log(f'the check failed: {type(error).__name__}')
             return [['The check', False, 'It did not finish. Ask Claude why I am not working.']]
+
+    def look_for_update(self):
+        try:
+            offer = updating.look()
+        except updating.Wrong as problem:
+            return str(problem)
+        finally:
+            self._app._look_again()
+        return f'Version {offer["version"]} is ready.' if offer else 'You have the newest version.'
+
+    def update(self):
+        return self._app._run('update', '--window')
 
     def backup(self):
         """You choose the folder here and type the password in a terminal of your own, where neither this page nor Claude can see it."""
@@ -406,6 +418,10 @@ class App:
         if state.SHOW.exists():
             state.remove(state.SHOW)
             self._open()
+        if state.CLOSE.exists():   # an update waits until this program has ended
+            state.remove(state.CLOSE)
+            for window in list(self.windows.values()):
+                window.destroy()
         if time.monotonic() - self.looked > 0.5 or self.looks is None:
             self.looked = time.monotonic()
             self.follow_settings(now[0])
@@ -422,9 +438,18 @@ class App:
                 self.told = widget, seen
                 widget.run_js(f'page.rest({json.dumps(not seen)})')
 
+    def look_for_update(self):
+        try:
+            updating.look()
+        except updating.Wrong as problem:   # nobody asked just now, so it is only written down; the next try is tomorrow
+            state.log(f'could not look for a newer version: {problem}')
+
     def follow_settings(self, mood):
         """Changes made by voice show up here, too."""
         looks = picture()
+        if updating.due(looks):
+            updating.put_off()
+            threading.Thread(target=self.look_for_update, daemon=True).start()
         if looks != self.looks:
             before, self.looks = self.looks or {}, looks
             self.tell('picture', looks)
@@ -503,6 +528,7 @@ def main():
     import webview
     webview.settings['ALLOW_FILE_URLS'] = webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = False
     state.SHOW.unlink(missing_ok=True)
+    state.CLOSE.unlink(missing_ok=True)
     app = App()
     if wanted:
         app.create('window')

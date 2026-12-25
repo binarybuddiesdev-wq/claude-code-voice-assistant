@@ -25,6 +25,7 @@ description: Use when testing a change in the voice assistant, writing or changi
 | `private.py`, `words.py`, any check of foreign words | `test_disguises.py`, and the harmless side: all sentences of the guides before and after, how many more are refused? | |
 | `app.py`, `ui/` | Every page in a browser without a window, in each look and text size, also with `<b>`, quotes and `${1}` in every value (`test_page.py`), and after a change that was refused | The window opens, its buttons work |
 | A saved file or a setting | "What people have saved" in `friday-change`; `test_saved_data.py` | |
+| `updating.py`, `swap.py`, `run.py`, `tools/release.py` | `tools\try_update.py`: real updates in two copies with a real Python, about a minute and a half, and libraries from the internet. The version before asks the new one `run.py updating try` and `run.py shim`: these must go on working for ever | Update now in the app, with the assistant on: does the window come back, does it listen again? |
 | `shim.py`, `startup.py`, `install.cmd` | In a copy | A double click; signing in to Windows again |
 | A library | `friday-upgrade` | The table there |
 

@@ -15,10 +15,11 @@ HOME = Path(os.environ.get('FRIDAY_HOME') or Path.home() / '.friday-voice')
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG, LOG, LOCK = HOME / 'config.json', HOME / 'friday.log', HOME / 'running.lock'
 LAST_GOOD = HOME / 'config-last-good.json'   # a copy for the day on which the other one is damaged
-APP_LOCK, SHOW = HOME / 'app.lock', HOME / 'show-window'   # the widget and the window; asks it to open the window
+APP_LOCK, SHOW, CLOSE = HOME / 'app.lock', HOME / 'show-window', HOME / 'close-window'   # the widget and the window; asks it to open the window, or to end because of an update
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
 VOICE_LOST = HOME / 'voice-lost'   # when a spoken message was given up, see sending.py
 WANTED = HOME / 'wanted'   # the assistant should be on; the hooks start it again if it is not
+ON_AFTER = HOME / 'on-after-update'   # it was on when an update began, and nobody turned it off since; see swap.py
 SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
 HUSH = HOME / 'hush'   # the widget's stop button
 NEAR, REFUSED, MINE = HOME / 'near.json', HOME / 'refused.json', HOME / 'that-was-me'   # when a call just failed, or a message was not sent because of its voice; which one you say was yours, see missed.py
@@ -68,6 +69,7 @@ DEFAULTS = {
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours
     'private': False,           # turn speech into text on this computer, see stt.py
     'local_voice': False,       # speak only with the plainer voice on this computer, never online
+    'update_check': False,      # the app looks once a day whether there is a newer version; the installer asks
 }
 CHOICES = {'material': ('ultramarine', 'paper', 'carbon'), 'movement': ('full', 'calm'),
            'text_size': ('normal', 'large', 'largest'), 'corner': ('left', 'right')}

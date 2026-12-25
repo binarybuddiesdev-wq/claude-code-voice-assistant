@@ -19,7 +19,7 @@ This is a project of volunteers: there is no fixed time for an answer and no rew
 
 ## Which version
 
-Only the newest state of the branch `main` gets fixes. Update as [docs/INSTALL.md](docs/INSTALL.md) says before you report.
+Only the newest finished version and the newest state of the branch `main` get fixes. Update as [docs/INSTALL.md](docs/INSTALL.md#update) says before you report.
 
 ## What counts
 
@@ -29,6 +29,7 @@ Only the newest state of the branch `main` gets fixes. Update as [docs/INSTALL.m
 | Somebody else's words count as yours without a sign of it | With `friday listen everyone` everybody is listened to |
 | A project, a page or a note makes it do something | Claude itself does what a page says |
 | Voice data, names of people or keys leave the computer, or get into the log | What [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md) says goes online |
+| A new version is put in that the makers did not sign, or that nobody asked for | Whoever controls the project's place on GitHub can hide a newer version |
 | It records, or turns itself on, after you switched it off | Claude Code's own voice input |
 
 All known dangers, and what stands against each, are in the table in [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md).

@@ -55,6 +55,8 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'the memory failed', 'ignored', 'A fault in the memory', 'This talk may not be remembered. The answer is not affected.'),
     (r'left out \d+ voice', 'ignored', 'Left out a voice', 'A friend was saved under a name that means you. Teach it again with the real name.'),
     (r'left out a note', 'ignored', 'Left out a note', 'It came from something Claude had read, not from you.'),
+    (r'updated to (.+)', 'learned', 'Updated', lambda found: f'You have version {found[1]} now.'),
+    (r'the update to (\S+(?: beta)?) (?:did not work|was interrupted)', 'ignored', 'Not updated', lambda found: f'Version {found[1]} could not be put in. The one from before is here again.'),
     (r'learned (a little more|from the way)', 'learned', 'Learned a little', 'From a message that was certainly yours.'),
 )
 

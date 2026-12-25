@@ -51,6 +51,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
+- The key that signs new versions (`tools/release.py`) and its password belong to the user alone. Never ask for them, open them or run that tool for them. Never weaken the check in `updating.py`, and never put in a new version without the user's yes.
 - Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside the assistant.
 - Foreign words are checked only through `words.bare`, `private.says` and `private.permits`, and each such check stands in `GUARDS` in `tests/test_disguises.py`.

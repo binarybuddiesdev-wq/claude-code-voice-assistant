@@ -90,6 +90,9 @@
 36. **What the log said about daily use.** One message in four was refused, "still working" came more often than answers, and "2 people spoke" stood beside messages of one person. The last one could now be repeated with public recordings (OpenSLR 66, Telugu): the detector holds on to speech for a moment too long, and in a noisy
     room the pause behind it became a person of its own. The loudness of the room itself, taken from moments without speech, tells them apart. The first try took the quietest tenth of the whole message for the room; a test with people who never pause showed that the softest one then vanished.
     Looked at and left alone: a lower limit for whole messages (0.60 lets in 5 more of 100 own messages, but nearly twice as many strangers), and Claude Code's own way to run a hook in the background, because the end of one answer could then clear away the marks of your next message. Only the slow search for where a note is from runs apart.
+37. **Check for updates.** Four commands and Git were too much for everybody who only wants to use it. Looked at: `git pull` behind a button (needs Git, and trusts whoever can write to the project), a `setup.exe` (Windows warns about it without a certificate that costs money), and updates without asking
+    (a program that hears a room and presses keys must not change by itself). Chosen: signed versions on GitHub and a button. It was tried with a real Python, real libraries and a small server: changed downloads, a version that does not start, and a cut after each single file that is moved. The old one came back each time.
+    That it listens again after an update was only tried with a stand-in.
 
 ## Tried and dropped
 
@@ -120,4 +123,6 @@
 - Sometimes a second voice is reported and it is not certain that there was one. Then nothing of that message is remembered.
 - The makers of the lively voice may have ended their support for it; that is not confirmed. A copy that you have goes on working, its fingerprint is fixed, and without it the assistant speaks with the other voices.
 - `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.
+- When the power goes between the two moves of the folder with the libraries, or before the new version has been tried, an update does not put itself right: then unzip the program again. Names, voices and settings are elsewhere and stay.
+- In the second in which an update exchanges the files, a prompt in Claude Code may show an error of the hook; the prompt itself is not lost.
 - The assistant depends on Claude Code's voice input and hooks, so a large change there can need a change here.

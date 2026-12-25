@@ -1,4 +1,4 @@
-"""Takes the pictures in docs/images again, with sample data in a folder of its own: venv\\Scripts\\python tools\\pictures.py [folder for the pictures]
+"""Takes the pictures in docs/images again, with sample data in a folder of its own: venv\\Scripts\\python tools\\pictures.py [pages] [folder for the pictures]
 The window comes to the front for about half a minute. Do not touch the mouse or the keyboard meanwhile."""
 import base64
 import json
@@ -21,10 +21,12 @@ from ctypes import wintypes  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from friday import app, diary, live, memory, reminders, state  # noqa: E402
+from friday import app, diary, live, memory, reminders, state, updating  # noqa: E402
 from friday.window import system_program  # noqa: E402
 
-OUT = Path(sys.argv[1]).resolve() if sys.argv[1:] else ROOT / 'docs' / 'images'
+PAGES = 'home', 'listening', 'speaking', 'today', 'names', 'voice', 'permissions', 'privacy', 'help', 'ultramarine', 'paper'
+CHOSEN = [word for word in sys.argv[1:] if word in PAGES]
+OUT = next((Path(word).resolve() for word in sys.argv[1:] if word not in PAGES), ROOT / 'docs' / 'images')
 CAMERA = '''Add-Type 'using System.Runtime.InteropServices; public class D { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
 [void][D]::SetProcessDPIAware()
 Add-Type -AssemblyName System.Drawing
@@ -38,6 +40,7 @@ user32 = ctypes.windll.user32
 
 
 def sample_data():
+    updating.known = lambda: {'possible': True, 'git': False}   # as somebody sees it who did not get it with Git
     names = Path(HOME) / 'names'
     names.mkdir()
     known = {'nova.npz': 'Nova', 'jarvis.npz': 'Jarvis', 'nakshatra.npz': 'నక్షత్ర'}
@@ -70,7 +73,7 @@ def take(window, name):
 
 def wanted(name):
     """Only the pages that look different now: `pictures.py help today`. Without a name all of them."""
-    return name in sys.argv[1:] or not sys.argv[1:]
+    return name in CHOSEN or not CHOSEN
 
 
 def main():

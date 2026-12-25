@@ -62,6 +62,7 @@ Three looks: Carbon (above), Paper and Ultramarine.
   the assistant stays off, also after a restart, until you press **Turn on** or run `friday on`.
   Meanwhile Claude Code's own voice key works your way again, for example hold Space and speak.
 - **It did not hear you:** press "That was me" on the app's Help page, and it learns how you called, or how you sounded in a message that it did not send.
+- **A newer version:** the Help page, "Check for updates", or `friday update`. Your names, voices and settings stay.
 - **Something is wrong:** the Help page, or `friday check`, looks at every part and says what to do. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## The guides
