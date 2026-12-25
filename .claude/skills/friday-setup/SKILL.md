@@ -19,8 +19,9 @@ Follow `docs/INSTALL.md` in order; "Setting it up on a new computer" in `CLAUDE.
    each microphone sounds different. The password never belongs in the chat.
 
 **Together**
-7. Open Claude Code again. `friday check`: every line should say `ok`.
-8. The user says the name, waits for the two tones, and speaks a full sentence. Only this shows that it works.
+7. `friday check`: every line should say `ok`. Claude Code need not be reopened, and nobody signs in again: the installer connects the one that is there.
+   Only when it says so does the user sign in, themselves.
+8. The user says the name, waits for the two tones, and speaks a full sentence. Only this shows that it works. Then `docs/FIRST-STEPS.md`: name, voice, what to try.
 
 If a step fails: `docs/TROUBLESHOOTING.md`, then the skill `friday-diagnose`. Never remove the hashes from `requirements.txt` to get past an error.
 Updating: "Update" in `docs/INSTALL.md`. Removing: `friday uninstall` disconnects it; the voice data in `%USERPROFILE%\.friday-voice` is the user's to delete.

@@ -101,7 +101,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `cli.py`, `teaching.py`, `upkeep.py` | The `friday` command: its small settings; names, voices, yes and no; setup, on, off, backup, removal |
 | `shim.py` | Makes `friday.exe`, the command itself, with the same tool that pip uses |
 | `checkup.py`, `missed.py` | `friday check`; calls that just failed, for "That was me" |
-| `claude_settings.py` | Adds the assistant to `~/.claude/settings.json` and takes it out again |
+| `claude_settings.py` | Adds the assistant to Claude Code's settings (`~/.claude/settings.json`, or where `CLAUDE_CONFIG_DIR` leads) and takes it out again; sees whether Claude Code is signed in. Claude Code reads a change there while it runs |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
 | `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |
 | `private.py` | Takes addresses, keys and told secrets out of what is spoken or kept, and sentences that allow something out of kept answers |
@@ -162,7 +162,7 @@ flowchart TD
   menu, the `friday` command and the start list stay as they are, too. `friday protect` still changes who may write to the folder it is run from.
 - One test presses a real key (F24, which no program uses). It is skipped unless you ask for it: set `FRIDAY_REAL_KEYS` to 1 first.
 - After every push GitHub runs the same check on fresh Windows computers with Python 3.12, 3.13 and 3.14 (`.github/workflows/tests.yml`, the Actions tab). It gets no voice data and no keys.
-- `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data. The window is in front for half a minute.
+- `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data; `pictures.py help` only that page. The window is in front meanwhile. Only after a change that can be seen in the app.
 - `tests/old` holds a locked backup with made-up data as the assistant wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
 - Claude finds seven skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-upgrade`, `friday-release`.
 - Restart after a change: `friday off`, then `friday on`.

@@ -14,7 +14,7 @@ Follow `docs/INSTALL.md` in order and check each step before the next. What you 
 3. **The user must double-click `install.cmd` themselves.** It asks questions and records their voice, so it hangs when you run it. Tell them the
    questions beforehand: the wake name, 20 seconds of speech, start with Windows.
 4. The user must also allow the microphone in Windows and sign in to Claude Code with a claude.ai account.
-5. Tell them to reopen Claude Code. Then check `friday status`, and offer the commands in step 7 of `docs/INSTALL.md`.
+5. Claude Code need not be reopened, and nobody signs in again. Check `friday status`, and offer the commands in step 7 of `docs/INSTALL.md`. Then go through `docs/FIRST-STEPS.md` with them.
 
 If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.friday-voice\friday.log`.
 
@@ -38,8 +38,8 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
   1. **Every `.md` file in the project:** read each one thoroughly against the change (`git ls-files "*.md"`), `README.md`, `CLAUDE.md`, `CHANGELOG.md` and all of `docs/` included, and update what is no longer true
      or missing. Do not only run the tests. The updated files go along in the same push.
   2. **Every skill in `.claude/skills`:** does it still say the right thing, and did this work teach something that belongs in it? Update it.
-  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `app.py`) or the Help page? Change it, and take the pictures in
-     `docs/images` again when a page they show looks different (`tools\pictures.py` takes them with sample data).
+  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `app.py`) or the Help page? Change it.
+     **Pictures only when this change made the app itself look different:** then take only those pages again (`tools\pictures.py help today`, with sample data). Otherwise do not run it, and open no window or browser.
 
   Tell the user for each of the three what was updated, or that nothing had to be.
 - Before each push, ask the user: a new branch, or directly to `main`?

@@ -53,10 +53,11 @@ def claude_code():
     except (OSError, ValueError):
         return False, 'Its settings file cannot be read. The guide "When something does not work" says how to bring back a backup.'
     if not claude_settings.connected(settings):
-        return False, 'I am not connected to it. Double-click install.cmd in my folder, then open Claude Code again.'
+        return False, 'I am not connected to it. Turn me off and on again.'
     if state.is_running() and not state.load_config()['private'] and not (settings.get('voice') or {}).get('enabled'):
         return False, 'Its voice input is off. Turn me off and on again.'
-    return True, 'Connected.'
+    good, words = claude_settings.sign_in()
+    return (True, 'Connected, and signed in.') if good else (good, words)
 
 
 def speaking():

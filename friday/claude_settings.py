@@ -2,14 +2,22 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 from friday.state import HOME, ROOT, write_atomic
 
-# A copy that is only for trying something out must not touch your real settings.
-SETTINGS = HOME / 'claude-settings.json' if os.environ.get('FRIDAY_HOME') else Path.home() / '.claude' / 'settings.json'
+
+def _place():
+    """Where Claude Code itself looks: you may have moved its folder. A copy that is only for trying something out must not touch your real settings."""
+    if os.environ.get('FRIDAY_HOME'):
+        return HOME / 'claude-settings.json'
+    return Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude') / 'settings.json'
+
+
+SETTINGS = _place()
 PREVIOUS = HOME / 'previous-voice.json'
 SCRIPT = ROOT / 'friday' / 'hook.py'
 EVENTS = {   # event: (what hook.py is told, which kinds of the event)
@@ -69,6 +77,27 @@ def connected(settings):
     return all(any(str(SCRIPT) in hook['args'] and Path(hook['command']).exists() for hook in ours(event)) for event in EVENTS)
 
 
+def program():
+    """Claude Code itself, or None. Never one from the folder you are in: a project could have put it there."""
+    folders = [Path.home() / '.local' / 'bin', *(Path(folder) for folder in os.environ.get('PATH', '').split(os.pathsep) if folder)]
+    return next((folder / name for folder in folders if folder.is_absolute() and folder != Path.cwd() for name in ('claude.exe', 'claude.cmd') if (folder / name).is_file()), None)
+
+
+def sign_in():
+    """(good, words): whether Claude Code is there and signed in with the account that its voice input needs. It is only asked; the assistant has no sign-in of its own. `None`: not known."""
+    if not (claude := program()):
+        return False, 'I do not find Claude Code on this computer. Install it from https://claude.ai/install.ps1 and sign in once; I am connected to it already.'
+    try:
+        asked = subprocess.run([claude, 'auth', 'status'], capture_output=True, encoding='utf-8', errors='replace', timeout=20, check=False, cwd=ROOT, stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+        found = json.loads(asked.stdout)   # it has your mail address in it, too, so nothing of it is shown or written down
+        signed_in, how = found['loggedIn'], found.get('authMethod')
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return None, 'I could not see whether Claude Code is signed in. When it answers you as usual, all is good.'
+    if signed_in and how == 'claude.ai':
+        return True, 'Claude Code is there and signed in. You need not sign in again.'
+    return False, 'Claude Code is ' + ('signed in without a claude.ai account' if signed_in else 'not signed in') + ', and its voice input needs one. Type claude in a terminal, then /login.'
+
+
 def _yours(settings, previous):
     """Your own voice setting. It is in the file `previous` as long as the assistant's is in its place."""
     return json.loads(previous.read_text(encoding='utf-8'))['voice'] if previous.exists() else settings.get('voice')
@@ -80,7 +109,9 @@ def _with_voice(settings, voice):
 
 
 def install(path=SETTINGS, python=sys.executable):
-    _write(path, with_friday(_read(path), python))
+    before = _read(path)
+    if (new := with_friday(before, python)) != before:
+        _write(path, new)
 
 
 def follow_voice(on, private, path=SETTINGS, previous=PREVIOUS):

@@ -78,4 +78,6 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | Nothing works after moving the folder | Run `install.cmd` in the new place |
 | You called, it took your message, but no answer comes | Claude is still busy. `friday status` shows "sent" when your message arrived, and "asked it to read your message now" when it was waiting. Needs Claude Code 2.1.275 or newer |
 | Space does not record while the assistant is off | It works as you had set it before. Type `/voice hold` in Claude Code (hold Space, speak, let go, press Enter); the assistant remembers it. In private mode it stays closed |
+| `friday check` says that Claude Code is not connected | `friday off`, then `friday on`: it connects itself again |
+| `Its settings file cannot be read` | Claude Code's own settings are damaged, and the assistant leaves them alone. See the next row |
 | Claude Code complains about its settings | Backups are in `%USERPROFILE%\.friday-voice\backup`; copy the newest good one to `%USERPROFILE%\.claude\settings.json` |

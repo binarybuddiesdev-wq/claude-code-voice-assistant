@@ -1,6 +1,8 @@
 """One test for each fault that the review of 24 December 2026 found, so that none of them comes back."""
 import base64
+import contextlib
 import ctypes
+import io
 import json
 import os
 import shutil
@@ -225,11 +227,72 @@ class WithoutAMicrophone(unittest.TestCase):
 class Installer(unittest.TestCase):
     def test_it_suggests_no_name_and_asks_until_there_is_one(self):
         from friday import upkeep
-        with mock.patch.object(upkeep, 'protect'), mock.patch.object(upkeep, 'shim'), mock.patch.object(upkeep, 'claude_settings'), mock.patch.object(upkeep, 'wanted', return_value=False), mock.patch.object(upkeep, 'on'), \
+        with mock.patch.object(upkeep, 'protect'), mock.patch.object(upkeep, 'shim'), mock.patch.object(upkeep, 'claude_settings', mock.Mock(sign_in=lambda: (True, 'ok'))) as claude, mock.patch.object(upkeep, 'wanted', return_value=False), mock.patch.object(upkeep, 'on'), \
                 mock.patch.object(upkeep, 'name') as name, mock.patch('builtins.input', side_effect=['', '  ', ' Hey Nova ']) as asked, mock.patch('builtins.print'):
+            answers = iter(['', '  ', ' Hey Nova '])
+            asked.side_effect = lambda _: claude.install.assert_called_once_with() or next(answers)   # connected before anything is asked
             upkeep.setup()
         name.assert_called_once_with('Hey Nova')
         self.assertEqual(asked.call_count, 3)
+
+    def test_the_guiding_voice_speaks_the_language_of_windows_and_else_english(self):
+        from friday import upkeep
+        for number, language in ((0x044A, 'telugu'), (0x0439, 'hindi'), (0x4009, 'english'), (0x0407, 'english')):
+            with mock.patch.object(upkeep.ctypes.windll.kernel32, 'GetUserDefaultUILanguage', return_value=number):
+                found = {**state.DEFAULTS, **upkeep.first_language()}
+            self.assertEqual((found['language'], found['you_speak']), (language, language))
+            self.assertIn(found['voice'], LANGUAGES[language]['voices'].values())
+
+    def test_it_looks_where_claude_code_has_its_settings(self):
+        from friday import claude_settings
+        for more, place in (({}, Path.home() / '.claude'), ({'CLAUDE_CONFIG_DIR': 'D:/mine'}, Path('D:/mine'))):
+            with mock.patch.dict(os.environ, more):
+                os.environ.pop('FRIDAY_HOME')
+                if not more:
+                    os.environ.pop('CLAUDE_CONFIG_DIR', None)
+                self.assertEqual(claude_settings._place(), place / 'settings.json')
+
+    def test_it_only_looks_at_the_sign_in_and_shows_no_address(self):
+        from friday import claude_settings
+        def says(text, error=None):
+            with mock.patch.object(claude_settings, 'program', return_value=Path('claude.exe')), mock.patch.object(claude_settings.subprocess, 'run', side_effect=error, return_value=mock.Mock(stdout=text)):
+                return claude_settings.sign_in()
+        for text, good in (('{"loggedIn": true, "authMethod": "claude.ai", "email": "me@x.com"}', True), ('{"loggedIn": true, "authMethod": "api_key", "email": "me@x.com"}', False), ('{"loggedIn": false}', False),
+                           ('unknown command', None), ('[]', None), ('{}', None)):
+            found = says(text)
+            self.assertIs(found[0], good, text)
+            self.assertNotIn('me@x.com', found[1])
+        self.assertIsNone(says('', OSError('x'))[0])
+        with mock.patch.object(claude_settings, 'program', return_value=None):
+            self.assertIs(claude_settings.sign_in()[0], False)
+
+    def test_a_program_from_the_folder_you_are_in_is_not_taken_for_claude_code(self):
+        from friday import claude_settings
+        here = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, here, ignore_errors=True)
+        (here / 'claude.exe').write_bytes(b'x')
+        with mock.patch.dict(os.environ, {'PATH': f'.{os.pathsep}{here}'}), mock.patch.object(claude_settings.Path, 'home', return_value=here / 'none'):
+            self.assertEqual(claude_settings.program(), here / 'claude.exe')
+            with contextlib.chdir(here):
+                self.assertIsNone(claude_settings.program())
+
+    def test_turning_on_connects_again_and_leaves_damaged_settings_alone(self):
+        from friday import claude_settings, upkeep
+        file = claude_settings.SETTINGS
+        self.addCleanup(file.unlink, missing_ok=True)
+        file.write_text('{"model": "x"}', encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            upkeep.connect_again()
+            upkeep.connect_again()
+        self.assertTrue(claude_settings.connected(claude_settings.read()))
+        self.assertEqual((claude_settings.read()['model'], said.getvalue().count('connected again')), ('x', 1))
+        file.write_text('{"model": ', encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            upkeep.connect_again()
+        with self.assertRaises(SystemExit):
+            upkeep.connect()
+        self.assertIn('not connected', said.getvalue())
+        self.assertEqual(file.read_text(encoding='utf-8'), '{"model": ')
 
 
 class Examples(unittest.TestCase):

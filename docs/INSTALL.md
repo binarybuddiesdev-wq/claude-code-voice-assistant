@@ -64,10 +64,10 @@ It does this, in this order:
 2. **Libraries:** about a minute. Each one is checked against its maker's fingerprint. They go into the `venv` folder here, nowhere else.
 3. **Protection:** from now on only your Windows account, administrators and Windows itself can change these files.
 4. **The `friday` command** is added.
-5. **`What do you want to call me?`** type any name, in any language, such as `Hey Nova`, and press Enter. Then say it once after each tone,
-   three times, the way you will normally call it. The guiding voice speaks Telugu until you change the language; the same instructions are on the screen.
+5. **Claude Code is connected** for every project, before anything is asked. A backup of its settings is made first. The installer says whether Claude Code is there and signed in; your sign-in is used as it is.
+6. **`What do you want to call me?`** type any name, in any language, such as `Hey Nova`, and press Enter. Then say it once after each tone,
+   three times, the way you will normally call it. The guiding voice speaks the language of Windows when that is Telugu, Hindi, Tamil or Kannada, otherwise English; the same instructions are on the screen.
    The Start menu entry and the icon get this name.
-6. **Claude Code is connected** for every project. A backup of its settings is made first.
 7. **`Learn your voice now`:** `Y`. After the tone talk normally for 20 seconds, alone, about anything. This is why other people are ignored.
 8. **`Start ... by itself when you sign in`:** `Y` if you want that. It then starts with Windows, except when you turned it off yourself.
 
@@ -75,11 +75,13 @@ If something fails, the window says why. Fix it and double-click `install.cmd` a
 
 ## 6. Try it
 
-1. Close and reopen every Claude Code window.
+1. Go to a Claude Code window. One that was open already works, too; you need not sign in again.
 2. Say the name. Two rising tones play, and a red **REC** appears in Claude Code's input box.
 3. Say a full sentence of about five seconds, such as "Tell me in one sentence what this folder is for".
 4. Stop talking. Your words are sent, and the assistant speaks the answer.
 5. Open the app (Windows key, type the name you gave), press **Turn off** on the Home page, then **Turn on**. You control the microphone from here.
+
+How it gets to know you, and what to say on the first day: [FIRST-STEPS.md](FIRST-STEPS.md).
 
 If not, look at `friday status` in a new PowerShell window and at [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
@@ -123,7 +125,7 @@ C:\friday-voice\install.cmd --files-only     # new libraries and a new friday co
 friday on
 ```
 
-Restart Claude Code if the update changed how it is connected. **You moved the folder?** Double-click `install.cmd` in the new place, because the
+**You moved the folder?** Double-click `install.cmd` in the new place, because the
 connection, the Start menu entry and the start with Windows point to the old one.
 
 **Go back to a version that worked:** `git tag -n` lists the saved ones. Then `friday off`, `git switch --detach v0.9-beta`, `friday on`.

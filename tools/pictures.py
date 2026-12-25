@@ -68,6 +68,11 @@ def take(window, name):
     print(name, 'taken' if place['OUT'].exists() and not done.returncode else 'FAILED')
 
 
+def wanted(name):
+    """Only the pages that look different now: `pictures.py help today`. Without a name all of them."""
+    return name in sys.argv[1:] or not sys.argv[1:]
+
+
 def main():
     sample_data()
     import webview
@@ -88,17 +93,17 @@ def main():
         try:
             window.events.loaded.wait(20)
             time.sleep(3)
-            for name in ('home', 'listening', 'speaking'):
+            for name in filter(wanted, ('home', 'listening', 'speaking')):
                 mood[0] = 'waiting' if name == 'home' else name
                 time.sleep(2)
                 take(window, name)
             mood[0] = 'waiting'
-            for tab in ('today', 'names', 'voice', 'permissions', 'privacy', 'help'):
+            for tab in filter(wanted, ('today', 'names', 'voice', 'permissions', 'privacy', 'help')):
                 window.run_js(f'go("{tab}")')
                 time.sleep(2.2)
                 take(window, tab)
             window.run_js('go("home")')
-            for material in ('ultramarine', 'paper'):
+            for material in filter(wanted, ('ultramarine', 'paper')):
                 state.save_config(material=material)
                 time.sleep(3)
                 take(window, material)

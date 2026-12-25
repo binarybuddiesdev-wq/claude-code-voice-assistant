@@ -13,10 +13,10 @@ listens only to the voices you teach it.
 1. Install Claude Code and sign in with a claude.ai account.
 2. Get this folder onto the computer, for example at `C:\friday-voice`.
 3. Double-click `install.cmd` and follow the questions. It takes about five minutes, most of it teaching the assistant your voice.
-4. Close and reopen Claude Code.
+4. That is all: it is connected to the Claude Code you use already, also in windows that are open. No second sign-in, no restart.
 5. Say the name you gave it, wait for the tones, and speak a full sentence.
 
-New computer, or never done this before? Follow **[docs/INSTALL.md](docs/INSTALL.md)**, step by step.
+New computer, or never done this before? Follow **[docs/INSTALL.md](docs/INSTALL.md)**, step by step. Then **[docs/FIRST-STEPS.md](docs/FIRST-STEPS.md)**: how it gets to know your voice, and what to say first.
 
 ## The app
 
@@ -69,6 +69,7 @@ Three looks: Carbon (above), Paper and Ultramarine.
 | Guide | What it answers |
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | What to download, how to set up another computer, how to check it, how to update and remove it |
+| [docs/FIRST-STEPS.md](docs/FIRST-STEPS.md) | The first day: how it is connected to Claude Code, how to teach it its name and your voice, what to try |
 | [docs/USAGE.md](docs/USAGE.md) | Everything you can say, every command, voices, languages, the app |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | It beeps, does not wake up, writes the wrong words, does not start |
 | [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md) | What goes online, where your voice data is, what must never be uploaded |

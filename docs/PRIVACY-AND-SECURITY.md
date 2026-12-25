@@ -62,6 +62,7 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   `friday learn off` stops new entries. It is in your locked backup.
 - What was finished (`days`): only the spoken line of each answer, with the time and the project's folder name, for seven days, without a sentence that tells a password. It goes to Claude when you ask about one of these days ("what did we do yesterday?"), and only when it was certainly you alone, or when Claude looks it up for you.
 - Calls that just failed (for "That was me") are kept for some minutes in memory only, as numbers and not as sound. The file `near.json` holds only their times.
+- The installer and `friday check` ask Claude Code whether it is signed in (`claude auth status`). The assistant looks only at yes or no and the kind of account; your mail address in that answer is not shown, kept or sent, and no sign-in is changed.
 - `friday check` opens the microphone for two seconds and looks only whether any sound arrives. It connects to the voice service to see whether it can be reached, and sends it nothing.
 - The text of a reminder is spoken like an answer: it goes to the speech service, unless `friday local-voice` is on. Addresses, paths and long numbers are taken out.
 - Claude Code's own voice input (the Space key) is a part of Claude Code. While the assistant is off it works the way you had set it, for example hold Space

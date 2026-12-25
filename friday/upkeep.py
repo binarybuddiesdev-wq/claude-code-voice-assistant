@@ -1,4 +1,5 @@
 """The commands around the assistant itself: setting it up, on and off, how it is, backup and removal."""
+import ctypes
 import json
 import os
 import subprocess
@@ -8,16 +9,31 @@ import zipfile
 from pathlib import Path
 
 from friday import claude_settings, identity, shim, startup, state
+from friday.languages import change_to
 from friday.teaching import follow_name, listens_to, me, name
 from friday.window import system_program
 
+SETTINGS_DAMAGED = f'Its settings file cannot be read: {claude_settings.SETTINGS}. Nothing in it was changed. Put it right, or bring back an older copy, and try again.'
+WINDOWS_SPEAKS = {0x4A: 'telugu', 0x39: 'hindi', 0x49: 'tamil', 0x4B: 'kannada'}   # the first ten bits of Windows' number for its language
 NOT_EXPORTED, HIDDEN_BUT_NEEDED = {'venv', '__pycache__', 'export'}, {'.gitignore', '.gitattributes', '.githooks', '.github'}
+
+
+def connect_again():
+    """Should the connection have got lost, for example with new settings of Claude Code, turning on brings it back."""
+    try:
+        if not claude_settings.connected(claude_settings.read()):
+            claude_settings.install()
+            print('Claude Code is connected again.')
+    except (OSError, ValueError, AttributeError) as error:   # its settings are damaged: they are yours, so they stay as they are
+        state.log(f'could not connect Claude Code: {error!r}')
+        print(f'Claude Code is not connected: {SETTINGS_DAMAGED}')
 
 
 def on():
     from friday.wake import TEMPLATES
     if not TEMPLATES.exists():
         sys.exit('Teach me my name first: friday name "Hey Nova"')
+    connect_again()
     startup.refresh()
     follow_name()
     if state.is_running():
@@ -93,16 +109,31 @@ def protect():
     print('Only you can change the program files now.' if done.returncode == 0 else 'Windows did not let me protect the program folder.')
 
 
+def first_language():
+    language = WINDOWS_SPEAKS.get(ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF, 'english')
+    return {**change_to(language, state.DEFAULTS), 'you_speak': language}
+
+
+def connect():
+    """Claude Code gets to know the assistant, for all projects. It notices that by itself, also in windows that are open, and its sign-in stays as it is."""
+    try:
+        claude_settings.install()
+    except (OSError, ValueError, AttributeError) as error:
+        sys.exit(f'{SETTINGS_DAMAGED}\n({error})')
+    print(f'Claude Code is connected, for all projects.\n{claude_settings.sign_in()[1]}\n')
+
+
 def setup():
+    if not state.CONFIG.exists():   # the first time: the guiding voice speaks the language of Windows, or English
+        state.save_config(**first_language())
     protect()
     shim.add()
+    connect()
     phrase = ''
     while not phrase:   # there is no usual name: everyone chooses one
         phrase = input('What do you want to call me? Any name, in any language, for example Hey Nova: ').strip()
     name(phrase)
-    claude_settings.install()
-    print('\nClaude Code is connected for all projects. While I am on, use the wake phrase, or press Space once to start and once '
-          'to send.\nWhile I am off, Space works the way you had set it.\n')
+    print('\nWhile I am on, use the wake phrase, or press Space once to start and once to send. While I am off, Space works the way you had set it.\n')
     if wanted('Learn your voice now, so that other people are ignored? It takes 20 seconds.'):
         try:
             me()
@@ -111,7 +142,14 @@ def setup():
     if wanted(f'Start {identity.app_name()} by itself when you sign in to Windows? The microphone is then on.'):
         start_with_windows('on')
     on()
-    print('\nLast step: restart any Claude Code window that is already open. Settings: press the Windows key and type ' + identity.app_name() + '.')
+    called = state.load_config()['wake_phrase']
+    print(f'''
+Try it now, in any Claude Code window. One that is open already works, too:
+  1. Say "{called}" and wait for the two tones and the red REC.
+  2. Say: "Tell me in one sentence what this folder is for."
+  3. After the answer say: "Remember that I like short answers."
+Another language for my answers: friday language telugu (or hindi, tamil, kannada, english).
+All settings: press the Windows key and type {identity.app_name()}. How I get to know you: docs\\FIRST-STEPS.md''')
 
 
 def _your_terminal():

@@ -2,7 +2,19 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 0.9 beta, 25 December 2026: a memory, a character and a livelier voice
+## After 0.9 beta
+
+**New**
+- **Connected at once.** The installer connects the assistant to the Claude Code that you use already, before it asks anything, and says whether that one is signed in. No second sign-in, and open windows need no restart.
+  Turning the assistant on brings back a connection that got lost.
+- **A guide for the first day:** [docs/FIRST-STEPS.md](docs/FIRST-STEPS.md). How it is connected, how to teach it its name and your voice, and what to say first.
+- On a new computer the guiding voice speaks the language of Windows, or English. Until now it was Telugu for everybody.
+
+**Fixed**
+- Somebody who had moved Claude Code's settings folder (`CLAUDE_CONFIG_DIR`) was not connected.
+- A damaged settings file of Claude Code stopped the installer without a clear word. It says so now, and changes nothing in that file.
+
+## 0.9 beta, 25 December 2026: a memory, a character and a livelier voice (`19ae6fa`)
 
 The first version with a number. Beta means: complete and in daily use, but until now on one computer and with one voice. Tell what does not work for you.
 
