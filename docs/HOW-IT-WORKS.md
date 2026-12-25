@@ -94,7 +94,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `extras.py` | The plug board: which parts add something, and what they may do |
 | `small_talk.py`, `sorting.py` | The second conversation, for all that is not about the project; what it learned about what belongs where |
 | `box.py` | Empties Claude Code's input box after a message that was not passed on |
-| `words.py` | Short texts: cleaned, and compared by their words, also in another form or another script |
+| `words.py` | Short texts: cleaned, read without disguises (`bare`), and compared by their words, also in another form or another script |
 | `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |
 | `progress.py` | Short news during long work |
 | `window.py` | Windows, keys, processes |
@@ -166,6 +166,8 @@ flowchart TD
 - `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data; `pictures.py help` only that page. The window is in front meanwhile. Only after a change that can be seen in the app.
 - `tests/old` holds a locked backup with made-up data as the assistant wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
 - Claude finds eight skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-security`, `friday-upgrade`, `friday-release`.
+- **Before a push of code** `.githooks/pre-push` asks `tools/reviewed.py` whether a security review of each commit is finished, and git refuses the push when not. That file notes it: from what Anthropic's plugin says, or by hand. The notes are in the `.git` folder.
+- `.claude/claude-security-guidance.md` tells Anthropic's plugin `security-guidance`, which looks at each commit, what matters in this project.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
   `npm install three@0.188 esbuild`, copy `src/wall.js` there, then

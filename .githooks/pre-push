@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stops a push of code that no security review has looked at. Never go round it with --no-verify.
+exec venv/Scripts/python tools/reviewed.py --before-push

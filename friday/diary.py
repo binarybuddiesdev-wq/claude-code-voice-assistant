@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from friday import extras
 from friday.feeling import split
-from friday.private import PERMITS, for_memory, project_name, without_permits
+from friday.private import for_memory, permits, project_name, without_permits
 from friday.state import HOME, one_at_a_time, patiently, write_atomic
 from friday.words import clean
 
@@ -60,7 +60,7 @@ def for_claude(first, last, room=MOST_CHARS):
     kept = []
     for day, lines in reversed(finished('week')):
         for line in reversed(lines):
-            if str(first) <= day <= str(last) and line and not PERMITS.search(line):   # also one from before they were left out
+            if str(first) <= day <= str(last) and line and not permits(line):   # also one from before they were left out
                 room -= len(line) + 13
                 if room < 0:
                     return kept[::-1]

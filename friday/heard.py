@@ -1,6 +1,7 @@
 """Words that speech-to-text often gets wrong for you, and what you really said. Claude adds them when you correct it. Standard library only."""
 import json
 
+from friday.private import permits
 from friday.state import HOME, before_change, one_at_a_time, patiently, write_atomic
 from friday.words import clean, newest
 
@@ -22,13 +23,13 @@ def words():
     except (OSError, ValueError):
         return {}
     known = known if isinstance(known, dict) else {}
-    return {clean(wrong): clean(right) for wrong, right in [*known.items()][-MOST:] if isinstance(right, str) and clean(wrong) and clean(right)}
+    return {clean(wrong): clean(right) for wrong, right in [*known.items()][-MOST:] if isinstance(right, str) and clean(wrong) and clean(right) and not permits(right)}
 
 
 def remember(wrong, right):
     wrong, right = clean(wrong), clean(right)
     was, now = set(wrong.lower().split()), set(right.lower().split())
-    if not was or not now or was == now or max(len(was), len(now)) > MOST_WORDS or NEVER & (was ^ now):   # also "do not push" = "push"
+    if not was or not now or was == now or max(len(was), len(now)) > MOST_WORDS or NEVER & (was ^ now) or permits(right):   # also "do not push" = "push"
         return False
     with one_at_a_time():   # Claude and the window may both add a word
         before_change(FILE, dict)

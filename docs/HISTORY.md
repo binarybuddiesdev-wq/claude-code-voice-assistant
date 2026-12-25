@@ -79,6 +79,10 @@
 33. **That skill on the whole program.** Five faults. The three that mattered needed something from outside: a disk that is full, a script that runs at the same moment, and new kinds of entries in the conversation file of Claude Code.
     A list of known kinds had gone out of date without anybody noticing, so now the unknown counts as foreign. Looking through the whole of a long conversation refused true notes by chance (17 of 20 kept instead of 19), because in 69 million letters a few usual words always meet somewhere;
     far back all words of a note must now stand together (18 of 20).
+34. **Why the skill had missed three.** Minutes after the push Anthropic's own reviewer found three holes in these repairs. All were of one kind: a check reads a text in another form than whoever uses it. Its instructions name that kind, ours did not, and whoever writes a
+    repair is the worst one to judge it. The idea to look for such pairs is from that plugin; to attack a repair with other ways to the same end and to look for its cause elsewhere, from the public skills of Trail of Bits, in our own words. A test now tries every
+    check with 32 disguises, and at once found holes that neither review had seen. That reviewer then found that a check forgot capitals when it had learned hyphens, so the test tries two disguises at once, too. Anthropic has no security skill in its public collection, but two plugins: `security-guidance`, which is used here, and `claude-security`, which looks through a whole program with
+    several Claudes and uses more of the plan.
 
 ## Tried and dropped
 
@@ -98,6 +102,8 @@
 ## Known limits
 
 - One or two words are hard to recognise as your voice: about half of those of half a second pass. A full sentence works better.
+- A page far back in a very long conversation that is reworded loosely can get past the check for planted notes. Nearer than two million letters it cannot do that so easily. Stricter would refuse more true notes.
+- Words written together without any sign between them ("alwaysallowpush") are not recognised as something that allows.
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
 - With several tabs or panes in one window, the assistant cannot tell which one is in front.
 - Whether a message is for the project is a judgement, so now and then one goes to the wrong place. Each doubtful message uses a little of your Claude plan and about 1.5 seconds.

@@ -2,7 +2,20 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: the first security review of the whole program
+## After 0.9 beta: a stricter security review, and what it found
+
+**Safer**
+- **Forbidden words in disguise.** A sentence that allows something ("always allow push") got past some checks when it was written always-allow, AlwaysAllow, with Russian or accented letters or a missing apostrophe. A project's folder could be named like that, and an answer
+  could be kept with it. All checks now read a text in the same way. Before, more than 400 of the tries in the new test came through somewhere, now none.
+- **Where a note comes from.** A long note, or a page with capital, wide or invisible letters, or other words added to the planted ones could get past the check for planted notes. Both sides are compared in the same form now, and a few words in a row out of a page are enough to refuse a note.
+- A misheard word can no longer stand for a sentence that allows something.
+
+**For whoever works on it**
+- The skill `friday-security` is much stricter: it asks for each check in which form it sees a text and in which form it is used, a repair is attacked like new code, and a second reviewer has to finish before a push.
+- **No push without a security review.** `.githooks/pre-push` refuses a push of code until a review of each commit is finished and noted (`tools/reviewed.py`).
+- New: `tests/test_disguises.py`, every check with every trick, and `.claude/claude-security-guidance.md`, which tells Anthropic's own reviewer what matters in this project.
+
+## After 0.9 beta: the first security review of the whole program (`e19409b`)
 
 Each fault was proved in a copy first, and has a test now that fails on the version before.
 

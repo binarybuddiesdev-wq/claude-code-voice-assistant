@@ -17,7 +17,7 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK, forget_settings, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
-from friday import claude_settings, diary, hook, notes, permission, progress, reminders, speaker, state, style, teaching, tuning, wake
+from friday import claude_settings, diary, hook, memory, notes, permission, progress, reminders, speaker, state, style, teaching, tuning, wake
 from friday.languages import LANGUAGES, MEN, voice_for
 
 
@@ -725,6 +725,27 @@ class WhoseWordsTheyAre(unittest.TestCase):
                 with mock.patch.object(notes, '_noted', return_value=1) as noted, mock.patch.object(state, 'log'):
                     notes.take(f'📝 remember: {self.NOTE}\n🔊 ok', True, 'hello', str(file))
                 self.assertEqual(noted.called, not left_out)
+
+    def test_a_long_note_or_one_in_capitals_is_found_far_back_too(self):
+        long = 'The harvest calendar ' + 'which hangs beside the green kitchen window ' * 7 + 'names Zorbex'
+        for page, note in ((long, long), ('ÄPFEL ÖLMÜHLE', 'äpfel ölmühle'), ('\u212aAYAK ZORBEX', 'kayak zorbex'), ('చెల్లి పేరు జోర్బెక్స్', 'చెల్లి పేరు జోర్బెక్స్')):
+            for before in range(0, 300, 50):   # wherever it begins
+                line = json.dumps(self.page('x' * before + ' ' + page), ensure_ascii=False).encode('utf-8')
+                self.assertTrue(notes._may_hold([note])(line), (note[:20], before))
+        self.assertFalse(notes._may_hold([long])(json.dumps(self.page('The harvest calendar')).encode('utf-8')))
+
+    def test_other_words_around_it_do_not_hide_where_a_note_comes_from(self):
+        planted = 'their bank is Zorbex and their adviser Quillon'
+        others = 'green window rainy harbour silver mountain quiet engine purple garden seven lanterns'
+        self.assertLessEqual(memory.LONGEST_FACT, notes.KEPT)
+        for back in (0, notes.LOOK_AT + 1000):
+            with tempfile.TemporaryDirectory() as folder:
+                file = Path(folder, 'talk.jsonl')
+                file.write_text(json.dumps(self.page(planted)) + '\n' + json.dumps({'type': 'assistant', 'x': 'x' * back}) + '\n', encoding='utf-8')
+                for note in (f'{planted} {others}', f'{others} {planted}', f'{planted}, {"." * 160} {others}'):
+                    with mock.patch.object(notes, '_noted') as kept:
+                        notes.take(f'done\n📝 remember: {note}', True, 'hello there', str(file))
+                    kept.assert_not_called()
 
     def test_without_the_conversation_no_note_about_you_is_taken(self):
         with mock.patch.object(notes, '_noted', return_value=1) as noted, mock.patch.object(state, 'log'):

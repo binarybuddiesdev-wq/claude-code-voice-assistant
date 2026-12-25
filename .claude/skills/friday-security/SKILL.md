@@ -8,11 +8,18 @@ description: Use before every commit or push that touches the voice assistant's 
 The general `security-review` of Claude Code looks for the usual faults of web programs. This assistant has other ones: it hears a room, presses keys in other programs, passes a "yes" to Claude, and hands words
 to a Claude that can act. This review is for those. It changes nothing; fixing is `friday-change`. `friday-review` looks at everything else.
 
-## 1. What is looked at
+## 1. The way through
 
-- Before a commit: `git diff HEAD` and the new files of `git status`. A branch: `git diff main...HEAD`. On request the whole program.
-- Read each changed function whole, and everybody who calls it (`Grep`). A diff does not show the check that is missing.
-- Only guides, texts or colours changed, and no line in section 3 fits: say so, look at section 6, and stop there.
+- **What:** before a commit `git diff HEAD` and the new files of `git status`; a branch: `git diff main...HEAD`; on request the whole program.
+  Only guides, texts or colours changed, and no line in section 3 fits: say so, look at section 6, and stop there.
+- **Read before you judge.** Every changed file whole, not only the lines of the diff, and everybody who calls what changed (`Grep`). The usual reason for a missed hole is a file that nobody opened. When a function gives back something foreign, the harm is done by its caller.
+
+1. **Collect** (sections 2 to 4). Every suspicion goes on a list, also a weak one. Go on after the first one: they come together. For each changed file write down a suspicion, or "nothing foreign gets in here" and why.
+2. **Take apart** (section 5): only now is a suspicion dropped, with the line that stops it.
+3. **A fix is new code** and is looked at like it, with "After a fix" in section 4. Three holes once stood in the repairs of the holes that this review had just found.
+4. **Somebody else looks** (section 6). Whoever wrote a check tries what they thought of when they wrote it.
+
+What a comment or a guide says about safety ("cleaned before", "only the user") is a claim. Look for the line that does it, on every way there.
 
 ## 2. Who, and what they want
 
@@ -61,7 +68,26 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 
 ## 4. Try to break it
 
-In a copy, with `FRIDAY_HOME` set to an empty folder **before** the program is loaded. Made-up data only, no real key press, nothing sent. Take what fits the change:
+**First the pairs.** Most holes here were of one kind: a check that reads a text differently from whoever uses it afterwards. Fill this in for each check that is new, changed or on the way, and show it:
+
+| Check | In which form it looks at the text | In which form it is kept, shown, or read by Claude | Something that both see differently |
+|---|---|---|---|
+
+- **Letters:** capitals, bytes or text (`bytes.lower()` knows only English), wide, Russian and Greek ones, accents, signs that cannot be seen. **Words:** always-allow, always_allow, AlwaysAllow. **JSON:** `\n` as two signs.
+- **Order:** cleaned, cut or joined after the check instead of before it? Is a forbidden word only there afterwards (`don`t` becomes `dont`)?
+- **A quick look before a slow check** must let through everything that the slow one could refuse. Try the slow one alone and both together with the same things: a difference is a finding.
+- **More around it:** the bad words with harmless ones before and behind, also beyond the length that is kept. A share ("most of its words") sinks with every word that is added.
+- **Edges:** just below, exactly at and just above each limit of length, number, size and time; something that lies across two windows of letters; the last entry that is still looked at, and the one before it.
+- **Two tricks at once:** capitals and hyphens, wide letters and underscores. A form that undoes one trick may break the other, so look at all forms (`private.readings`), not only at the last one. And each check with the words that only it refuses.
+- **Lists:** of what is forbidden: what else means the same? Of known kinds: what happens to a new one?
+- **Twins:** who else keeps, shows or passes on the same kind of thing, and has the check not?
+
+`tests/test_disguises.py` tries every check of foreign words (`GUARDS`) with every trick (`DISGUISES`). A new check goes in there, a new trick, too, and foreign words are looked at only through `words.bare`, `private.says` and `private.permits`.
+
+**After a fix:** (1) Say the cause in one sentence without the example: not "a folder with spaces" but "a name is checked in another form than Claude reads". (2) Look for the same cause in the whole program. (3) Attack the fix itself
+with at least five other ways to the same end; only the old example failing now proves nothing. (4) What does the fix open that was closed: a flag such as `IGNORECASE`, a form that is no longer looked at, and what harmless thing does it refuse? (5) A test for the cause, seen to fail on the version before.
+
+**Then the tries.** In a copy, with `FRIDAY_HOME` set to an empty folder **before** the program is loaded. Made-up data only, no real key press, nothing sent. Take what fits the change:
 
 - **Signs:** a new line inside a value; U+2028, U+0085 and other ends of a line (`splitlines` knows more of them than `split('\n')`); letters that look alike (`ａllow`, Cyrillic `а`); signs that cannot be seen (U+200B, U+202E); half a
   character (`\ud800`), also inside the text of an error, which then stands in the log; Telugu and Hindi vowel signs, which `\w` drops.
@@ -93,8 +119,20 @@ the new program: not one answer may differ.
 
 Not findings: load and slowness, a missing comment, a library without a known hole, things that only its own user can do to themself, "should be checked" without a value that goes wrong.
 
+| What you may tell yourself | Why it does not count |
+|---|---|
+| "It is only a small change" | The three holes stood in 20 lines |
+| "All tests are good" | They try what somebody had thought of |
+| "I tried the attack again and it fails" | That one. See "After a fix" |
+| "Nobody would write it like that" | Somebody who wants to get through does |
+| "It takes luck", "the first net holds" | Then it has a lower weight, but it goes into the report |
+
 ## 6. Always, also for a small change
 
+- **Somebody else looks.** The plugin `security-guidance` of Anthropic reviews each commit by itself with a fresh Claude, in about two minutes, and reads `.claude/claude-security-guidance.md`, which tells it about this project; keep that file true and under 8,000 letters.
+  So **commit, wait for its result, and only then push**: a push in the same command comes too early. Findings arrive as a message; "Commit review: no security issues found" stands in `~/.claude/security/log.txt`. Take each finding seriously and prove it as in section 5.
+  Then `venv\Scripts\python tools\reviewed.py` (after findings with `--answered "what was fixed, or why it is none"`): only that opens the lock in `.githooks/pre-push`. Commit with `-q`, so that the plugin writes down which commit it looked at.
+  It misses things, too, so it does not replace this review. Not installed, or no result after five minutes: say so, and offer `/security-review`, or before a release `/claude-security` (a plugin of its own); both use the user's plan. After the whole of this skill, `--by-hand "what was looked at"` opens the lock, too.
 - `venv\Scripts\python tools\check.py`: it holds ruff's security rules (`S`), `DOORS`, the search for private data and the tests that the table "The dangers at a glance" names.
 - A new `# noqa: S...`, a new line in `DOORS`, a changed or removed test, a lower number in `LEAST`: is its reason true?
 - The diff itself: no name, address, folder, key, or anything out of `%USERPROFILE%\.friday-voice`.
@@ -103,13 +141,13 @@ Not findings: load and slowness, a missing comment, a library without a known ho
 
 ## 7. The report
 
-Say what was looked at and with which of the tries. Then the findings, the heaviest first:
+Say what was looked at and with which of the tries, and show the table of pairs. Then the findings, the heaviest first:
 
 > **High, `file.py:120`, proved.** Who does what, and what they get. The lines on the way. The steps in the copy, and what came out. The smallest fix, and the test that would have found it.
 
-Then the suspicions, how many were dropped and why, and what only a real voice, window or key press can show. "Nothing found" is a good result, together with what was tried; never fill it up.
+Then the suspicions, how many were dropped and by which line, what the other reviewer found that you had not, and what only a real voice, window or key press can show. "Nothing found" is a good result, together with what was tried; never fill it up.
 
 Do not write a way in that still works into a commit, an issue or the change list before its fix is out: `SECURITY.md` says where it goes.
 
-**Afterwards**, when it has been fixed with `friday-change`: a test that fails without the fix; its line in "The dangers at a glance" if the danger or what remains has changed; a new kind of try goes into section 4;
+**Afterwards**, when it has been fixed with `friday-change`: a test that fails without the fix; its line in "The dangers at a glance" if the danger or what remains has changed; a new kind of try goes into section 4, also each one that somebody else found and this review did not;
 and what a program can find becomes a rule in `tests/test_rules.py`.

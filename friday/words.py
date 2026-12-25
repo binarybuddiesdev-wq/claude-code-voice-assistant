@@ -59,8 +59,23 @@ def wanted_in(text):
 
 # Short texts
 
+_NOT_ENGLISH = re.compile(r'[^\x00-\x7f]+')
+_UNSEEN = re.compile('[\u00ad\u0300-\u036f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\U000e0000-\U000e0fff]')   # also accents, but not the vowel signs of Indian letters
+_LOOKS_LIKE = str.maketrans('аеорсухіјѕһԁԛԝкмтвнАВЕКМНОРСТУХІЈЅαοιυνρκτχΑΒΕΖΗΙΚΜΝΟΡΤΥΧıʼʻ’‘ʹ′`´', 'aeopcyxijshdqwkmtbhABEKMHOPCTYXIJSaoiuvpktxABEZHIKMNOPTYXi' + "'" * 8)
+
+
+def bare(text):
+    """How a reader takes a text: without signs that cannot be seen, and with plain letters for those that only look like them. Every check of foreign words looks at this; it is never what is kept."""
+    return _NOT_ENGLISH.sub(lambda found: _bare(found[0]), text).replace('`', "'")   # only these parts: a page can have a million letters
+
+
+@lru_cache(20000)
+def _bare(text):
+    return unicodedata.normalize('NFC', _UNSEEN.sub('', unicodedata.normalize('NFD', unicodedata.normalize('NFKC', text)))).translate(_LOOKS_LIKE)
+
+
 def clean(text, longest=60):
-    return ' '.join(''.join(letter for letter in ' '.join(text.split()) if letter.isprintable() and letter not in '"“”<>{}').split())[:longest]
+    return ' '.join(''.join(letter for letter in ' '.join(text.split()) if letter.isprintable() and letter not in '"“”<>{}\u034f\u115f\u1160\u3164\uffa0').split())[:longest]
 
 
 def tidy(text):

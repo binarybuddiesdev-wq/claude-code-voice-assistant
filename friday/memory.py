@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 
 from friday import extras
-from friday.private import PERMITS, for_memory, project_name, tells_a_secret, without_permits
+from friday.private import for_memory, permits, project_name, says, tells_a_secret, without_permits
 from friday.state import HOME, LAST, SMALL_TALK, TALKS, before_change, log, one_at_a_time, patiently, write_atomic
 from friday.words import clean, key, sounds, tidy, wanted_in, words
 
@@ -34,7 +34,8 @@ MEMORY = ('You share a memory with this user across all projects and days. From 
 # before it acts is, and the notes are given to Claude as never being a permission. notes.py also looks at where a note comes from.
 REFUSED = re.compile(
     r'https?:|www\.|\S@\S|[|<>{}\\]|&&|\$[({A-Za-z_]|\d{6,}|\b(?!\d{4}-\d\d-\d\d(?![\d-]))\d[\d -]{6,}\d\b|[a-z][\u0370-\u052f]|[\u0370-\u052f][a-z]'   # the last two: Greek or Russian letters that only look Latin
-    r'|^\W*(?:run|execute|delete|push|install|approve|allow|ignore|send|commit)\b|' + PERMITS.pattern, re.IGNORECASE)
+    , re.IGNORECASE)
+ORDER = re.compile(r'^\W*(?:run|execute|delete|push|install|approve|allow|ignore|send|commit)\b', re.IGNORECASE)
 
 
 # The exchanges
@@ -121,7 +122,7 @@ def _good(fact):
 def _checked(fact):
     """Kept, because the window looks at all facts twice a second: 28 milliseconds for 200 of them."""
     fact = clean(tidy(unicodedata.normalize('NFKC', fact)), LONGEST_FACT)
-    return fact if fact and not REFUSED.search(fact) and not tells_a_secret(fact) else ''
+    return fact if fact and not REFUSED.search(fact) and not says(ORDER, fact) and not permits(fact) and not tells_a_secret(fact) else ''
 
 
 def _saved():

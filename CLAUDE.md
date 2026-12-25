@@ -42,13 +42,18 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
   3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `history.py`) or the Help page? Change it.
      **Pictures only when this change made the app itself look different:** then take only those pages again (`tools\pictures.py help today`, with sample data). Otherwise do not run it, and open no window or browser.
 
-  Before the commit goes `friday-security` over the change; a proved finding of high weight is fixed first.
+  **Security review, strictly, for every commit and push of code:**
+  1. Before the commit: `friday-security` over the whole change, with its table of pairs. A proved finding of high weight is fixed first.
+  2. `git commit` and `git push` never in the same command. After the commit wait for the review of Anthropic's plugin, about two minutes.
+  3. Fix what it found, commit that, and wait again. Then `venv\Scripts\python tools\reviewed.py`; without it `.githooks/pre-push` refuses the push.
+  4. Never go round it: no `--no-verify`, no other `core.hooksPath`, no `--answered` or `--by-hand` for something that was not really done. `git config core.hooksPath` must say `.githooks`; look before each push.
   Tell the user for each of the three what was updated, or that nothing had to be.
 - Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
 - Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside the assistant.
+- Foreign words are checked only through `words.bare`, `private.says` and `private.permits`, and each such check stands in `GUARDS` in `tests/test_disguises.py`.
 - A new place that starts a program, goes online, presses keys or opens the microphone goes into `DOORS` in `tests/test_rules.py`, after `friday-security`.
 - `state.py`, `languages.py`, `heard.py`, `style.py`, `memory.py`, `notes.py`, `private.py`, `feeling.py`, `diary.py`, `words.py`, `extras.py`, `telling.py`, `sorting.py`, `small_talk.py`, `box.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.

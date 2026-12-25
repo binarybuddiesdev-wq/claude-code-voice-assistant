@@ -22,6 +22,7 @@ description: Use when testing a change in the voice assistant, writing or changi
 | `box.py` | The user's own terminal, not only a console of Windows: some give `\ufffd` for each Telugu letter with a vowel sign. The box is read from the screen, so a new version of Claude Code can change it, too | Speak "slower", then look at the input box |
 | `voice.py`, `lively.py`, `feeling.py` | Make the sound and let speech-to-text write it down | Whether it sounds good |
 | `permission.py` | One case that must be refused for each that is allowed: links, other computers, disguised names, a path that cannot be read, a command that prints more than one file | A yes and a no by voice |
+| `private.py`, `words.py`, any check of foreign words | `test_disguises.py`, and the harmless side: all sentences of the guides before and after, how many more are refused? | |
 | `app.py`, `ui/` | Every page in a browser without a window, in each look and text size, also with `<b>`, quotes and `${1}` in every value (`test_page.py`), and after a change that was refused | The window opens, its buttons work |
 | A saved file or a setting | "What people have saved" in `friday-change`; `test_saved_data.py` | |
 | `shim.py`, `startup.py`, `install.cmd` | In a copy | A double click; signing in to Windows again |

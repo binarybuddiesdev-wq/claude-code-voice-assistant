@@ -1,0 +1,30 @@
+# What a security reviewer has to know about this project
+
+A Windows voice assistant for Claude Code, written in Python. There is no server, no web user and no database. The full review is the skill `friday-security`.
+
+## Who attacks
+
+- **A page, file, tool result, other Claude or project folder.** It chooses any words that Claude reads, and so words in Claude's answer: lines with 📝 (notes), 🔊 (spoken) and `do:`. It also chooses names of files and folders.
+- **Another voice in the room**: a friend, a television.
+- **Not an attacker:** a program that already runs under the user's own Windows account, and the user.
+
+## What must never happen
+
+- Words of somebody else count as the user's, or allow something: `hook.py`, `group.py`, `speaker.py`, `notes.py`.
+- Something that was only read becomes a lasting note, or a sentence that allows something comes back to Claude on another day: `notes.py`, `memory.py`, `style.py`, `heard.py`, `diary.py`, `private.py`.
+- A spoken yes does more than the spoken question said: `permission.py`.
+- An error, a missing or damaged file, or a late result ends in "yes", "it was the user", "not private" or "on".
+- Names, spoken words or keys get into the log or to an online service.
+
+## Look hardest at this
+
+1. **A check that reads a text differently from whoever uses it later.** For each check name both sides: in which form does it look at the text, and in which form is it kept, shown or read by Claude? Small and capital letters, bytes or text,
+   look-alike and invisible letters, hyphens and JoinedWords, `\n` in JSON, cut before or after the check. Foreign words are looked at only through `words.bare`, `private.says` and `private.permits`.
+2. **A quick look before a slow check** (`_may_hold` before `was_only_read` in `notes.py`). What the quick look leaves out, the slow check never sees. It may leave out only what is sure to pass.
+3. **Limits:** length, number, size, seconds. What happens to what lies just beyond, or across the edge of a window of letters?
+4. **Lists of what is forbidden or known.** What is not on them must be refused or count as foreign.
+5. **The twin.** When one place gets a check, who else keeps, shows or passes on the same kind of text?
+
+## Known, and not a finding
+
+A page far back in a very long conversation that is reworded loosely can still pass the check for notes; a good recording can pass the voice check; `docs/HISTORY.md` ("Known limits") and `SECURITY.md` have the others.

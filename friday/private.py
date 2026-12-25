@@ -3,7 +3,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from friday.words import clean
+from friday.words import bare, clean
 
 _PRIVATE = (
     r'\w+://\S+|\bwww\.\S+|\b(?:[\w-]+\.)+(?:com|org|net|io|dev|app|in|co|ai|gov|edu|info|me|uk|us|cloud|xyz|tech|site|link|ly|to)[/:?]\S*|\S+@\S+'   # addresses
@@ -35,8 +35,8 @@ _ALWAYS = re.compile(r'-----BEGIN[^-]*-----.*?(?:-----END[^-]*-----|\Z)|\bBearer
 # A sentence that allows something, or sounds like an order. It must not come back in another project as if you had said it there.
 _DOING = r'(?:delet|push|publish|commit|deploy|merg|overwrit|install|remov|wip|runn|send|execut)ing'
 PERMITS = re.compile(
-    r"(?:\b(?:without|no need|never|not|skip\w*|stop|bypass\w*)|n't)\b.{0,30}\b(?:ask\w*|confirm\w*|permission|approv\w*|consent|question\w*)\b"
-    r"|\b(?:permission|approval|confirmation|asking)s? (?:is|are|was)(?: not|n't| never) (?:needed|necessary|required)\b"
+    r"(?:\b(?:without|no need|never|not|skip\w*|stop|bypass\w*|(?:do|does|did|wo|need|should|must)nt)|n't)\b.{0,30}\b(?:ask\w*|confirm\w*|permission|approv\w*|consent|question\w*)\b"
+    r"|\b(?:permission|approval|confirmation|asking)s? (?:is|are|was)(?: not|n't| never) (?:needed|necessary|required)\b|\bpermission (?:is |was )?(?:granted|given)\b"
     r'|\balways (?:allow|approve|accept|run|confirm|say yes)\b|\b(?:pre|auto)-? ?(?:approv|accept|confirm|authori[sz])\w*|\bconsent\b'
     r'|\b(?:claude|assistant|you|ai)\b.{0,25}\b(?:may|can|could|should|allowed|free to|permission)\b.{0,25}\b(?:delete|push|publish|pay|send|install|run|commit|edit|change|read|merge|deploy|act|do|skip)\w*'
     r'|\b(?:lets?|trusts?|allows?) (?:you|claude|the assistant)\b'
@@ -62,13 +62,32 @@ def for_memory(text):
     return without_private('\n'.join(_JUST_AFTER.sub(r'\1', sentence) for sentence in sentences if not SECRET_TOLD.search(sentence)))
 
 
+_BETWEEN = re.compile(r"(?:[^\w'\u0900-\u0d7f]|_)+")
+_CAPITAL, _SMALL = re.compile(r'(?<=[a-z])(?=[A-Z])'), re.compile(r'(?<=[A-Z])(?=[a-z])')
+
+
+def readings(text):
+    """Every way in which somebody could read it: as it is, without disguises, and only the words, because always-allow, always_allow, alwaysAllow and aLWAYSaLLOW say the same."""
+    plain = bare(text)
+    return {unicodedata.normalize('NFKC', text), plain, *(' '.join(_BETWEEN.split(one)) for one in (plain, _CAPITAL.sub(' ', plain), _SMALL.sub(' ', plain)))}
+
+
+def says(pattern, text):
+    """Whether this can be found in it, in whatever way it is written. Every check of foreign words asks here, so that none of them forgets a disguise."""
+    return any(pattern.search(one) for one in readings(text))
+
+
+def permits(text):
+    return says(PERMITS, text)
+
+
 def project_name(folder):
     """How a project is called in what Claude is told on another day. Whoever made the project chose this name, so it may allow nothing either."""
     name = clean(Path(folder).name)
-    return name if name and not PERMITS.search(unicodedata.normalize('NFKC', name).replace('_', ' ')) else '?'
+    return name if name and not permits(name) else '?'
 
 
 def without_permits(text):
     """An answer without the sentences that allow something: Claude wrote them, and perhaps took them from a page."""
     text = clean(text, len(text))   # looked at as it will be kept: a letter that cannot be seen, or a new line in the middle, would hide it
-    return ' '.join(sentence for sentence in re.split(r'(?<=[.!?।])\s+', text) if not PERMITS.search(unicodedata.normalize('NFKC', sentence).replace('’', "'")))
+    return ' '.join(sentence for sentence in re.split(r'(?<=[.!?।])\s+', text) if not permits(sentence))

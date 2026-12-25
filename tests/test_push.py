@@ -1,0 +1,106 @@
+"""The lock before a push: without a finished security review git refuses it. Tried with a real git in folders of its own."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+import reviewed  # noqa: E402  it is in the folder tools
+
+BEGUN = '[t] Commit review: reflog shows 1 fresh unreviewed commit(s) ({}...)\n'
+NOTHING, OVER = '[t] Commit review: no security issues found\n', '[t] Review usage: review=commit session=x\n'
+
+
+class ThePush(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        for name, value in (('ROOT', self.root), ('LOG', self.root / 'log.txt')):
+            patch = mock.patch.object(reviewed, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        quiet = mock.patch.dict(os.environ, {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1', **{f'GIT_{who}_{what}': 'x@example.org' for who in ('AUTHOR', 'COMMITTER') for what in ('NAME', 'EMAIL')}})
+        quiet.start()
+        self.addCleanup(quiet.stop)
+        for name in ('GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE'):   # set while a hook runs these tests
+            os.environ.pop(name, None)
+        reviewed.git('init', '-q', '-b', 'main')
+        self.first = self.commit('friday/x.py')
+
+    def commit(self, name, text='x'):
+        file = self.root / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding='utf-8')
+        reviewed.git('add', name)
+        reviewed.git('commit', '-q', '-m', name)
+        return reviewed.git('rev-parse', 'HEAD')
+
+    def push(self, commit):
+        reviewed.before_push(f'refs/heads/main {commit} refs/heads/main {"0" * 40}\n')
+
+    def log(self, text):
+        reviewed.LOG.write_text(text, encoding='utf-8')
+
+    def run_it(self, *words):
+        with mock.patch('builtins.print'), mock.patch.object(sys, 'stdout'):
+            reviewed.main(list(words))
+
+    def test_code_waits_for_its_review(self):
+        with self.assertRaises(SystemExit):
+            self.push(self.first)
+        for log in ('', BEGUN.format(self.first[:12]), NOTHING + OVER, BEGUN.format('0' * 12) + NOTHING + OVER):   # none, still going on, an older one, that of another commit
+            self.log(log)
+            with self.assertRaises(SystemExit):
+                self.run_it()
+            with self.assertRaises(SystemExit):
+                self.push(self.first)
+        self.log(BEGUN.format(self.first[:12]) + NOTHING + OVER)
+        self.run_it()
+        self.push(self.first)
+
+    def test_findings_need_an_answer_in_words(self):
+        self.log(BEGUN.format(self.first[:12]) + OVER)
+        for words in ((), ('--answered',), ('--answered', 'yes'), ('--by-hand', 'I looked at all of it myself')):
+            with self.assertRaises(SystemExit):
+                self.run_it(*words)
+        with self.assertRaises(SystemExit):
+            self.push(self.first)
+        self.run_it('--answered', 'all three fixed in this commit')
+        self.push(self.first)
+
+    def test_without_the_plugin_it_goes_by_hand(self):
+        self.run_it('--by-hand', 'the whole skill, nothing was found')
+        self.push(self.first)
+
+    def test_a_changed_commit_needs_a_new_review(self):
+        self.run_it('--by-hand', 'the whole skill, nothing was found')
+        with self.assertRaises(SystemExit):
+            self.push(self.commit('friday/x.py', 'other'))
+
+    def test_guides_go_without_but_not_what_tells_claude_what_to_do(self):
+        self.run_it('--by-hand', 'the whole skill, nothing was found')
+        self.push(self.commit('docs/x.md'))
+        self.push('0' * 40)   # a branch is deleted
+        for name in ('.claude/skills/x/SKILL.md', 'CLAUDE.md', '.githooks/pre-push', 'install.cmd', 'unknown'):
+            with self.subTest(name), self.assertRaises(SystemExit):
+                self.push(self.commit(name))
+
+    def test_git_really_stops(self):
+        """A real push to a folder, through the real hook file."""
+        there = tempfile.mkdtemp()
+        reviewed.git('init', '-q', '--bare', there)
+        (self.root / 'tools').mkdir()
+        (self.root / 'tools' / 'reviewed.py').write_bytes((ROOT / 'tools' / 'reviewed.py').read_bytes())
+        hook = (ROOT / '.githooks' / 'pre-push').read_text(encoding='utf-8')
+        self.assertIn('exec venv/Scripts/python tools/reviewed.py --before-push', hook)
+        (self.root / 'hooks').mkdir()
+        (self.root / 'hooks' / 'pre-push').write_text(hook.replace('venv/Scripts/python', f'"{Path(sys.executable).as_posix()}"'), encoding='utf-8', newline='\n')
+        reviewed.git('config', 'core.hooksPath', 'hooks')
+        with self.assertRaises(subprocess.CalledProcessError) as stopped:
+            reviewed.git('push', '-q', there, 'main')
+        self.assertIn('NOT PUSHED', stopped.exception.stderr)
+        self.run_it('--by-hand', 'the whole skill, nothing was found')
+        reviewed.git('push', '-q', there, 'main')

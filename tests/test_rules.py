@@ -114,6 +114,14 @@ class Doors(unittest.TestCase):
             line = next(line for line in lines if line.lower().startswith(f'| {what.lower()} |'))
             self.assertEqual(set(re.findall(r'`(\w+)\.py`', line.split('|')[2])), set(known.split()), what)
 
+    def test_the_other_reviewer_can_read_all_of_our_guidance(self):
+        """Anthropic's plugin cuts it off after 8 KB."""
+        self.assertLess(len((ROOT / '.claude' / 'claude-security-guidance.md').read_bytes()), 8000)
+
+    def test_what_allows_something_is_looked_for_in_one_place(self):
+        """`private.permits` knows the disguises. A search of its own would forget some, as it happened three times."""
+        self.assertEqual([name for name, file in FILES.items() if 'PERMITS' in file.read_text(encoding='utf-8')], ['private'])
+
     def test_nothing_is_ever_unpacked_as_a_program(self):
         for name, file in FILES.items():
             self.assertNotRegex(file.read_text(encoding='utf-8'), r'allow_pickle\s*=\s*True|^\s*(import|from) (pickle|marshal|shelve)\b|shell\s*=\s*True', name)

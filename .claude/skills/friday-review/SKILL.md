@@ -29,6 +29,7 @@ Answer each with ✅ looked at and good, ❌ with file and line, or ➖ does not
 | Every new or changed `except`, `suppress` and usual value: what does it mean for the user when it happens? For safety it means no ("When something goes wrong" in `friday-change`) |
 | A result that comes late, twice or never: which message does it land on? |
 | Is there a test that failed without this change? Also one for the bad way, not only for the good one? |
+| A check: does it look at the text in the form in which it is used afterwards? (the table of pairs in `friday-security`) |
 | Limits: measured on both sides, with the numbers beside them? |
 | Saved files and settings: does what people have still open? |
 | New words for Claude, the log or an online service: nothing private, nothing taken as an instruction? |
