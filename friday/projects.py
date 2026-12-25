@@ -35,24 +35,24 @@ def _words(text):
     return _WORD.findall(re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', text).lower())
 
 
-def note(session, folder, claude):
-    state.write_atomic(FOLDER / session, json.dumps({'folder': folder, 'claude': claude}, ensure_ascii=False))
+def note(session, folder, claude, born):
+    state.write_atomic(FOLDER / session, json.dumps({'folder': folder, 'claude': claude, 'born': born}, ensure_ascii=False))
 
 
-def open_now(programs):
-    """{session: (folder, number of its program)} for each window that is still there. The newest session of a program counts: `/clear` begins another one in the same window."""
+def open_now(programs, born):
+    """{session: (folder, number of its program, when that was started)} for each window that is still there. `born`: window.born. The newest session of a program counts: `/clear` begins another one in the same window."""
     found = {}
     for file in FOLDER.glob('*'):
         try:
             at, one = file.stat().st_mtime, json.loads(state.patiently(file.read_text, encoding='utf-8'))
-            folder, claude = str(one['folder']), int(one['claude'])
+            folder, claude, begun = str(one['folder']), int(one['claude']), int(one['born'])
         except (OSError, ValueError, KeyError, TypeError):   # gone, or damaged: then it is not known
             continue
-        if programs.get(claude, (0, ''))[1] != 'claude.exe' or time.time() - at > OLD:
+        if programs.get(claude, (0, ''))[1] != 'claude.exe' or time.time() - at > OLD or not begun or born(claude) != begun:   # another program can have its number now
             state.remove(file)
         elif claude not in found or found[claude][0] < at:
-            found[claude] = at, file.name, folder
-    return {session: (folder, claude) for claude, (_, session, folder) in found.items()}
+            found[claude] = at, file.name, folder, begun
+    return {session: (folder, claude, begun) for claude, (_, session, folder, begun) in found.items()}
 
 
 # Which one is meant
@@ -85,7 +85,7 @@ def meant(text, windows, called=()):
         name, before, surely = found
         if not surely and HERE & set(words):
             continue
-        fitting = [session for session, (folder, _) in windows.items() if len(whole := _words(Path(folder).name)) >= len(name) and _same([*before, *name][-len(whole):], whole)]   # "my web app" can be a name, too
+        fitting = [session for session, (folder, *_) in windows.items() if len(whole := _words(Path(folder).name)) >= len(name) and _same([*before, *name][-len(whole):], whole)]   # "my web app" can be a name, too
         if fitting:
             return fitting
         sure = sure or surely
@@ -132,13 +132,14 @@ def question_open(claude):
 
 
 def main():
-    from friday import box
-    session, claude = sys.argv[1], int(sys.argv[2])
+    from friday import box, window
+    session, claude, begun = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     text = sys.stdin.buffer.read().decode('utf-8', 'replace')
     mark, given = state.HANDED / session, False
     try:
         state.write_atomic(mark, json.dumps({'text': text, 'at': time.time()}, ensure_ascii=False))   # before Enter: its hook looks for it, see hook.handed_over
-        given = hand_over(box.Terminal(claude), text, lambda: question_open(claude))
+        terminal = box.Terminal(claude)
+        given = begun != 0 and window.born(claude) == begun and hand_over(terminal, text, lambda: question_open(claude))
     except Exception as error:
         state.log(f'could not write into the other window: {type(error).__name__}')
     if not given:
@@ -149,8 +150,8 @@ def main():
     state.log('passed your message on to another project' if given else 'your message could not be passed on to the other project')
 
 
-def _start(session, claude, text):
-    helper = subprocess.Popen(state.python('projects', session, str(claude), window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+def _start(session, claude, begun, text):
+    helper = subprocess.Popen(state.python('projects', session, str(claude), str(begun), window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                               creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
     helper.stdin.write(text.encode())
     helper.stdin.close()
@@ -172,7 +173,7 @@ def plug_begin(moment, _going_on):
 
     from friday import window
     if claude := window.claude_above(os.getppid()):
-        note(moment.session, moment.project, claude)
+        note(moment.session, moment.project, claude, window.born(claude))
 
 
 def plug_clearly_work(moment):
@@ -184,16 +185,16 @@ def plug_take(moment):
     if not moment.yours or moment.handed or not text or len(text) > LONGEST or not text[0].isalnum() or not named(text):
         return None
     from friday import window
-    windows = open_now(window.processes())
-    fitting = meant(text, {**windows, moment.session: (moment.project, 0)}, [moment.config['wake_phrase'], *moment.config['also_called']])
+    windows = open_now(window.processes(), window.born)
+    fitting = meant(text, {**windows, moment.session: (moment.project, 0, 0)}, [moment.config['wake_phrase'], *moment.config['also_called']])
     if fitting is None or moment.session in fitting:   # none, or this one
         return None
     if len(fitting) != 1:
         state.queue_speech(phrase='project_twice' if fitting else 'project_not_open')
         state.log('a project was named that is open in several windows; nothing was sent' if fitting else 'a project was named that is not open; nothing was sent')
         return 'That project is open in several windows' if fitting else 'I do not know where that project is open'
-    folder, claude = windows[fitting[0]]
-    _start(fitting[0], claude, text)
+    folder, claude, begun = windows[fitting[0]]
+    _start(fitting[0], claude, begun, text)
     return f'Passed on to {project_name(folder)}'
 
 

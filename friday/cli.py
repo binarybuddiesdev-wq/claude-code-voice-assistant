@@ -208,19 +208,10 @@ def key(choice):
     print(f'{state.load_config()["talk_key"]} makes me listen now, and my name still does, too.')
 
 
-def own_command(said, meaning, unwanted):
-    """`friday command` lists them. Only you add one: see own_commands.py."""
+def own_commands():
+    """Only lists them. Claude can run `friday`, too, and whether it does cannot be told for certain, so only the window adds or removes one."""
     own = extras.part('own_commands') or sys.exit(NOT_THERE)
-    if unwanted:
-        print('Forgotten.' if own.forget(unwanted) else 'I do not know that one.')
-    elif said and own.from_claude():
-        sys.exit('Only the user adds a command: on the People page of the window (friday settings), or in a terminal of their own.')
-    elif said:
-        if problem := own.add(said, meaning or ''):
-            sys.exit(problem)
-        print('Remembered.')
-    else:
-        print('\n'.join(f'"{one}" means "{what}"' for one, what in own.commands().items()) or 'Nothing yet.')
+    print('\n'.join(f'"{one}" means "{what}"' for one, what in own.commands().items()) or 'Nothing yet. Add one on the People page of the window (friday settings).')
 
 
 def report():
@@ -266,6 +257,7 @@ def parsed():
         'repeat': 'say the last reply again',
         'settings': 'open the window', 'protect': 'let nobody else change the program files', 'sarvam-key': 'save your key for the more natural Telugu voices',
         'names': 'every wake phrase you taught me', 'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
+        'commands': 'list your own short commands; add them on the People page of the window',
         'report': 'show what helps to find a fault, without anything private',
         'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
     }.items():
@@ -290,10 +282,6 @@ def parsed():
     commands.add_parser('silence', help='seconds of silence before sending').add_argument('seconds', type=float)
     commands.add_parser('follow-up', help='seconds in which I listen for you after an answer').add_argument('seconds', type=float)
     commands.add_parser('key', help=f'a key that makes me listen, beside the name: on, off, or for example {talk_key.SUGGESTED}').add_argument('choice')
-    own = commands.add_parser('command', help='short commands of your own: what you say, and what it means')
-    own.add_argument('said', nargs='?')
-    own.add_argument('meaning', nargs='?')
-    own.add_argument('--forget', metavar='COMMAND', help='remove one')
     hearing = commands.add_parser('heard', help='words that speech-to-text gets wrong for you: what it writes, and what you say')
     hearing.add_argument('wrong', nargs='?')
     hearing.add_argument('right', nargs='?')
@@ -331,12 +319,12 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8')
     options = parsed()
-    simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'report': report, 'uninstall': uninstall,
+    simple = {'setup': setup, 'on': on, 'off': off, 'test': test, 'status': status, 'report': report, 'commands': own_commands, 'uninstall': uninstall,
               'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings, 'protect': protect,
               'pause': lambda: (state.pause(), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
     notes = {'heard': lambda: misheard(options.wrong, options.right), 'style': lambda: your_style(options.note, options.forget),
-             'command': lambda: own_command(options.said, options.meaning, options.forget), 'key': lambda: key(options.choice),
+             'key': lambda: key(options.choice),
              'memory': lambda: what_is_remembered(options.about, options.remember, options.forget), 'update': lambda: update(options.look, options.window)}
     if options.command in notes:
         notes[options.command]()

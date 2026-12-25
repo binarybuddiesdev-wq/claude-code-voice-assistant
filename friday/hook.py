@@ -29,7 +29,8 @@ OWN_WORD = ('"The user" is the owner of this computer; words of all others are w
             'can be mistaken for each other, so ask for that yes once more even when the user seems to have said it here. Bring up nothing that you know about the user from the memory or from talks without the others.')
 NOT_KNOWN = f'The voice assistant had a fault while it looked at this message. If the message was spoken, it is not known who said it. {OWN_WORD}'
 FROM_ELSEWHERE = 'The user said this aloud in another window of Claude Code and named this project, so it was passed on to you. It is their own message.'
-HANDED_SECONDS = 30   # from another window until it is here
+HANDED_SECONDS = 600   # from another window until it is here; it waits there while Claude works
+NOT_WHOLE = 'Your words from the other window did not arrive whole, so they were not used'
 WAIT_FOR_WHO, MOST_TURNS_CHARS = 5, 3500   # seconds; Claude Code takes 10,000 characters from a hook, the other texts included
 
 
@@ -96,7 +97,8 @@ def who_spoke():
 
 
 def handed_over(data):
-    """Whether you said this in another window, and projects.py wrote it here. Its mark names this conversation and the very words, so nothing else can take it."""
+    """Whether you said this in another window, and projects.py wrote it here. Its mark names this conversation and the very words, so nothing else can take it. None: these are the words, but some are missing.
+    A text window can lose Telugu letters, and projects.py cannot see whether only its picture did; a \"don't\" may be among them."""
     mark = state.session_file(state.HANDED, data)
     try:
         given = json.loads(state.patiently(mark.read_text, encoding='utf-8'))
@@ -104,10 +106,15 @@ def handed_over(data):
         return False
     except (OSError, ValueError):
         given = None
-    if not isinstance(given, dict) or not isinstance(given.get('at'), (int, float)) or ' '.join(str(data.get('prompt', '')).split()) != given.get('text'):   # something else came first; the mark waits for its own message, but not for long
+    if not isinstance(given, dict) or not isinstance(given.get('at'), (int, float)) or not isinstance(given.get('text'), str) or not 0 <= time.time() - given['at'] < HANDED_SECONDS:
         return False
+    came = ' '.join(str(data.get('prompt', '')).split())
+    if came != given['text']:
+        from friday import box
+        if not box.is_all_of(box.pieces(came), given['text']):   # something else came first; the mark waits for its own message
+            return False
     state.remove(mark)
-    return 0 <= time.time() - given['at'] < HANDED_SECONDS
+    return True if came == given['text'] else None
 
 
 def perhaps_spoken():
@@ -185,9 +192,9 @@ def understood(data, automated):
     others = several(found) or (NOT_KNOWN if 'turns' not in found and len(found) > 1 else '')   # late or damaged: somebody else may have spoken, too
     if others and found.get('group'):
         who = 'a group'   # nobody's word counts as yours
-    moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, handed or certainly_you(who, others, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
+    moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, bool(handed) or certainly_you(who, others, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
                             '' if not_spoken else telling.signs_of_the_moment(), began)
-    moment.transcript, moment.by_program, moment.handed = str(data.get('transcript_path') or ''), not_spoken, handed
+    moment.transcript, moment.by_program, moment.handed, moment.damaged = str(data.get('transcript_path') or ''), not_spoken, bool(handed), handed is None
     if handed:
         moment.add.append(FROM_ELSEWHERE)
     moment.beside = bool(others) and not found['group'] and who == 'me' and not perhaps_spoken()
@@ -223,6 +230,11 @@ def on_prompt(data):
     state.remove(state.session_file(state.ASKING, data))
     moment, others = understood(data, automated)
     who, config, turn = moment.who, moment.config, turn_file(data)
+    if moment.damaged:
+        state.queue_speech(phrase='not_handed_over')
+        state.log('your message did not arrive whole in the other project; it was not used')
+        keep_from_claude(NOT_WHOLE, moment.prompt)
+        return
     if who is not None and answered_here(data, moment):
         return
     going_on = mark_work(state.session_file(state.BUSY, data), who is not None, automated, config)

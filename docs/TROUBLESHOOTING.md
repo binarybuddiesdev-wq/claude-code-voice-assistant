@@ -23,6 +23,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | Your key does nothing | `friday check` says whether another program has it: choose another one on the Listening page. It does nothing while the assistant is paused or off, and only a low tone while a question is open |
 | `the key to talk was held down` | Press it shortly and let it go: it begins when you let go |
 | "I don't see that project open" | Send one message in that window first. Say the whole name of its folder, then "project" |
+| `your message did not arrive whole in the other project` | The text window lost letters, so nothing was done with it. Say it there, or in English words |
 | `your message could not be passed on to the other project` | Something is written in the box of that window, or a question is open there. Nothing was sent. A window without a console of its own, such as the panel of an editor, cannot be reached |
 | Tones, but no red REC, and nothing is written | Close and reopen Claude Code. Check that `friday status` says "Private mode: off". In Claude Code press Space in the empty input box: REC must appear. If it does not, sign in with a claude.ai account |
 | "There may already be something in the input box", and the log says `Claude Code did not record` | Send or clear what is written there, then call again. The box is empty? Press Space in it: the red REC must appear. If not, see the row above |

@@ -55,7 +55,7 @@ class Moment:
     def __init__(self, prompt, session, config, who=None, yours=False, project='', signs='', began=None):
         self.prompt, self.session, self.config, self.who, self.yours, self.project, self.signs = prompt, session, config, who, yours, project, signs
         self.until = (began or time.monotonic()) + PATIENCE
-        self.transcript, self.by_program, self.handed = '', False, False   # Claude Code's file of this conversation; a program wrote it, not you; you said it in another window, see projects.py
+        self.transcript, self.by_program, self.handed, self.damaged = '', False, False, False   # Claude Code's file of this conversation; a program wrote it, not you; you said it in another window, see projects.py
         self.beside = False   # you spoke, but somebody or something else was heard in it, too: then `yours` is False
         self.room, self.lines, self.add = 0, None, []   # letters left; the memory, once it was read; what a part wants Claude to know about this message in any case
 

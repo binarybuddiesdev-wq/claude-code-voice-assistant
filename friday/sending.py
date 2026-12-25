@@ -135,7 +135,7 @@ class Sending:
 
     def keep_words(self, stopped):
         """It may well have been you: your words stay in Claude Code's box, and only your Enter sends them. One sign that is written there ends the recording, and Claude Code leaves the words where they are.
-        'kept' only when that was seen on the screen; 'over' when the recording ended without words; else '', and it is thrown away as always. Nothing here can send anything."""
+        'kept' only when that was seen on the screen; 'over' when the recording ended without them; '' when nothing was tried, and it is thrown away as always. Nothing here can send anything."""
         chat = self.conversation
         if self.private or stopped or not (chat.called and chat.yours) or self.config['group']:
             return ''
@@ -144,8 +144,9 @@ class Sending:
             return ''
         claude, = claude
         mark, goes_on = box.keep(claude), self.records_now()
-        if goes_on is not False:   # Escape ends it, as if nothing had been tried
-            return ''
+        if goes_on is not False:   # thrown away after all. Seconds have passed, so it looks again for the window and for a question
+            self.cancel_recording()
+            return 'over'
         if mark:
             self.kept = claude, mark
         return 'kept' if mark else 'over'

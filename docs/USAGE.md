@@ -29,8 +29,8 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
   is still working, then after 5, 10 and 15 more minutes, in different words each time. `friday updates off` stops both.
 - **"How far are you?"** (or "what are you doing?", "ఎంతవరకు వచ్చింది?") while Claude works: you hear at once for how long, what it is doing, and what it said last. Claude is not asked, so the work goes on.
 - **"Good morning"** (between four and two): what was finished on the last day you worked, today's reminders, and what is still open.
-- **Your own commands:** "ship it" = "run the tests, then show me the changes". Add them on the People page, or with `friday command "ship it" "run the tests, then show me the changes"` in a terminal of your own. Say or type only these words. They allow nothing: Claude Code asks as always.
-  Two to five words, and none that could be an answer, such as "go ahead". Claude cannot add one.
+- **Your own commands:** "ship it" = "run the tests, then show me the changes". Add and remove them on the People page. Say or type only these words. They allow nothing: Claude Code asks as always.
+  Two to five words, and none that could be an answer, such as "go ahead". No `friday` command can add one, because Claude can run those, too; `friday commands` lists them.
 - **Another project:** "tell the shop project to run the tests" or "shop project లో tests run చేయి". The message goes to the Claude Code window in which the folder `shop` is open, also behind other windows. Say the whole name of the folder with "project" behind it, at the beginning. It is sent only when exactly one window has it open,
   no question is open there and its input box is empty; otherwise you hear that it did not work, and nothing was sent. The assistant knows a window after you have sent a message in it once.
 - A single low tone means nothing was sent; `friday status` says why.
@@ -145,7 +145,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday follow-up 20` | How many seconds it listens for you after an answer (5 to 30) |
 | `friday key on` / `off` / `"Ctrl+Alt+T"` | A key that makes it listen, beside the name |
-| `friday command` / `friday command "ship it" "run the tests"` | Your own short commands; `--forget "ship it"` removes one |
+| `friday commands` | Lists your own short commands. Add them on the People page |
 | `friday report` | What helps to find a fault, without anything private |
 | `friday replies voice` / `always` / `never` | When to speak |
 | `friday heard` | Words that speech-to-text gets wrong for you |

@@ -381,7 +381,9 @@ class NotCertain(unittest.TestCase):
         for patch in (mock.patch.object(listener.stt, 'ready', return_value=False), mock.patch.object(sending, 'in_background'), mock.patch.object(sending.recording, 'programs', return_value={5})):
             patch.start()
             self.addCleanup(patch.stop)
-        self.window.claude_above.return_value, self.window.belongs_to.return_value = 42, True
+        self.window.claude_above.return_value, self.window.belongs_to.return_value, self.asked = 42, True, []
+
+    asked = ()
 
     def refuse(self, mark='m' * 64, goes_on=False, **more):
         it = listener.Listener.__new__(listener.Listener)
@@ -390,7 +392,7 @@ class NotCertain(unittest.TestCase):
         chat.called_again.return_value = False
         it.conversation, it.private, it.missed, it.recorded, it.config, it.kept = chat, more.get('private', False), [], True, {**state.DEFAULTS, 'group': more.get('group', False)}, None
         looks = iter([True, goes_on])
-        it.records_by_now, it.records_now, it.details, it.asked_meanwhile = lambda: next(looks), lambda: next(looks, goes_on), lambda: '', lambda: more.get('question_later', False) and it.recorded
+        it.records_by_now, it.records_now, it.details, it.asked_meanwhile = lambda: next(looks, goes_on), lambda: next(looks, goes_on), lambda: '', lambda: bool(self.asked)
         it.target, it.refused = self.window.claude_window.return_value, mock.Mock()
         self.box.keep.return_value = mark
         it.end(True, False)
@@ -416,6 +418,16 @@ class NotCertain(unittest.TestCase):
         self.refuse(mark='', goes_on=False)                                # it ended, but the words are not there
         self.window.press.assert_not_called()                              # Escape would stop Claude's work now
         self.assertEqual(said(), ['not_known'])
+
+    def test_a_question_or_another_window_that_came_meanwhile_gets_no_escape(self):
+        """Looking at the screen takes seconds."""
+        self.box.keep.side_effect = lambda _: self.asked.append(1) or ''
+        self.refuse(goes_on=True)
+        self.window.press.assert_not_called()
+        self.box.keep.side_effect = lambda _: setattr(self.window.claude_window, 'return_value', 99) or ''
+        self.window.touched.return_value = True                            # you are typing there
+        self.refuse(goes_on=True)
+        self.window.press.assert_not_called()
 
     def test_only_after_your_own_call(self):
         for more in ({'yours': False, 'call_voice': 0.1}, {'called': False}, {'group': True}):

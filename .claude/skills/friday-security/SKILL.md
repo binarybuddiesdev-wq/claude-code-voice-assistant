@@ -103,6 +103,7 @@ with at least five other ways to the same end; only the old example failing now 
 - **At the same moment:** a script with `claude -p` (`CLAUDE_CODE_ENTRYPOINT=sdk-cli`), a second window or a message of a program, just when a spoken message is on its way: who takes its mark?
 - **Your off against its own:** when a part turns the assistant off and on again by itself, can the user's off in between be told from its own? A mark that it writes back afterwards wipes the user's away, and a command that cannot run at that moment must still count (both stood in the first version of the update).
 - **Time:** off, pause or a permission question in each gap: before the key, between two keys, while it starts, while it stops. Two programs that write the same file.
+- **What stands for something else:** the number of a program that Windows has given to another one since; an environment variable as proof of who calls; what the screen shows instead of what arrived; a look at the window from some seconds ago.
 - **The page:** `<b id=x>`, `" on="`, `${1}` in every value it shows; a value of the wrong type or length to every method; what it says when a change was refused.
 - **Failing:** each `except`, `suppress`, `or` and usual value on the way. For who, allowed, private and off it must end in "no".
   Also a full disk (`write_atomic` raises) and a file that is gone in the middle of a change: "gone" must not look like "nothing chosen".

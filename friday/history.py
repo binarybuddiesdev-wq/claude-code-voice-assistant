@@ -22,7 +22,7 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'said how far the work is', 'answered', 'Told how far it is', 'You asked while Claude was working. The work went on.'),
     (r'told what was finished last', 'answered', 'Good morning', 'What was finished, today’s reminders, and what is still open.'),
     (r'passed your message on', 'sent', 'Passed on', 'You named another project, so its window got the message.'),
-    (r'(a project was named that is|your message could not be passed on|could not write into the other window)', 'ignored', 'Not passed on', 'The window of that project was not clear, or not ready.'),
+    (r'(a project was named that is|your message did not arrive whole|your message could not be passed on|could not write into the other window)', 'ignored', 'Not passed on', 'The window of that project was not clear, or not ready.'),
     (r'that was not a voice I know', 'ignored', 'Not sent', 'The voice did not match anyone I listen to. Was it you? Then tell me on the Help page, within ten minutes.'),
     (r'(\d+) people spoke in this message', 'learned', 'Several people spoke', lambda found: f'I told Claude who said what: {found[1]} people.'),
     (r'voice .+, not known: ([\d.]+) s', 'learned', 'A voice I do not know', lambda found: f'{found[1]} seconds in your message. Were you alone? Then tell Claude.'),

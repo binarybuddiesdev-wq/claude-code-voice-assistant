@@ -105,7 +105,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `small_talk.py`, `sorting.py` | The second conversation, for all that is not about the project; what it learned about what belongs where |
 | `box.py` | Claude Code's input box: empties it after a message that was not passed on; leaves words there that wait for your Enter; reads whether it is empty |
 | `own_commands.py`, `how_far.py`, `morning.py` | Your own short commands; the answer to "how far are you?", read from Claude Code's file of the conversation; what "good morning" brings along |
-| `projects.py` | Which project is open in which window, and a message for another one of them. The program `projects` writes it there: one letter first to see that the box is empty, Enter only when all the words are seen. Its mark in `handed` tells the hook there that they are yours |
+| `projects.py` | Which project is open in which window, and a message for another one of them. The program `projects` writes it there: one letter first to see that the box is empty, Enter only when all the words are seen. Its mark in `handed` tells the hook there that they are yours, and lets it refuse them when letters were lost on the way |
 | `report.py` | The report of a problem: names from fixed lists and numbers, never a line of the log |
 | `words.py` | Short texts: cleaned, read without disguises (`bare`), and compared by their words, also in another form or another script |
 | `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |

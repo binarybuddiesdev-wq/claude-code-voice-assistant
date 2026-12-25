@@ -1,9 +1,8 @@
 """Short commands that you made yourself: "ship it" = "run the tests, then show me the changes". Said or typed alone, Claude is told what you mean by it. Standard library only.
 
-Only you add one, on the People page or in a terminal of your own: Claude reads pages and files, and an order that one of those could leave here would come back again and again. A command allows
+Only the window adds or removes one, on its People page, and no `friday` command does: Claude reads pages and files, and an order that one of those could leave here would come back again and again. A command allows
 nothing: whatever Claude Code asks before it does something, it still asks."""
 import json
-import os
 
 from friday.languages import command_in, plain
 from friday.private import permits, tells_a_secret
@@ -81,11 +80,6 @@ def forget(said):
         if gone:
             _save(known)
     return bool(gone)
-
-
-def from_claude():
-    """Whether a Claude runs this, and not you."""
-    return bool(os.environ.get('CLAUDECODE') or os.environ.get('CLAUDE_CODE_ENTRYPOINT'))
 
 
 def _by_sound(one, other):

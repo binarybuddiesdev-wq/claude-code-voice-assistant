@@ -51,6 +51,8 @@ user32.GetAsyncKeyState.restype = ctypes.c_ushort
 kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.Process32FirstW.argtypes = kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Process)]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE, *[ctypes.POINTER(ctypes.c_uint64)] * 4]
 
 
 def system_program(name):
@@ -70,6 +72,16 @@ def processes():
         more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     kernel32.CloseHandle(snapshot)
     return found
+
+
+def born(pid):
+    """When this program was started, as Windows counts, or 0 when that is not known. Windows gives the number of a closed program to another one, so only both together name one."""
+    handle, times = kernel32.OpenProcess(0x1000, False, pid), [ctypes.c_uint64() for _ in range(4)]   # it may only ask, not touch
+    if not handle:
+        return 0
+    known = kernel32.GetProcessTimes(handle, *map(ctypes.byref, times))
+    kernel32.CloseHandle(handle)
+    return times[0].value if known else 0
 
 
 def hosts_claude(window_pid, found):
