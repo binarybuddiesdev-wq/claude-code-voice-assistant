@@ -2,7 +2,11 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a pause that lasts, and a new icon
+## After 0.9 beta: trying the name
+
+- **`friday test` sends nothing, also while the assistant is on.** It had promised that, but the assistant in the background heard the same name, woke up, and could send what you said to Claude Code. Now it pauses for these 30 seconds.
+
+## After 0.9 beta: a pause that lasts, and a new icon (`d60a287`)
 
 - **Your pause stays until you end it.** It was lost, and the microphone open again, when the assistant crashed and was started once more, when you signed in to Windows again, or when a recording of a name or a voice was over.
 - **Fewer files can be looked at with a spoken yes.** Many more files that are known for a login need the keyboard now. Outside the project a spoken yes is only for folders and for files that are written to be read (text, source, pictures, documents, logs), and never for hidden folders and those where programs keep their own.

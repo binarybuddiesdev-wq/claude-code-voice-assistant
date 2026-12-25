@@ -289,7 +289,7 @@ def test():
     wake = listen_for_names(SENSITIVITY[config['sensitivity']])
     tell(f'Say "{settings.names(config)}" and other sentences for 30 seconds. Nothing is sent.')
     loudest, count, nearest = 0.0, 0, 9.0
-    with microphone(blocks):
+    with not_listening(), microphone(blocks):
         for _ in range(300):
             block = blocks.get(timeout=5)
             loudest = max(loudest, float(abs(block).max()))

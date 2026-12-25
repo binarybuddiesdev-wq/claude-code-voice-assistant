@@ -94,6 +94,19 @@ class AName(unittest.TestCase):
             self.assertEqual(None if audio is None else round(len(audio) / 16000, 1), seconds)
 
 
+class TryingTheName(unittest.TestCase):
+    def test_the_assistant_does_not_wake_up_meanwhile(self):
+        """It says that nothing is sent. The assistant in the background hears the same name, and would open Claude Code and send what you say."""
+        paused, told = [], []
+        wake = mock.Mock(threshold=0.5, closest=0.9, heard_in=mock.Mock(side_effect=lambda block: paused.append(state.PAUSED.exists())))
+        self.addCleanup(state.PAUSED.unlink, missing_ok=True)
+        with hears(*(True,) * 300)[0], mock.patch('friday.outside.wake.listen_for_names', return_value=wake), mock.patch.object(teaching, 'tell', told.append):
+            teaching.test()
+        self.assertEqual((len(paused), all(paused)), (300, True))
+        self.assertFalse(state.PAUSED.exists())
+        self.assertIn('Nothing is sent', told[0])
+
+
 class AVoice(unittest.TestCase):
     OLD, NEW = np.ones((2, 3)), np.full((3, 3), 2.0)
 
