@@ -112,7 +112,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday answers` | Learn your yes and no for small permission questions |
 | `friday sarvam-key` | Save a [Sarvam](https://www.sarvam.ai) key for the Telugu voices kavitha, pooja and tarun |
 | `friday me` | Learn your voice (20 seconds, alone, in a quiet place) |
-| `friday friend "Ravi"` / `friday forget "Ravi"` | Add or remove the voice of a friend |
+| `friday friend "Ravi"` / `friday forget "Ravi"` | Add or remove the voice of a friend. "Me" is no name for a friend |
 | `friday listen me` / `friends` / `everyone` | Whose voice counts |
 | `friday group on` / `off` | Several people talk to it together, and Claude is told who said what (downloads 290 MB once, for the words of each) |
 | `friday language telugu` | Also english, hindi, tamil, kannada |

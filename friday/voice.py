@@ -221,8 +221,11 @@ def phrase(text, config):
     """A fixed sentence, kept after the first time so that it plays at once and without internet."""
     file = _phrase_file(text, config)
     if file.exists():
-        file.touch()
-        return np.load(file)
+        try:
+            file.touch()
+            return np.load(file)
+        except (OSError, ValueError, EOFError) as error:   # the computer stopped while it was written; without this the sentence would stay silent for good
+            state.log(f'a kept sentence was damaged and is made again: {type(error).__name__}')
     if config['local_voice'] and not lively.is_one(config['voice']):
         return np.concatenate(list(synthesize(text, config)))
     try:

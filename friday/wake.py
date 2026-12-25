@@ -8,6 +8,7 @@ import os
 import re
 import threading
 from collections import deque
+from functools import lru_cache
 
 import numpy as np
 import onnxruntime
@@ -78,25 +79,28 @@ class Matcher:
         self.reset()
 
     def reset(self):
-        self.cost = np.full(len(self.template) + 1, np.inf)
-        self.steps, self.lengths = np.zeros(len(self.template) + 1), np.zeros(len(self.template) + 1, dtype=int)
-        self.cost[0] = 0
+        size = len(self.template)   # plain lists: numbers taken one by one out of an array cost three times as long
+        self.cost, self.steps, self.lengths = [0.0] + [np.inf] * size, [0] * (size + 1), [0] * (size + 1)
 
     def distance(self, vector):
-        step = 1 - self.template @ vector
-        cost, steps, lengths = np.full_like(self.cost, np.inf), np.zeros_like(self.steps), np.zeros_like(self.lengths)
-        cost[0] = 0
-        for i in range(1, len(cost)):
-            options = ((self.cost[i - 1], self.steps[i - 1], self.lengths[i - 1] + 1), (cost[i - 1], steps[i - 1], max(lengths[i - 1], 1)),
-                       (self.cost[i], self.steps[i], self.lengths[i] + 1))
-            best = min(options, key=lambda option: option[0])
-            cost[i], steps[i], lengths[i] = best[0] + step[i - 1], best[1] + 1, best[2]
+        cost, steps, lengths = [0.0], [0], [0]
+        for i, step in enumerate((1 - self.template @ vector).tolist(), 1):
+            best, taken, length = self.cost[i - 1], self.steps[i - 1], self.lengths[i - 1] + 1
+            if cost[-1] < best:
+                best, taken, length = cost[-1], steps[-1], max(lengths[-1], 1)
+            if self.cost[i] < best:
+                best, taken, length = self.cost[i], self.steps[i], self.lengths[i] + 1
+            cost.append(best + step)
+            steps.append(taken + 1)
+            lengths.append(length)
         self.cost, self.steps, self.lengths = cost, steps, lengths  # lengths: how many vectors the match covers
         return cost[-1] / max(steps[-1], 1)
 
 
+@lru_cache(1)
 def _background():
-    return np.load(MODELS / 'background.npz')
+    with np.load(MODELS / 'background.npz') as saved:
+        return {name: saved[name] for name in saved.files}
 
 
 def _unit(vectors, centre):
@@ -147,10 +151,14 @@ def matching(takes, wanted):
 
 def strictness(templates):
     """How close is close enough: stricter when ordinary speech comes near this wake word."""
+    return float(np.clip(min(_near_talk(template.tobytes(), template.dtype.str, template.shape) for template in templates) - MARGIN, STRICTEST, LOOSEST))
+
+
+@lru_cache(200)
+def _near_talk(content, kind, shape):
+    """Kept, because it takes a tenth of a second for each recording, and every changed setting loads the names again while nobody is listening."""
     background = _background()
-    vectors = _unit(background['vectors'], background['centre'])
-    nearest = min(_closest(template, vectors) for template in templates)
-    return float(np.clip(nearest - MARGIN, STRICTEST, LOOSEST))
+    return _closest(np.frombuffer(content, kind).reshape(shape), _unit(background['vectors'], background['centre']))
 
 
 def _saved(path):

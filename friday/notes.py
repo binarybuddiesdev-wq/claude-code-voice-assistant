@@ -22,6 +22,8 @@ NOTES = ('You only keep what you write down. Notes are short lines of their own 
 TALK_NOTE = '"📝 talk: yes" when their message had nothing to do with work or a project: such messages then go to their voice companion next time. '
 LOOK_BACK = 'Nothing has been noted for a while: look back over what they said in this conversation, too. '
 CODE = re.compile(r'^[^\S\n]*(```|~~~).*?(?:^[^\S\n]*\1|\Z)', re.MULTILINE | re.DOTALL)
+# Kinds of entries with words that you did not write: a file you named with @, one that changed, a CLAUDE.md of a folder.
+ATTACHED = re.compile(r'file|lines|directory|resource|pdf|nested_memory')
 PRINTED = re.compile(r'<(?:bash|local-command)-std(?:out|err)\b')   # what a command printed that you ran with "!" stands in a message of yours; from here on nothing is, because a page can have the closing tag in it, too
 BUILT_IN = 'user', 'likes', 'has', 'is', 'wants'   # words of nearly every note
 
@@ -37,22 +39,37 @@ def in_answer(message):
     return sorted(reversed(found[:MOST_NOTES]), key=lambda one: ORDER.index(one[0]))
 
 
+def _attached(entry):
+    """(is it yours, the words) of something that Claude Code put beside your message, or None when there is nothing of others in it."""
+    about = entry.get('attachment') or {}
+    if about.get('type') == 'queued_command':   # sent while Claude worked: by you, or by a program; when it does not say so, not by you
+        prompt = about.get('prompt')
+        return (about.get('origin') or {}).get('kind') == 'human' and not about.get('isMeta'), prompt if isinstance(prompt, str) else json.dumps(prompt, ensure_ascii=False)
+    return (False, json.dumps(about, ensure_ascii=False)) if ATTACHED.search(str(about.get('type'))) else None
+
+
 def _conversation(path):
     """(what was said by the user, what Claude read: files, pages, results of tools, messages of programs), from the end of the file that Claude Code writes."""
     said, read = [], []
     try:
         with open(path, 'rb') as file:
-            file.seek(max(0, os.path.getsize(path) - LOOK_AT))
-            lines = file.read().decode('utf-8', 'replace').splitlines()
+            begin = max(0, os.path.getsize(path) - LOOK_AT)
+            file.seek(begin)
+            lines = file.read().decode('utf-8', 'replace').split('\n')   # not splitlines: a page can have other signs in it that count as a new line there, and would fall out of the check
     except OSError:
         return '', None
+    if begin:   # cut off, so nobody knows whose words these are
+        read.append(lines.pop(0))
     for line in lines:
-        if '"type":"user"' not in line.replace('": "', '":"'):
+        if not re.search(r'"type": ?"(?:user|attachment)"', line):
             continue
         try:
             entry = json.loads(line)
-        except ValueError:   # the first one, cut off
+        except ValueError:   # not known whose, so not yours
+            read.append(line)
             continue
+        if attached := _attached(entry) if entry.get('type') == 'attachment' else None:
+            (said if attached[0] and not attached[1].lstrip().startswith(state.AUTOMATED) else read).append(attached[1])
         content = (entry.get('message') or {}).get('content') if entry.get('type') == 'user' else None
         yours = (entry.get('origin') or {}).get('kind', 'human') == 'human' and not entry.get('isMeta') and not entry.get('isCompactSummary')   # a summary also has words of files in it
         for part in [{'type': 'text', 'text': content}] if isinstance(content, str) else content or []:

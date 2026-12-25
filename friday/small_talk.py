@@ -133,8 +133,11 @@ def _claimed(file, by):
 
 def _tidy():
     for old in FOLDER.glob('*-*.*'):
-        if time.time() - old.stat().st_mtime > 2 * (ALL_SECONDS + LOOK_SECONDS):
-            state.patiently(old.unlink, missing_ok=True)
+        try:
+            if time.time() - old.stat().st_mtime > 2 * (ALL_SECONDS + LOOK_SECONDS):
+                state.remove(old)
+        except OSError:   # the program for the message before took it away at this moment
+            continue
 
 
 def plug_take(moment):

@@ -5,14 +5,14 @@ from pathlib import Path
 from friday.state import ROOT
 
 LOOK, OUTSIDE, SEARCH, EDIT, RUN = 'may_look', 'may_look_outside', 'may_search', 'may_edit', 'may_run'   # names of the spoken questions, see languages.py
-SECRET = re.compile(r'(^|[\s\\/._-])(env|secrets?|credentials?|passwords?|passwd|tokens?|(api|secret|private|access)?keys?|key4|logins|id_[a-z0-9]+|npmrc|pypirc|netrc|pgpass|htpasswd|tfstate|tfvars|'
+SECRET = re.compile(r'(^|[\s\\/._-])(env|secrets?|credentials?|creds?|kubeconfig|passwords?|passwd|tokens?|(api|secret|private|access)?keys?|key4|logins|id_[a-z0-9]+|npmrc|pypirc|netrc|pgpass|htpasswd|tfstate|tfvars|'
                     r'[a-z]*_history|service[_-]?account|cookies|wallet|login data)([\s\\/.:_-]|$)'
-                    r'|\.(pem|pfx|p12|key|kdbx|jks|keystore|ppk|ovpn|gpg|asc)$|[\\/](\.(ssh|aws|azure|gnupg|kube|docker|claude|friday-voice)|gcloud|\.config[\\/]gh)([\\/]|$)', re.IGNORECASE)
+                    r'|\.(pem|pfx|p12|p8|key|kdbx|jks|keystore|ppk|ovpn|gpg|asc)$|[\\/](\.(ssh|aws|azure|gnupg|kube|docker|claude|codex|gemini|friday-voice)|gcloud|\.config[\\/]gh)([\\/]|$)', re.IGNORECASE)
 # A change to one of these changes what later runs by itself.
 SETS_UP = re.compile(r'(^|[\\/])(\.git|\.gitattributes|\.gitmodules|\.gitconfig|\.claude|\.cursor|\.windsurf|\.[a-z]+rules|\.[a-z]+rc(\.\w+)*|\.(bash_)?profile|pyproject\.toml|setup\.(py|cfg)|tox\.ini|pytest\.ini|'
                      r'noxfile\.py|(site|user)customize\.py|conftest\.py|build\.rs|cargo\.toml|\.cargo|(agents|gemini|claude|skill)(\.\w+)?\.md|copilot-instructions\.md|[^\\/]*\.instructions\.md|(manage|tasks|fabfile|dodo|build|wsgi|asgi)\.py|(requirements|constraints)[^\\/]*\.txt|package\.swift|mix\.exs|(knexfile|webpack[^\\/]*)\.\w+|\.github|\.circleci|\.gitlab-ci\.yml|jenkinsfile|\.husky|'
                      r'\.pre-commit-config\.ya?ml|\.vscode|\.idea|\.devcontainer|\.mcp\.json|package\.json|\.pnpmfile\.cjs|pnpm-workspace\.yaml|(gnu)?makefile|justfile|taskfile\.ya?ml|rakefile|gemfile|'
-                     r'(gulp|grunt)file\.\w+|vagrantfile|dockerfile(\.\w+)?|(docker-)?compose(\.\w+)*\.ya?ml|gradlew|pom\.xml|cmakelists\.txt)([\\/]|$)'
+                     r'(gulp|grunt|jake)file(\.\w+)+|conf\.py|build\.zig|vagrantfile|dockerfile(\.\w+)?|(docker-)?compose(\.\w+)*\.ya?ml|gradlew|pom\.xml|cmakelists\.txt)([\\/]|$)'
                      r'|\.(cmd|bat|ps1|psm1|vbs|vbe|jse|wsf|wsh|hta|sh|exe|com|msi|dll|pyd|pyw|pth|reg|lnk|url|scr|[a-z]*proj|props|targets|gradle(\.kts)?|mk|cmake)$|\.(config|conf|setup)(\.\w+)+$', re.IGNORECASE)
 # Only what is written to be read or worked on. Everything else, such as .yml, .toml, .json, .jar or no ending at all, may be a setting of a tool or a program.
 SOURCE = re.compile(r'\.(py|[cm]?[jt]sx?|css|s[ac]ss|less|html?|vue|svelte|astro|mdx?|rst|txt|tex|csv|tsv|sql|graphql|proto|java|kt|scala|groovy|go|rs|c|h|cc|cpp|hpp|cs|fs|vb|swift|m|mm|rb|php|pl|lua|r|jl|'

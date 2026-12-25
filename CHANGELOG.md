@@ -2,7 +2,34 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta
+## After 0.9 beta: a review of the whole program
+
+Every fault here was reproduced first, and has a test now.
+
+**Safer**
+- A web page or a file that Claude read could get a note about you past the check, with a sign in it that looks like the end of a line. Files that you name with `@` were not looked at in that check either. Both count as read now, and so does
+  every part of the conversation that cannot be understood.
+- A friend saved under a name such as "me!" took the place of your own voice. Such names are refused, and a file with one is left out.
+- With a broken letter in it, a whole message of yours could get into the log. Now the log gets only the kind of the fault.
+- Login files of other programs (`.codex`, `.gemini`, `kubeconfig`, `.p8` keys) and more files that run by themselves (`conf.py`, `build.zig`, every `gulpfile`) need the keyboard, not a spoken yes.
+- Notes about how you talk that are written in look-alike letters are checked like the others.
+
+**Fixed**
+- After "go to sleep" and the like, a fault while the input box was emptied could pass the words on to Claude after all.
+- A message with half a smiley in it, left over where a text was cut, was not understood.
+- Of two sentences that were to be spoken at the same moment, one could get lost.
+- A file that was in use for a moment could keep the assistant from starting.
+- A fixed sentence whose kept sound was damaged stayed silent for good. It is made again.
+- One damaged file made a whole backup useless, and a damaged list of names stopped `friday restore`. Now a damaged file is left out and named, and restoring works.
+- With damaged settings of Claude Code, `friday off` and `friday uninstall` ended with an error in the middle. They do the rest and say what is left.
+- A reminder with an impossible time stopped all reminders, and a damaged log stopped `friday status`.
+
+**Quicker**
+- Comparing the sound with the name takes a fifth of the time (0.06 instead of 0.29 milliseconds, twelve times a second).
+- After a changed setting the assistant was deaf for about a quarter of a second while it loaded the names again. Now that is hardly anything.
+- The open window reads the log and the facts about you only when they changed: with 200 facts 1 instead of 28 milliseconds for each look, twice a second.
+
+## After 0.9 beta: connected at once (`79cec53`)
 
 **New**
 - **Connected at once.** The installer connects the assistant to the Claude Code that you use already, before it asks anything, and says whether that one is signed in. No second sign-in, and open windows need no restart.

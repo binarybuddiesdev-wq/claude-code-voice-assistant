@@ -98,6 +98,7 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'(a reminder could not be noted|the small talk failed)', 'ignored', 'That did not work', 'I asked you to say it again.'),
     (r'the part "', 'ignored', 'A fault in one of my parts', 'The others went on. The answer is not affected.'),
     (r'the memory failed', 'ignored', 'A fault in the memory', 'This talk may not be remembered. The answer is not affected.'),
+    (r'left out \d+ voice', 'ignored', 'Left out a voice', 'A friend was saved under a name that means you. Teach it again with the real name.'),
     (r'left out a note', 'ignored', 'Left out a note', 'It came from something Claude had read, not from you.'),
     (r'learned (a little more|from the way)', 'learned', 'Learned a little', 'From a message that was certainly yours.'),
 )
@@ -109,17 +110,25 @@ def today_counts(lines):
     return [sum(line.startswith(start) for line in today) for start in ('woke up (', ('that was not a voice I know', 'you called, but I heard no message'), 'something sounded like my name, but not')]
 
 
+_kept = None, [], {}   # what the log files looked like, their lines, and the histories made of them: the page asks every three seconds, and mostly nothing is new
+
+
 def _log():
-    lines = []
-    for file in (state.LOG.with_suffix('.old.log'), state.LOG):
-        if file.exists():
-            lines += file.read_text(encoding='utf-8', errors='replace').splitlines()
-    return lines
+    """All three together, because the page asks for two things at the same time."""
+    global _kept
+    files = [file for file in (state.LOG.with_suffix('.old.log'), state.LOG) if file.exists()]
+    looks = [(file, file.stat().st_size, file.stat().st_mtime_ns) for file in files]
+    kept = _kept
+    if kept[0] != looks:
+        kept = _kept = looks, [line for file in files for line in file.read_text(encoding='utf-8', errors='replace').splitlines()], {}
+    return kept
 
 
 def history(most=150):
     """Read from the log, which says what was done with each sound, but never the words."""
-    found, lines = [], _log()
+    found, (_, lines, made) = [], _log()
+    if most in made:
+        return made[most]
     for line in reversed(lines):
         for pattern, kind, title, words in EVENTS:
             if match := re.match(pattern, line[20:]):
@@ -127,6 +136,7 @@ def history(most=150):
                 break
         if len(found) == most:
             break
+    made[most] = found
     return found
 
 
@@ -223,7 +233,7 @@ class Asked:
         self._app._look_again()
 
     def counts(self):
-        return today_counts(_log())
+        return today_counts(_log()[1])
 
     # The day
 

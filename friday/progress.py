@@ -56,5 +56,5 @@ class Progress:
             new = file.read()
         new = new[:new.rfind(b'\n') + 1]
         self.places[name] = started['at'], place + len(new)
-        found = [news_in(line) for line in new.decode('utf-8', 'replace').splitlines()]
+        found = [news_in(line) for line in new.decode('utf-8', 'replace').split('\n')]   # a line can have other signs in it that splitlines takes for its end
         return next((text for text in reversed(found) if text), None)

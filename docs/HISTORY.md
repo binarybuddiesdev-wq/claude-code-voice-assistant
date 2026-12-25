@@ -67,6 +67,9 @@
     a trial with made-up voices fading into noise it did not happen. So the check stays as strict as it was; such a message is answered without anything personal, and the log now has numbers to find the cause.
     Teaching it that such a voice is yours was not done: another person would then slowly count as you.
 29. **A number.** 0.9 beta: complete, but not yet tried on a second computer, with other voices, or with several real people in group mode. 1.0 comes after that. (tag `v0.9-beta`)
+30. **A third review of everything.** Each suspicion was tried in a copy before anything was changed, and the new tests were run against the old program, too: they fail there. The worst was one sign. Python's `splitlines` also ends a line at
+    signs that a web page can hold (U+2028), so a page could cut its own words out of the conversation that the check for planted notes looks at. Left as they are: Python needs 0.04 of the 0.14 seconds that the hook takes, and loading its own files
+    the rest; the check for speech (2 milliseconds for 100 of sound) is the model's own work.
 
 ## Tried and dropped
 

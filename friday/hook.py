@@ -98,7 +98,10 @@ def keep_from_claude(why, prompt):
     """This message does not reach Claude Code, and its work goes on. It would put the text back into its input box, so that is emptied."""
     name = state.load_config()['wake_phrase']
     print(json.dumps({'decision': 'block', 'reason': f'{name}: {why}', 'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'suppressOriginalPrompt': True}}, ensure_ascii=False))
-    box.clean_up(window.claude_above(os.getppid()), prompt)
+    try:
+        box.clean_up(window.claude_above(os.getppid()), prompt)
+    except Exception as error:   # one more word after the answer above would make it unreadable, and Claude Code would get the message after all
+        state.log(f'could not empty the input box: {error!r}')
 
 
 def obey(command, who, data):
@@ -186,8 +189,11 @@ def finish(data, answered=False):
     """Clears the marks of a turn, and what you asked when no answer came. Returns (was it a spoken one, seconds it took if you typed it)."""
     busy, spoken = state.session_file(state.BUSY, data), turn_file(data).exists()
     typed_for = 0
-    if busy.exists() and busy.read_text(encoding='utf-8') == 'yours':
-        typed_for = time.time() - busy.stat().st_mtime
+    try:
+        if state.patiently(busy.read_text, encoding='utf-8') == 'yours':
+            typed_for = time.time() - busy.stat().st_mtime
+    except FileNotFoundError:   # no work was going on, or it was tidied up at this moment
+        pass
     for mark in (busy, turn_file(data), state.session_file(state.ASKING, data)):
         state.remove(mark)
     if spoken:
@@ -259,10 +265,15 @@ def on_shown(data):
 EVENTS = {'prompt': on_prompt, 'stop': on_stop, 'failed': on_failed, 'interrupted': finish, 'ask': on_ask, 'shown': on_shown}
 
 
+def writable(value):
+    """Half of a sign such as a smiley, left over where a text was cut, can be written to no file, and the whole message would fail."""
+    return value.encode('utf-8', 'replace').decode('utf-8') if isinstance(value, str) else value
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding='utf-8')
-        data = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+        data = {name: writable(value) for name, value in json.loads(sys.stdin.buffer.read().decode('utf-8', 'replace')).items()}
         if not state.is_running():
             if state.WANTED.exists() and sys.argv[1] == 'prompt':   # it stopped by accident
                 state.log('was not running any more; started again')

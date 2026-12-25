@@ -42,6 +42,7 @@ Decide for each error which kind it is, before you write `except`:
 
 - Think of the whole way: when the hook stopped because of an error, Claude was told nothing, and a friend's words looked like typed ones.
 - Write an error down once, where it is dealt with, without the user's words, names or keys. `tests/test_rules.py` refuses an `except Exception` that forgets the error.
+- After the hook has printed its answer, nothing may fail: a second answer behind it makes both unreadable, and Claude gets what was to be held back.
 - "Not there" and "cannot be read" are two things: a new user has no voice saved, a damaged file is a fault.
 
 ## What people have saved

@@ -1,7 +1,7 @@
 """Words that speech-to-text often gets wrong for you, and what you really said. Claude adds them when you correct it. Standard library only."""
 import json
 
-from friday.state import HOME, before_change, one_at_a_time, write_atomic
+from friday.state import HOME, before_change, one_at_a_time, patiently, write_atomic
 from friday.words import clean, newest
 
 FILE = HOME / 'misheard.json'
@@ -18,7 +18,7 @@ NEVER = frozenset('yes no not don\'t dont do stop cancel ok okay allow deny à°…à
 def words():
     """Cleaned again here, because they are given to Claude and somebody else may have written the file."""
     try:
-        known = json.loads(FILE.read_text(encoding='utf-8-sig'))
+        known = json.loads(patiently(FILE.read_text, encoding='utf-8-sig'))
     except (OSError, ValueError):
         return {}
     known = known if isinstance(known, dict) else {}

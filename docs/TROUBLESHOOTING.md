@@ -42,6 +42,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | It cuts you off | Go on talking: it notices and waits longer from then on. If that is not enough: `friday silence 5`, or `friday smart-end off` |
 | It answers in writing but not aloud | `friday replies voice`; it speaks only when *you* spoke. `friday test` checks the wake name, `friday say "hello"` the voice |
 | `is damaged and was left out` | Something the assistant had learned by itself could not be read; it learns it again. For a friend's name: `friday friend "Ravi"` once more |
+| `is damaged and is left out of the backup` | The rest is in the backup. Learn that one again: `friday me`, `friday name "Jarvis" --again` or `friday friend "Ravi"`, then make another backup |
+| `left out 1 voice of a friend whose name would make it yours` | A friend was saved as "me". Teach that voice again with the friend's real name |
 | "My settings file was damaged" | The last good settings are back. The damaged file is kept beside them in `%USERPROFILE%\.friday-voice`, with `damaged` in its name |
 | `these settings have a value that is not possible` | A setting was changed by hand to something that does not exist. The assistant uses the usual value, and for private mode, the voice on this computer and answers by voice the careful one; choose again in the app |
 | In group mode it takes two people for one, or one for two | Sit closer to the microphone, one after the other. Teach it the voices that are often there: `friday friend "Ravi"`. The log says how many it found |
@@ -79,5 +81,5 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | You called, it took your message, but no answer comes | Claude is still busy. `friday status` shows "sent" when your message arrived, and "asked it to read your message now" when it was waiting. Needs Claude Code 2.1.275 or newer |
 | Space does not record while the assistant is off | It works as you had set it before. Type `/voice hold` in Claude Code (hold Space, speak, let go, press Enter); the assistant remembers it. In private mode it stays closed |
 | `friday check` says that Claude Code is not connected | `friday off`, then `friday on`: it connects itself again |
-| `Its settings file cannot be read` | Claude Code's own settings are damaged, and the assistant leaves them alone. See the next row |
+| `Its settings file cannot be read` | Claude Code's own settings are damaged, and the assistant leaves them alone. `friday off` and `friday uninstall` say so, too, and do the rest. See the next row |
 | Claude Code complains about its settings | Backups are in `%USERPROFILE%\.friday-voice\backup`; copy the newest good one to `%USERPROFILE%\.claude\settings.json` |

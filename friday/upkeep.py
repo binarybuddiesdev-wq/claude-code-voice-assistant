@@ -29,6 +29,15 @@ def connect_again():
         print(f'Claude Code is not connected: {SETTINGS_DAMAGED}')
 
 
+def give_space_back():
+    """Your own voice setting of Claude Code. Its settings being damaged must not look as if the assistant could not be turned off."""
+    try:
+        claude_settings.follow_voice(False, state.load_config()['private'])
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as error:
+        state.log(f'could not give the Space key back: {type(error).__name__}')
+        print(f'The Space key of Claude Code is not your own again: {SETTINGS_DAMAGED}')
+
+
 def on():
     from friday.wake import TEMPLATES
     if not TEMPLATES.exists():
@@ -59,7 +68,7 @@ def on():
 def off():
     if not state.is_running():
         state.WANTED.unlink(missing_ok=True)
-        claude_settings.follow_voice(False, state.load_config()['private'])   # it may have been stopped from outside
+        give_space_back()   # it may have been stopped from outside
         print(f'{identity.app_name()} is off.')
         return
     state.WANTED.unlink(missing_ok=True)
@@ -79,7 +88,7 @@ def status():
     print(f'{identity.app_name(config)}: {mode}\nVersion: {state.VERSION}\nWake phrase: {state.names(config)} ({config["sensitivity"]} sensitivity)\nLanguage: {config["language"].title()}\nVoice: {config["voice"]}\n'
           f'Listens to: {listens_to()}\nStarts with Windows: {"yes" if startup.enabled() else "no"}\nPrivate mode: {"on" if config["private"] else "off"}\nSpeaks replies: {config["speak_replies"]}\nSettings: {state.CONFIG}')
     if state.LOG.exists():
-        print('Recent:', *state.LOG.read_text(encoding='utf-8').splitlines()[-5:], sep='\n  ')
+        print('Recent:', *state.LOG.read_text(encoding='utf-8', errors='replace').splitlines()[-5:], sep='\n  ')
 
 
 def check(as_json=False):
@@ -198,6 +207,8 @@ def _save_backup(folder):
     folder = Path(folder).expanduser().resolve()
     if not folder.is_dir():
         sys.exit(f'There is no folder {folder}')
+    if left_out := backup.damaged():
+        print(f'Damaged, so not in the backup: {", ".join(left_out)}')
     try:
         target, count = backup.save(folder, _password('A password for the file (stays invisible): ', 'Once more: '))
     except backup.Wrong as error:
@@ -226,10 +237,15 @@ def uninstall():
     except SystemExit as problem:   # the rest is taken out all the same
         print(problem)
     startup.disable()
-    claude_settings.uninstall()
+    connected = False
+    try:
+        claude_settings.uninstall()
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as error:
+        state.log(f'could not take the assistant out of Claude Code: {type(error).__name__}')
+        connected = True
     shim.remove()
     identity.forget_start_menu()
-    print(f'Removed from Claude Code. You can delete {state.ROOT} and {state.HOME} yourself.')
+    print(f'I am still in the settings of Claude Code. {SETTINGS_DAMAGED} Until then keep {state.ROOT}.' if connected else f'Removed from Claude Code. You can delete {state.ROOT} and {state.HOME} yourself.')
     if state.is_running():
         sys.exit('But I still run in the background. Sign out of Windows once, that ends me for good.')
 

@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timedelta
 
 from friday.private import without_private
-from friday.state import HOME, before_change, one_at_a_time, write_atomic
+from friday.state import HOME, before_change, one_at_a_time, patiently, write_atomic
 from friday.words import clean
 
 FILE, LAST = HOME / 'reminders.json', HOME / 'reminder-last.json'
@@ -18,11 +18,11 @@ SNOOZE, SNOOZE_WITHIN = 10, 12 * 3600    # minutes; seconds after it was said in
 def waiting():
     """[(when, text, how often)], the next one first. Checked again here, because somebody else may have written the file."""
     try:
-        known = json.loads(FILE.read_text(encoding='utf-8-sig'))
+        known = json.loads(patiently(FILE.read_text, encoding='utf-8-sig'))
     except (OSError, ValueError):
         return []
     good = [(one[0], _good(one[1]), one[2] if len(one) == 3 and one[2] in EVERY else '') for one in (known if isinstance(known, list) else [])
-            if isinstance(one, list) and len(one) in (2, 3) and type(one[0]) in (int, float) and isinstance(one[1], str)]
+            if isinstance(one, list) and len(one) in (2, 3) and type(one[0]) in (int, float) and 0 <= one[0] < 1e10 and isinstance(one[1], str)]   # a time that no calendar has would stop everybody who shows it
     return sorted(one for one in good if one[1])[:MOST + SPARE]
 
 

@@ -177,7 +177,7 @@ def friend(name):
     """Learns a friend's voice, so that they can talk to the assistant too."""
     from friday import speaker
     file = speaker.friend_file(name)
-    if not file or name.strip().lower() == 'me':
+    if not file:
         sys.exit('Give a name, for example: friday friend "Ravi"')
     if not speaker.VOICEPRINT.exists():
         sys.exit('I need to know your own voice first: friday me')

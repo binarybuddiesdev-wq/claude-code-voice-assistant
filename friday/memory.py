@@ -7,6 +7,7 @@ import time
 import unicodedata
 from collections import Counter
 from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 from friday import extras
@@ -114,7 +115,13 @@ def look_back(session, lines=None):
 # What it should always know: who you are, what you are working on, what you like
 
 def _good(fact):
-    fact = clean(tidy(unicodedata.normalize('NFKC', fact)), LONGEST_FACT) if isinstance(fact, str) else ''
+    return _checked(fact) if isinstance(fact, str) else ''
+
+
+@lru_cache(2 * MOST_FACTS)
+def _checked(fact):
+    """Kept, because the window looks at all facts twice a second: 28 milliseconds for 200 of them."""
+    fact = clean(tidy(unicodedata.normalize('NFKC', fact)), LONGEST_FACT)
     return fact if fact and not REFUSED.search(fact) and not tells_a_secret(fact) else ''
 
 

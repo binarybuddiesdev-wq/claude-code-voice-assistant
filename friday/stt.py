@@ -1,4 +1,5 @@
 """Private mode: speech becomes text on this computer, and only the parts spoken by a known voice are used."""
+import os
 import re
 import unicodedata
 
@@ -103,7 +104,7 @@ class Letters:
 class Transcriber:
     def __init__(self, language):
         options = onnxruntime.SessionOptions()
-        options.intra_op_num_threads = 6
+        options.intra_op_num_threads = min(6, os.cpu_count() or 6)   # more than the computer has only get in each other's way
         self.model = onnxruntime.InferenceSession(str(MODEL), options, providers=['CPUExecutionProvider'])
         lines = TOKENS.read_text(encoding='utf-8').split('\n')
         self.letters = Letters([line.rsplit(' ', 1)[0] for line in lines if line], language)

@@ -4,7 +4,7 @@ import re
 import numpy as np
 import sherpa_onnx
 
-from friday.state import FRIENDS, HOME
+from friday.state import FRIENDS, HOME, log
 from friday.wake import MODELS, RATE, SURE_WHEN_TINY, if_readable, write_arrays
 
 VOICEPRINT, LEARNED = HOME / 'voiceprint.npy', HOME / 'voiceprint-learned.npy'
@@ -33,6 +33,9 @@ STILL_YOU = 0.66         # what it takes to learn from a message
 # lower or higher tone 73 and 82 % were recognised instead of 0 and 36 %, and 1.2 % instead of 1.0 % of the strangers. Every tone has
 # to resemble the recording you made yourself, so that the memory cannot drift to somebody else.
 STILL_LIKE_THE_FIRST, SAME_TONE, MOST_TONES = 0.60, 0.88, 8
+
+# Not a friend's name, however it is written ("me!" becomes "me"): a voice with it would count as yours.
+YOU = 'me', 'the user', 'a group'
 
 
 def _unit(vector):
@@ -196,11 +199,14 @@ def _rows(path):
 
 def friend_file(name):
     safe = re.sub(r'[^\w -]', '', name).strip()
-    return FRIENDS / f'{safe}.npy' if safe else None
+    return FRIENDS / f'{safe}.npy' if safe and safe.lower() not in YOU else None
 
 
 def friends():
-    known = {path.stem: if_readable(_rows, path) for path in sorted(FRIENDS.glob('*.npy'))}
+    files = sorted(FRIENDS.glob('*.npy'))
+    if wrong := [path.stem for path in files if path.stem.lower() in YOU]:
+        log(f'left out {len(wrong)} voice of a friend whose name would make it yours')
+    known = {path.stem: if_readable(_rows, path) for path in files if path.stem.lower() not in YOU}
     return {name: prints for name, prints in known.items() if prints is not None}
 
 

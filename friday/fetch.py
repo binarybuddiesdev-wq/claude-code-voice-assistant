@@ -18,7 +18,7 @@ def fetch(source, fingerprint, folder, files, report=print):
         try:
             with urllib.request.urlopen(request, timeout=30) as answer:   # noqa: S310  the same
                 done = done if answer.status == 206 else 0   # otherwise it sends everything again from the beginning
-                size = done + int(answer.headers['Content-Length'])
+                size = done + int(answer.headers['Content-Length'] or 0)   # not every server says it; the fingerprint shows whether all is there
                 _save(answer, archive, 'ab' if done else 'wb')
             if archive.stat().st_size >= size:
                 break

@@ -1,4 +1,5 @@
 """Settings and small state files, kept per user in ~/.friday-voice. Standard library only: the hooks import it."""
+import itertools
 import json
 import os
 import re
@@ -35,6 +36,7 @@ FRIENDS = HOME / 'friends'
 ANSWERS = HOME / 'permission'   # one file for each question asked aloud, with your answer in it
 SPEAKING = HOME / 'speaking'   # touched all the time while any part of the assistant makes a sound
 
+QUEUED = itertools.count()   # Windows' clock can stand still for 15 milliseconds, so it alone does not make a name that nothing else has
 CLOCK = r'(?:[01]\d|2[0-3]):[0-5]\d'
 
 DEFAULTS = {
@@ -197,14 +199,14 @@ def write_atomic(path, text, lasting=False):
     """The old file or the new one, never half of one. `lasting` = also when the power goes out just now; for settings, as it takes longer."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'{path.name}.{os.getpid()}-{threading.get_ident()}.tmp')
-    with temporary.open('w', encoding='utf-8') as file:
-        file.write(text)
-        if lasting:
-            file.flush()
-            os.fsync(file.fileno())
     try:
+        with temporary.open('w', encoding='utf-8') as file:
+            file.write(text)
+            if lasting:
+                file.flush()
+                os.fsync(file.fileno())
         patiently(os.replace, temporary, path)
-    except OSError:
+    except (OSError, ValueError):   # the disk is full, or a letter that cannot be written
         temporary.unlink(missing_ok=True)
         raise
 
@@ -305,17 +307,18 @@ def forget_leftovers(running):
 
 
 def queue_speech(**item):
-    write_atomic(QUEUE / f'{time.time_ns()}.json', json.dumps(item, ensure_ascii=False))
+    write_atomic(QUEUE / f'{time.time_ns()}-{next(QUEUED):06}-{os.getpid()}.json', json.dumps(item, ensure_ascii=False))
 
 
 def log(message):
-    """Never raises: it is called where something already went wrong, and must not make that worse."""
+    """Never raises: it is called where something already went wrong, and must not make that worse. An error about letters carries the whole text with it, such as your message, so only its kind is kept."""
+    message = re.sub(r'(Unicode\w*Error)\(.*', r'\1', str(message), flags=re.DOTALL)
     try:
         HOME.mkdir(parents=True, exist_ok=True)
         if LOG.exists() and LOG.stat().st_size > 1_000_000:
             with suppress(OSError):   # another part is reading or writing it; next time
                 os.replace(LOG, LOG.with_suffix('.old.log'))
-        with LOG.open('a', encoding='utf-8') as file:
+        with LOG.open('a', encoding='utf-8', errors='replace') as file:
             file.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {message}\n')
     except OSError:
         pass

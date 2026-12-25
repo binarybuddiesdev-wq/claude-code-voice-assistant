@@ -4,11 +4,14 @@ import unicodedata
 
 from friday.words import clean
 
-PRIVATE = re.compile(
+_PRIVATE = (
     r'\w+://\S+|\bwww\.\S+|\b(?:[\w-]+\.)+(?:com|org|net|io|dev|app|in|co|ai|gov|edu|info|me|uk|us|cloud|xyz|tech|site|link|ly|to)[/:?]\S*|\S+@\S+'   # addresses
     r'|\b[A-Za-z]:[\\/]\S*|\S*\\\S*|(?<![\w.])~?/[\w.-]+/\S*'   # folders and files
     r'|\b(?=\w*\d)(?=\w*[A-Za-z])\w{16,}\b|\b(?:(?:sk|pk|rk)[-_]|gh[a-z]_|github_pat_|xox[a-z]-|AKIA|AIza)[\w-]{8,}|\beyJ[\w-]{6,}[\w.-]*'   # keys
     r'|\b(?!\d{4}-\d\d-\d\d(?![\d-]))\d[\d -]{6,}\d\b|[`*_#]')   # long numbers, but not a date, and signs that are only for the eye
+PRIVATE = re.compile(_PRIVATE)
+# The same for a text without \ and @. Looking for those two takes a tenth of a second in 4,000 letters without a space, and there is nothing to find.
+_NEITHER = re.compile(_PRIVATE.replace(r'|\S+@\S+', '').replace(r'|\S*\\\S*', ''))
 _NOT_LETTER, _NOR_LETTER = r'(?<![^\W_])', r'(?![^\W_])'
 # The names of secrets that people say aloud, and those that programmers also talk about when no secret is told.
 _TOLD = (r'(?:pass ?(?:word|code|phrase|key)s?|passw(?:d|ort)|' + _NOT_LETTER + r'(?:pwd|otp|m?pin|cvv|cvc)s?' + _NOR_LETTER + r'|(?:verification|one[- ]time|security|recovery|unlock|door|gate|wi-?fi) code|seed phrase'
@@ -45,7 +48,7 @@ def without_private(text):
     """What is spoken may go to an online service. Claude is asked to leave such things out; this is for the day on which it does not."""
     if ABOUT_SECRETS.search(text):
         text = re.sub(r'\S*\d\S*', ' ', text)
-    return PRIVATE.sub(' ', text)
+    return (PRIVATE if '\\' in text or '@' in text else _NEITHER).sub(' ', text)
 
 
 def tells_a_secret(text):

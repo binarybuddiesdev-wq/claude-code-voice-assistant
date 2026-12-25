@@ -7,7 +7,7 @@ import miniaudio
 import numpy as np
 
 from friday import secret
-from friday.state import HOME
+from friday.state import HOME, patiently
 
 KEY, PLAIN = HOME / 'sarvam-key.bin', HOME / 'sarvam-key.txt'   # plain = from before the key was encrypted
 ADDRESS = 'https://api.sarvam.ai/text-to-speech'
@@ -41,7 +41,9 @@ def is_one(voice):
 
 def save_key(key):
     KEY.parent.mkdir(parents=True, exist_ok=True)
-    KEY.write_bytes(secret.lock(key.strip()))
+    part = KEY.with_suffix('.part')
+    part.write_bytes(secret.lock(key.strip()))
+    patiently(part.replace, KEY)   # the old key stays until the new one is complete
     PLAIN.unlink(missing_ok=True)
 
 

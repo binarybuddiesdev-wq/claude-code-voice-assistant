@@ -35,10 +35,39 @@ def _lock(password, salt):
     return AESGCM(Scrypt(salt=salt, length=32, n=2 ** 17, r=8, p=1).derive(password.encode('utf-8')))   # slow on purpose, against guessing
 
 
+def _look_at(name, content):
+    """Raises when this is not what it should be."""
+    if name.endswith('.json'):
+        known = json.loads(content.decode('utf-8-sig'))
+        if name in ('config.json', 'names/list.json') and not isinstance(known, dict):
+            raise ValueError('not a list of names or settings')
+    elif name.endswith('.npy'):
+        np.load(io.BytesIO(content), allow_pickle=False)
+    elif name.endswith('.npz'):
+        with np.load(io.BytesIO(content), allow_pickle=False) as saved:
+            [saved[part] for part in saved.files]
+
+
+def damaged():
+    """The names of files that are left out of a backup: with one of them in it, `restore` would refuse all the others, too."""
+    found = []
+    for name, file in _files().items():
+        if file.suffix not in ('.json', '.npy', '.npz'):
+            continue
+        content = state.patiently(file.read_bytes)   # one that cannot be read now is not damaged: then there is no backup without it
+        try:
+            _look_at(name, content)
+        except Exception as error:
+            state.log(f'{file.name} is damaged and is left out of the backup: {type(error).__name__}')
+            found.append(name)
+    return found
+
+
 def save(folder, password):
     if len(password) < SHORTEST:
         raise Wrong(f'Use at least {SHORTEST} letters: the file holds your voice.')
-    files = _files()
+    left_out = damaged()
+    files = {name: file for name, file in _files().items() if name not in left_out}
     if not files:
         raise Wrong('There is nothing to save yet.')
     packed = io.BytesIO()
@@ -74,13 +103,7 @@ def _checked(packed):
         files = {name: archive.read(name) for name in archive.namelist()}
     try:
         for name, content in files.items():
-            if name.endswith('.json'):
-                json.loads(content.decode('utf-8-sig'))
-            elif name.endswith('.npy'):
-                np.load(io.BytesIO(content), allow_pickle=False)
-            elif name.endswith('.npz'):
-                with np.load(io.BytesIO(content), allow_pickle=False) as saved:
-                    [saved[part] for part in saved.files]
+            _look_at(name, content)
     except Exception as error:
         raise Wrong('Something in this file is damaged. Nothing was changed.') from error
     return files
@@ -95,8 +118,11 @@ def restore(path, password):
             (safe / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, safe / name)
     if 'names/list.json' in files and 'names/list.json' in before:   # names taught on this computer stay in the list
-        both = {**json.loads(before['names/list.json'].read_text(encoding='utf-8')), **json.loads(files['names/list.json'].decode('utf-8-sig'))}
-        files['names/list.json'] = json.dumps(both, ensure_ascii=False, indent=2).encode('utf-8')
+        try:
+            here = dict(json.loads(before['names/list.json'].read_text(encoding='utf-8-sig')))
+        except (ValueError, TypeError):   # a damaged list is a reason to restore, not one against it; its copy is in `safe`
+            here = {}
+        files['names/list.json'] = json.dumps({**here, **json.loads(files['names/list.json'].decode('utf-8-sig'))}, ensure_ascii=False, indent=2).encode('utf-8')
     settings = json.loads(files.pop('config.json', b'{}').decode('utf-8-sig'))
     for name, content in files.items():
         target = state.HOME / name

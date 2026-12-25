@@ -521,8 +521,11 @@ def clear_leftovers():
     for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):
             # A restart in the middle of a task must not make its reply silent.
-            if folder not in (state.TURNS, state.TALKS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
-                old.unlink()
+            try:
+                if folder not in (state.TURNS, state.TALKS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
+                    state.remove(old)
+            except OSError as error:   # gone at this moment, or in use: no reason not to start
+                state.log(f'could not tidy up in {folder.name}: {type(error).__name__}')
     for old in (state.HOME / state.SMALL_TALK).glob('*-*.*'):   # a question that was left lying when the computer stopped
         state.remove(old)
 
