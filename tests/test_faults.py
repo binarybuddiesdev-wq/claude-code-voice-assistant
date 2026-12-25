@@ -263,18 +263,36 @@ class Installer(unittest.TestCase):
             self.assertIs(found[0], good, text)
             self.assertNotIn('me@x.com', found[1])
         self.assertIsNone(says('', OSError('x'))[0])
-        with mock.patch.object(claude_settings, 'program', return_value=None):
+        with mock.patch.object(claude_settings, 'program', return_value=None), mock.patch.object(claude_settings.shutil, 'which', return_value=None):
             self.assertIs(claude_settings.sign_in()[0], False)
 
-    def test_a_program_from_the_folder_you_are_in_is_not_taken_for_claude_code(self):
+    def test_only_a_claude_code_from_its_usual_places_is_started(self):
         from friday import claude_settings
         here = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, here, ignore_errors=True)
-        (here / 'claude.exe').write_bytes(b'x')
-        with mock.patch.dict(os.environ, {'PATH': f'.{os.pathsep}{here}'}), mock.patch.object(claude_settings.Path, 'home', return_value=here / 'none'):
-            self.assertEqual(claude_settings.program(), here / 'claude.exe')
-            with contextlib.chdir(here):
-                self.assertIsNone(claude_settings.program())
+        project, npm = here / 'shop' / 'node_modules' / '.bin', here / 'npm'
+        for folder in (project, npm):
+            folder.mkdir(parents=True)
+            (folder / 'claude.cmd').write_bytes(b'x')
+        with mock.patch.dict(os.environ, {'PATH': str(project), 'APPDATA': str(here / 'none'), 'LOCALAPPDATA': str(here / 'none')}), mock.patch.object(claude_settings.Path, 'home', return_value=here / 'none'), \
+                mock.patch.object(claude_settings.subprocess, 'run') as run:
+            self.assertIsNone(claude_settings.program())
+            self.assertIsNone(claude_settings.sign_in()[0])   # there is one, but it is not known whose
+            run.assert_not_called()
+            os.environ['APPDATA'] = str(here)
+            self.assertEqual(claude_settings.program(), npm / 'claude.cmd')
+
+    def test_nothing_out_of_the_settings_gets_into_the_log(self):
+        from friday import claude_settings, upkeep
+        file = claude_settings.SETTINGS
+        self.addCleanup(file.unlink, missing_ok=True)
+        for damaged in (b'{"env": {"KEY": "tiger"}, "x": "\xff"}', '{"KEY": "tiger"}'.encode('utf-16'), b'{"KEY": "tiger"'):
+            file.write_bytes(damaged)
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                upkeep.connect_again()
+            with self.assertRaises(SystemExit) as end:
+                upkeep.connect()
+            self.assertNotIn('tiger', state.LOG.read_text(encoding='utf-8') + said.getvalue() + str(end.exception))
 
     def test_turning_on_connects_again_and_leaves_damaged_settings_alone(self):
         from friday import claude_settings, upkeep

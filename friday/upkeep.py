@@ -25,7 +25,7 @@ def connect_again():
             claude_settings.install()
             print('Claude Code is connected again.')
     except (OSError, ValueError, AttributeError) as error:   # its settings are damaged: they are yours, so they stay as they are
-        state.log(f'could not connect Claude Code: {error!r}')
+        state.log(f'could not connect Claude Code: {type(error).__name__}')   # some errors carry the whole file with them, keys included
         print(f'Claude Code is not connected: {SETTINGS_DAMAGED}')
 
 

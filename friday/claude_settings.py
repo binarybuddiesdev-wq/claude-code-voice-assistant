@@ -78,21 +78,25 @@ def connected(settings):
 
 
 def program():
-    """Claude Code itself, or None. Never one from the folder you are in: a project could have put it there."""
-    folders = [Path.home() / '.local' / 'bin', *(Path(folder) for folder in os.environ.get('PATH', '').split(os.pathsep) if folder)]
-    return next((folder / name for folder in folders if folder.is_absolute() and folder != Path.cwd() for name in ('claude.exe', 'claude.cmd') if (folder / name).is_file()), None)
+    """Claude Code itself, or None. Only from where its installers put it: in the PATH a project can have a program of that name, too."""
+    places = (Path.home() / '.local' / 'bin' / 'claude.exe', Path(os.environ.get('APPDATA', '')) / 'npm' / 'claude.cmd', Path(os.environ.get('LOCALAPPDATA', '')) / 'Microsoft' / 'WinGet' / 'Links' / 'claude.exe')
+    return next((place for place in places if place.is_absolute() and place.is_file()), None)
 
 
 def sign_in():
     """(good, words): whether Claude Code is there and signed in with the account that its voice input needs. It is only asked; the assistant has no sign-in of its own. `None`: not known."""
-    if not (claude := program()):
+    unclear = None, 'I could not see whether Claude Code is signed in. When it answers you as usual, all is good.'
+    claude = program()
+    if not claude and shutil.which('claude'):   # somewhere else, so it is not started
+        return unclear
+    if not claude:
         return False, 'I do not find Claude Code on this computer. Install it from https://claude.ai/install.ps1 and sign in once; I am connected to it already.'
     try:
         asked = subprocess.run([claude, 'auth', 'status'], capture_output=True, encoding='utf-8', errors='replace', timeout=20, check=False, cwd=ROOT, stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
         found = json.loads(asked.stdout)   # it has your mail address in it, too, so nothing of it is shown or written down
         signed_in, how = found['loggedIn'], found.get('authMethod')
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
-        return None, 'I could not see whether Claude Code is signed in. When it answers you as usual, all is good.'
+        return unclear
     if signed_in and how == 'claude.ai':
         return True, 'Claude Code is there and signed in. You need not sign in again.'
     return False, 'Claude Code is ' + ('signed in without a claude.ai account' if signed_in else 'not signed in') + ', and its voice input needs one. Type claude in a terminal, then /login.'

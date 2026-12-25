@@ -12,6 +12,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 
 **Fixed**
 - Somebody who had moved Claude Code's settings folder (`CLAUDE_CONFIG_DIR`) was not connected.
+- Only a Claude Code from its usual places is asked whether it is signed in, never one that a project brought along; and nothing out of its settings gets into the log.
 - A damaged settings file of Claude Code stopped the installer without a clear word. It says so now, and changes nothing in that file.
 
 ## 0.9 beta, 25 December 2026: a memory, a character and a livelier voice (`19ae6fa`)
