@@ -58,7 +58,7 @@ def damaged():
         try:
             _look_at(name, content)
         except Exception as error:
-            state.log(f'{file.name} is damaged and is left out of the backup: {type(error).__name__}')
+            state.log(f'{state.without_name(file)} is damaged and is left out of the backup: {type(error).__name__}')
             found.append(name)
     return found
 

@@ -27,6 +27,12 @@ from friday.wake import Conversation
 BLOCK = np.zeros(1600, dtype=np.float32)
 
 
+def forget_settings():
+    """The last good copy, too: without the settings themselves it is what counts."""
+    for file in (state.CONFIG, state.LAST_GOOD):
+        file.unlink(missing_ok=True)
+
+
 def word(*notes, stretch=1.0, noise=0.0):
     """A made-up 'word': three tones, so the tests need no recordings."""
     time_line = np.arange(int(3200 * stretch)) / 16000
@@ -143,7 +149,7 @@ class Hooks(unittest.TestCase):
             with mock.patch('builtins.print'):
                 hook.on_prompt({'prompt': 'are you there', 'session_id': 'push'})
             return state.SEND_NOW.exists()
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
         self.addCleanup(state.SEND_NOW.unlink, missing_ok=True)
         self.assertEqual([push(), push(), push(send_now=False)], [False, True, False])
         state.save_config(send_now=True)
@@ -639,7 +645,7 @@ class Identity(unittest.TestCase):
     def setUp(self):
         from friday import identity
         self.identity = identity
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
 
     def entries(self):
         return sorted(file.stem for file in self.identity.START_MENU.glob('*.lnk'))
@@ -878,9 +884,9 @@ class RemindersAgain(unittest.TestCase):
 
 class QuietHours(unittest.TestCase):
     def setUp(self):
-        for file in (state.CONFIG, state.VOICE_TURN, *state.QUEUE.glob('*'), *state.BUSY.glob('*'), *state.TURNS.glob('*'), *state.ASKING.glob('*')):
+        for file in (state.CONFIG, state.LAST_GOOD, state.VOICE_TURN, *state.QUEUE.glob('*'), *state.BUSY.glob('*'), *state.TURNS.glob('*'), *state.ASKING.glob('*')):
             file.unlink(missing_ok=True)
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
 
     def test_over_midnight_and_within_a_day(self):
         night, noon = ({'quiet': True, 'quiet_from': a, 'quiet_until': b} for a, b in (('22:00', '07:00'), ('12:00', '13:00')))
@@ -1010,7 +1016,7 @@ class NewPages(unittest.TestCase):
     def test_the_day_words_and_quiet_hours(self):
         from friday import app, diary, heard, reminders
         asked = app.Asked(mock.Mock())
-        for file in (state.CONFIG, heard.FILE, reminders.FILE):
+        for file in (state.CONFIG, state.LAST_GOOD, heard.FILE, reminders.FILE):
             self.addCleanup(file.unlink, missing_ok=True)
         self.addCleanup(diary.forget)
         diary.forget()
@@ -1175,7 +1181,7 @@ class Guides(unittest.TestCase):
 
 class Languages(unittest.TestCase):
     def setUp(self):
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
 
     def test_every_language_has_the_same_entries(self):
         from friday.languages import LANGUAGES
@@ -1326,7 +1332,7 @@ class People(unittest.TestCase):
 class Names(unittest.TestCase):
     def test_every_name_wakes_it_until_it_is_removed_or_replaced(self):
         from friday import cli, teaching
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
         self.addCleanup(wake.save_templates, wake.load_templates())
         self.addCleanup(wake.forget_extra_names)
         first, second = word(200, 900, 400), word(1500, 300, 2500)
@@ -1489,7 +1495,7 @@ class YourWay(unittest.TestCase):
 
     def said_to_claude(self, who='me', **config):
         state.save_config(**config)
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
         if who is not None:
             state.write_atomic(state.VOICE_TURN, who)
         with mock.patch('builtins.print') as out:
@@ -1691,7 +1697,7 @@ class Safety(unittest.TestCase):
 
     def test_commands(self):
         from friday import languages
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
         self.listener.obey('slower')
         self.assertEqual(state.load_config()['speed'], -12)
         self.assertFalse(self.listener.obey('sleep')[1])
@@ -1711,7 +1717,7 @@ class Audit(unittest.TestCase):
         for folder in (state.ASKING, state.QUEUE):
             for file in folder.glob('*'):
                 file.unlink()
-        for file in (state.CONFIG, state.STOP, state.WANTED, state.SEND_NOW, state.VOICE_TURN):
+        for file in (state.CONFIG, state.LAST_GOOD, state.STOP, state.WANTED, state.SEND_NOW, state.VOICE_TURN):
             file.unlink(missing_ok=True)
             self.addCleanup(file.unlink, missing_ok=True)
 
@@ -2257,7 +2263,7 @@ class Safe(unittest.TestCase):
     def test_the_window_can_ask_only_for_what_is_allowed(self):
         from friday import app
         asked, answers = app.Asked(mock.Mock()), mock.Mock()
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
         gate = app.only_allowed(answers)
         for bad in ('_app.work', '_app._run', 'start.__globals__.clear', '__class__', 'pywebviewEventHandler', 'pywebviewStateUpdate'):
             gate(None, bad, [], '1')
@@ -2302,9 +2308,10 @@ class Safe(unittest.TestCase):
         from friday import history
         state.LOG.parent.mkdir(parents=True, exist_ok=True)
         with state.LOG.open('a', encoding='utf-8') as log:
-            log.write('2026-12-23 10:00:00 sent (likeness 0.88, Ravi); ended by silence after 9 s, 7 s of speech\n2026-12-23 10:00:09 answered after 6 s\n')
-        self.assertEqual(history.shown()[:2], [['2026-12-23', '10:00', 'answered', 'Answered', '6 seconds after you spoke.'],
-                                             ['2026-12-23', '10:00', 'sent', 'Sent to Claude', 'Ravi’s voice. You spoke for 7 seconds.']])
+            log.write('2026-12-23 09:00:00 sent (likeness 0.88, Ravi); ended by silence after 9 s, 7 s of speech\n2026-12-23 10:00:00 sent (likeness 0.88, a friend); ended by silence after 9 s, 7 s of speech\n2026-12-23 10:00:09 answered after 6 s\n')
+        self.assertEqual(history.shown()[:3], [['2026-12-23', '10:00', 'answered', 'Answered', '6 seconds after you spoke.'],
+                                             ['2026-12-23', '10:00', 'sent', 'Sent to Claude', 'A friend’s voice. You spoke for 7 seconds.'],
+                                             ['2026-12-23', '09:00', 'sent', 'Sent to Claude', 'Ravi’s voice. You spoke for 7 seconds.']])
 
 
 class Rules(unittest.TestCase):

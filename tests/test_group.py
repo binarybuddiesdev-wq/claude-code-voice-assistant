@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 import numpy as np
-from test_friday import BLOCK, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
+from test_friday import BLOCK, forget_settings, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
 from friday import group, hook, sending, state
 from friday.languages import FIXED, LANGUAGES, command_in
@@ -125,8 +125,7 @@ class WhoSaidWhat(unittest.TestCase):
 class WhatClaudeHears(unittest.TestCase):
     def setUp(self):
         self.addCleanup(state.WHO_SAID.unlink, missing_ok=True)
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
-        self.addCleanup(state.LAST_GOOD.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
 
     def prompt(self, turns, together=True, who='me', text='what do you all think of it', **settings):
         state.save_config(**{'group': together, 'speak_replies': 'voice', **settings})
@@ -311,8 +310,7 @@ class TheMessageOfAGroup(unittest.TestCase):
         replaced(self, 'voice')
         from friday import listener
         state.save_config(group=True)
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
-        self.addCleanup(state.LAST_GOOD.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
         with mock.patch('friday.listener.Voices', FakeVoices), mock.patch('friday.listener.listen_for_names'):
             one = listener.Listener()
         chat = one.conversation

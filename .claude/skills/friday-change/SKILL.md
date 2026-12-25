@@ -25,7 +25,7 @@ The hook runs from this folder on every prompt. **While the assistant is on, a m
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
 | Way to start a program, go online, press keys or open the microphone | `friday-security` first, then `DOORS` in `tests/test_rules.py` and the table in that skill |
 | Question of the page | A method of `Asked` in `app.py`. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
-| Kind of log line | No words the user said. Add it to `EVENTS` in `history.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
+| Kind of log line | No words the user said and no names of friends (`state.without_name`). Add it to `EVENTS` in `history.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
 | Something that adds to the talk with Claude (it knows, notes, learns or answers something) | A file of its own with `plug_...` functions, and its name in `EXTRAS`; the top of `extras.py` describes them. Never import such a part at the top of another file |
 | Program file | `docs/HOW-IT-WORKS.md`. Is it personal data? Then `WANTED` in `backup.py` and `docs/PRIVACY-AND-SECURITY.md` |
 
@@ -44,7 +44,7 @@ Decide for each error which kind it is, before you write `except`:
 - Think of the whole way: when the hook stopped because of an error, Claude was told nothing, and a friend's words looked like typed ones.
 - Write an error down once, where it is dealt with, without the user's words, names or keys. `tests/test_rules.py` refuses an `except Exception` that forgets the error.
 - After the hook has printed its answer, nothing may fail: a second answer behind it makes both unreadable, and Claude gets what was to be held back.
-- "Not there" and "cannot be read" are two things: a new user has no voice saved, a damaged file is a fault.
+- "Not there" and "cannot be read" are two things: a new user has no voice saved, a damaged file is a fault. And "not there" is a fault, too, when something beside it shows that it was there (`config-last-good.json`).
 
 ## What people have saved
 

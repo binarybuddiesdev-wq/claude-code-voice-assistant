@@ -8,10 +8,9 @@ import unicodedata
 from collections import Counter
 from datetime import date, timedelta
 from functools import lru_cache
-from pathlib import Path
 
 from friday import extras
-from friday.private import PERMITS, for_memory, tells_a_secret, without_permits
+from friday.private import PERMITS, for_memory, project_name, tells_a_secret, without_permits
 from friday.state import HOME, LAST, SMALL_TALK, TALKS, before_change, log, one_at_a_time, patiently, write_atomic
 from friday.words import clean, key, sounds, tidy, wanted_in, words
 
@@ -84,7 +83,7 @@ def keep(said, answer, project, session, noted=0, at=None, about=''):
     if not said:
         return False
     at = time.time() if at is None else at
-    day, project = str(date.fromtimestamp(at)), clean(Path(project).name) or '?'
+    day, project = str(date.fromtimestamp(at)), project_name(project)
     line = json.dumps({'day': day, 'at': round(at), 'project': project, 'session': str(session), 'you': said, 'answer': answer, 'noted': noted, **({'about': about} if about else {}),
                        'sounds': ' '.join(sorted(sounds(f'{said} {answer} {project} {about}')))}, ensure_ascii=False) + '\n'
     FOLDER.mkdir(parents=True, exist_ok=True)
@@ -295,7 +294,7 @@ def find(text, most=FITTING, lines=None, but=None, patience=PATIENCE):
 
 
 def told(piece, longest=220):
-    return f'{time.strftime("%a %d %b %Y %H:%M", time.localtime(piece["at"]))} [{clean(piece["project"])}] user: "{clean(piece["you"], longest)}" - answer: "{clean(piece["answer"], longest)}"'
+    return f'{time.strftime("%a %d %b %Y %H:%M", time.localtime(piece["at"]))} [{project_name(piece["project"])}] user: "{clean(piece["you"], longest)}" - answer: "{clean(piece["answer"], longest)}"'
 
 
 def _seen():

@@ -150,7 +150,8 @@ class Sending:
 
     def pass_on(self, stopped):
         chat = self.conversation
-        state.log(f'sent (likeness {chat.owner.best:.2f}{", " + chat.owner.who if chat.owner.who else ""}); {self.details()}')
+        whose = {'': '', 'me': ', me'}.get(chat.owner.who, ', a friend')   # no names in the log
+        state.log(f'sent (likeness {chat.owner.best:.2f}{whose}); {self.details()}')
         self.notice_manner(chat)
         self.send(chat, stopped)
         self.learn(chat)

@@ -14,7 +14,7 @@ import numpy as np
 import onnxruntime
 import sherpa_onnx
 
-from friday.state import HOME, ROOT, log, patiently, set_aside, write_atomic
+from friday.state import HOME, ROOT, log, patiently, set_aside, without_name, write_atomic
 
 RATE = 16000
 BLOCK = RATE // 10   # the microphone gives its sound in pieces of a tenth of a second
@@ -186,7 +186,7 @@ def if_readable(read, path):
     try:
         return read(path)
     except Exception as error:
-        log(f'{path.name} is damaged and was left out: {type(error).__name__}')
+        log(f'{without_name(path)} is damaged and was left out: {type(error).__name__}')
         return None
 
 

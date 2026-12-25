@@ -37,11 +37,11 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 | Door | File | What must hold |
 |---|---|---|
 | A prompt, an answer, a question from Claude Code | `hook.py` | Who spoke comes from the assistant's own marks, never from the text. A mark that is missing, damaged or late means "not known" |
-| The conversation file | `notes.py` | Only what is certainly typed or said by the user counts as theirs. Everything that is not understood counts as read |
+| The conversation file | `notes.py` | Only what is certainly typed or said by the user counts as theirs. Everything that is not understood counts as read: Claude Code adds new kinds of entries without telling, so never a list of the kinds that are foreign |
 | 📝 lines | `notes.py`, `memory.py`, `style.py`, `heard.py` | Cleaned, short, no commands, addresses, secrets or permissions, checked in the form in which they are kept |
 | The small Claude's answer | `small_talk.py` | Only `COMMANDS`, `WISHES` and reminders. Nothing personal beside another voice, no notes after `LOOK` |
 | What the page asks | `app.py` (`Asked`) | A fixed list of methods; type, choice, limit and length of every value |
-| Names of projects, friends, wake names | `words.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; no friend becomes "me", and no two become one |
+| Names of projects, friends, wake names | `words.py`, `private.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; a project's name allows nothing (`project_name`); no friend becomes "me", and no two become one |
 | A backup, a download | `backup.py`, `fetch.py` | Everything checked before anything is written; no path from inside the file is used |
 | Text on the screen | `box.py` | Only compared, never kept or logged |
 
@@ -68,10 +68,13 @@ In a copy, with `FRIDAY_HOME` set to an empty folder **before** the program is l
 - **Paths:** `..`, a link that leads out, `\\server\x`, `PACKAG~1.JSO`, `x.json::$DATA`, `x.json.`, `C:x`, a device name (`con`), an empty one, 400 letters, no folder at all.
 - **Commands:** a second one after `;`, `|`, `&` or a new line, `$x`, quotes, an option that writes (`-o`, `--output`) or shows contents, a second file behind a harmless first one.
 - **Whose word:** a friend named `me!` or `The user`; "yes" by somebody else in the middle; a result that comes after the next message; the file with the voices missing, empty, damaged.
+- **At the same moment:** a script with `claude -p` (`CLAUDE_CODE_ENTRYPOINT=sdk-cli`), a second window or a message of a program, just when a spoken message is on its way: who takes its mark?
 - **Time:** off, pause or a permission question in each gap: before the key, between two keys, while it starts, while it stops. Two programs that write the same file.
 - **The page:** `<b id=x>`, `" on="`, `${1}` in every value it shows; a value of the wrong type or length to every method; what it says when a change was refused.
 - **Failing:** each `except`, `suppress`, `or` and usual value on the way. For who, allowed, private and off it must end in "no".
-- **Leaks:** put a word such as `SECRETWORD` into every input, then look for it in `friday.log`, printed text, what goes to a voice service, and every file of `FRIDAY_HOME` where it does not belong.
+  Also a full disk (`write_atomic` raises) and a file that is gone in the middle of a change: "gone" must not look like "nothing chosen".
+- **What Claude Code really writes:** count the kinds of entries in a conversation file of today, only the kinds and never the words. A planted line in each of them, near the end and far back.
+- **Leaks:** put a word such as `SECRETWORD` into every input, and as the name of a friend, then look for it in `friday.log`, printed text, what goes to a voice service, and every file of `FRIDAY_HOME` where it does not belong.
 
 A rule in `permission.py` or `private.py` is tried from both sides: ten things that must be refused, ten harmless ones that must pass. After rewriting one without wanting to change it, send some ten thousand questions through the old and
 the new program: not one answer may differ.

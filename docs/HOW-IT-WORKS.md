@@ -16,7 +16,7 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
    How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
    a message was sent, tuning.py makes these longer.
 5. When you stop, **sending.py** presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead. It then watches until Claude Code has taken the
-   message, so that a prompt which you type later is never taken for a spoken one. Meanwhile **group.py** has sorted the voices, and leaves for hook.py who said what in this message.
+   message, so that a prompt which you type later is never taken for a spoken one. A Claude that a program has started (`claude -p`) never takes the mark that a spoken message leaves for hook.py. Meanwhile **group.py** has sorted the voices, and leaves for hook.py who said what in this message.
 6. Claude Code runs **hook.py** for each prompt. A spoken message of yours is first looked at by **small_talk.py**: is it for the project, or just talk? See "Two conversations" below. What is for the project gets
    the texts of **telling.py** and of the parts on the plug board (**extras.py**). That adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
    (**heard.py**), what is known about how you talk (**style.py**), and signs of the moment: you spoke differently from usual, had to say it again, called from
@@ -25,7 +25,8 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 7. When Claude finishes, hook.py puts that line in a queue. The listener has it spoken by **voice.py**, then listens again for 12 seconds. A sign such as 😄 at its beginning says how it should sound (**feeling.py**).
    The lively voice makes the next sentence while you hear one. When it has a fault, another voice speaks.
 8. Then **notes.py** saves what Claude noted in lines with 📝 at the very end of the answer, and keeps your message with the beginning of the answer in the memory, without secrets (**private.py**). A note whose words stand in a file or a page that
-   Claude read, and not in what you said, is left out; files that you named with `@`, messages of programs, summaries of the conversation, what a command printed that you ran with `!`, and every part that cannot be understood count as read, too. `📝 about` holds other words for the same thing: when you talked about a sister who marries, "when is the wedding" finds it, too.
+   Claude read, and not in what you said, is left out; whatever did not come from you counts as read: files that you named with `@`, a project's `CLAUDE.md` and skills, messages of programs, summaries of the conversation, what a command printed that you ran with `!`, and every part of a kind that is not known. Only what the assistant itself told Claude does not count.
+   The last two million letters of the conversation are looked at whole; from before that, only the parts in which all words of the note stand close together. `📝 about` holds other words for the same thing: when you talked about a sister who marries, "when is the wedding" finds it, too.
    Typed messages are kept, too, but get no extra text, so also no such words. A fault in the memory never stops the spoken answer.
 
 ## Two conversations

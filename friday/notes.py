@@ -7,7 +7,7 @@ from friday import extras, feeling, state, words
 from friday.private import for_memory
 
 MOST_NOTES = 7          # in one answer
-LOOK_AT = 2_000_000     # bytes at the end of the conversation in which a note is looked for
+LOOK_AT = 2_000_000     # bytes at the end of the conversation that are looked at whole; from before that only the entries that a note could come from
 SAID, ANSWERED = 600, 400   # letters that the memory keeps; four times as many are looked at, because secrets are taken out first
 NEAR = 150              # letters
 NOTE = re.compile(r'(?:[*_-]|[^\S\n])*📝[^\S\n]*\**(word|style|remember|forget|about|talk)\**[^\S\n]*:(.*)', re.IGNORECASE)   # not after ">": that is a quotation
@@ -22,8 +22,7 @@ NOTES = ('You only keep what you write down. Notes are short lines of their own 
 TALK_NOTE = '"📝 talk: yes" when their message had nothing to do with work or a project: such messages then go to their voice companion next time. '
 LOOK_BACK = 'Nothing has been noted for a while: look back over what they said in this conversation, too. '
 CODE = re.compile(r'^[^\S\n]*(```|~~~).*?(?:^[^\S\n]*\1|\Z)', re.MULTILINE | re.DOTALL)
-# Kinds of entries with words that you did not write: a file you named with @, one that changed, a CLAUDE.md of a folder.
-ATTACHED = re.compile(r'file|lines|directory|resource|pdf|nested_memory')
+ENTRY = re.compile(rb'"type": ?"(?:user|attachment|system)"')   # what you or Claude Code gave to Claude; the others are its own words, or numbers
 PRINTED = re.compile(r'<(?:bash|local-command)-std(?:out|err)\b')   # what a command printed that you ran with "!" stands in a message of yours; from here on nothing is, because a page can have the closing tag in it, too
 BUILT_IN = 'user', 'likes', 'has', 'is', 'wants'   # words of nearly every note
 
@@ -44,7 +43,9 @@ def _attached(about):
     if about.get('type') == 'queued_command':   # sent while Claude worked: by you, or by a program; when it does not say so, not by you
         prompt = about.get('prompt')
         return [((about.get('origin') or {}).get('kind') == 'human' and not about.get('isMeta'), prompt if isinstance(prompt, str) else json.dumps(prompt, ensure_ascii=False))]
-    return [(False, json.dumps(about, ensure_ascii=False))] if ATTACHED.search(str(about.get('type'))) else []
+    if about.get('type') == 'hook_success' and 'friday/hook.py' in str(about.get('command')).replace('\\', '/'):   # what this assistant told Claude about you: that may be forgotten or changed by a note
+        return []
+    return [(False, json.dumps(about, ensure_ascii=False))]   # a file, a CLAUDE.md, a skill, or a kind that is not known here
 
 
 def _message(entry):
@@ -63,27 +64,30 @@ def _message(entry):
     return found
 
 
-def _conversation(path):
-    """(what was said by the user, what Claude read: files, pages, results of tools, messages of programs), from the end of the file that Claude Code writes. ('', None) when it cannot be told."""
+def _lines(path, maybe):
+    """The entries of the conversation: all at its end, and of those before only the ones that `maybe` picks, because it can have a hundred million letters and Claude Code waits."""
+    old = os.path.getsize(path) - LOOK_AT
+    with open(path, 'rb') as file:   # as bytes only \n ends a line: a page can have other signs in it that count as one in a text, and would fall out of the check
+        for line in file:
+            old -= len(line)
+            if ENTRY.search(line) and (old < 0 or maybe(line)):
+                yield line.decode('utf-8', 'replace')
+
+
+def _conversation(path, maybe=lambda line: True):
+    """(what was said by the user, what Claude read: files, pages, results of tools, messages of programs), from the file that Claude Code writes. ('', None) when it cannot be told."""
     said, read = [], []
     try:
-        with open(path, 'rb') as file:
-            begin = max(0, os.path.getsize(path) - LOOK_AT)
-            file.seek(begin)
-            lines = file.read().decode('utf-8', 'replace').split('\n')   # not splitlines: a page can have other signs in it that count as a new line there, and would fall out of the check
+        lines = list(_lines(path, maybe))
     except OSError:
         return '', None
-    if begin:   # cut off, so nobody knows whose words these are
-        read.append(lines.pop(0))
     for line in lines:
-        if not re.search(r'"type": ?"(?:user|attachment)"', line):
-            continue
         try:
             entry = json.loads(line)
         except ValueError:   # not known whose, so not yours
             read.append(line)
             continue
-        parts = _message(entry) if entry.get('type') == 'user' else _attached(entry.get('attachment') or {}) if entry.get('type') == 'attachment' else []
+        parts = _message(entry) if entry.get('type') == 'user' else _attached(entry.get('attachment') or {}) if entry.get('type') == 'attachment' else [(False, str(entry.get('content') or ''))]
         for yours, text in parts:
             (said if yours and not text.lstrip().startswith(state.AUTOMATED) else read).append(text)
     return '\n'.join(said), re.sub(r'\\[nrt"]', ' ', '\n'.join(read))
@@ -91,6 +95,29 @@ def _conversation(path):
 
 def _plain(text):
     return ' '.join(re.findall(r'[\w\u0900-\u0d7f]+', text.lower()))
+
+
+def _keys(text):
+    """What a note is about, and how many of these words make it likely that it comes from the same place."""
+    keys = {words.key(word) for word in words.words(text) if word not in BUILT_IN}
+    return keys, max(2, 2 * len(keys) / 3)
+
+
+def _close(keys, enough, text):
+    return any(sum(key in text[start:start + 2 * NEAR] for key in keys) >= enough for start in range(0, len(text), NEAR))
+
+
+def _may_hold(notes):
+    """Whether an entry from far back has all that one of these notes is about, close together. Some of it is enough only near the end: in millions of letters a few usual words always meet somewhere.
+    Measured with 20 true notes at the end of conversations of 12 and 69 million letters: 15 and 18 are kept, 15 and 19 when nothing from far back is looked at, and 17 when some of the words are enough there, too."""
+    sought = [(keys, [key.encode('utf-8') for key in keys]) for keys in (_keys(note)[0] for note in notes) if keys]
+
+    def maybe(line):
+        low = line.lower()
+        likely = [keys for keys, written in sought if all(key in low for key in written)]   # quickly first: most entries end here
+        text = _plain(line.decode('utf-8', 'replace')) if likely else ''
+        return any(_close(keys, len(keys), text) for keys in likely)
+    return maybe
 
 
 def was_only_read(text, here, read):
@@ -101,12 +128,10 @@ def was_only_read(text, here, read):
         return False
     if len(_plain(text).split()) > 1 and _plain(text) in read and _plain(text) not in here:
         return True
-    about, own = [word for word in words.words(text) if word not in BUILT_IN], words.wanted_in(here)
-    if any(words.key(word) in own for word in about) or words.sounds(text) & own:
+    (keys, enough), own = _keys(text), words.wanted_in(here)
+    if keys & own or words.sounds(text) & own:
         return False
-    keys = {words.key(word) for word in about}
-    enough = max(2, 2 * len(keys) / 3)
-    return any(sum(key in read[start:start + 2 * NEAR] for key in keys) >= enough for start in range(0, len(read), NEAR))
+    return _close(keys, enough, read)
 
 
 def _noted(kind, text):
@@ -114,10 +139,11 @@ def _noted(kind, text):
     return any(extras.each('noted', kind, text))
 
 
-def take(message, all_kinds, said='', path=''):
-    """Saves what Claude noted in its answer. Returns (how many, the words by which this talk may be looked for). After a message that was not certainly yours only words count: they say nothing about you."""
+def take(message, all_kinds, said='', path=None):
+    """Saves what Claude noted in its answer. `path`: the conversation, or None when Claude could read nothing. Returns (how many, the words by which this talk may be looked for). After a message that was not certainly yours only words count: they say nothing about you."""
     taken, about, found = 0, '', in_answer(message)
-    here, read = _conversation(path) if path and {kind for kind, _ in found} & {'style', 'remember', 'forget', 'word'} else ('', '')
+    checked = [text for kind, text in found if kind not in ('about', 'talk')]
+    here, read = _conversation(path, _may_hold(checked)) if path is not None and checked else ('', '')
     here, read = _plain(f'{here} {said}'), read if read is None else _plain(read)
     for kind, text in found:
         if kind == 'word' and not was_only_read(text.replace('=', ' '), here, read):

@@ -136,15 +136,21 @@ def _settings_in(file):
     return saved if isinstance(saved, dict) else None
 
 
+def _from_before():
+    """The settings when their own file is damaged or gone; {} for somebody new."""
+    try:
+        written = patiently(CONFIG.read_bytes).replace(b'\0', b'').lower()   # it is newer: what it still says, or began to say, about the careful ones counts
+    except FileNotFoundError:
+        written = b''
+        if not LAST_GOOD.exists():
+            return {}
+    before = _settings_in(LAST_GOOD) or CAREFUL
+    return {**before, **{setting: careful for setting, careful in CAREFUL.items() if re.search(rf'"{setting}"\s*:(?!\s*{json.dumps(not careful)}\b)'.encode(), written)}}
+
+
 def load_config():
-    """Always usable settings. When the file is damaged, those from before; `mend_config` puts it in order."""
-    saved = _settings_in(CONFIG)
-    if saved is None:
-        saved = _settings_in(LAST_GOOD) or {}
-        written = patiently(CONFIG.read_bytes).replace(b'\0', b'').lower()
-        for setting, careful in CAREFUL.items():   # the damaged file is newer: what it still says, or began to say, about these counts
-            if re.search(rf'"{setting}"\s*:(?!\s*{json.dumps(not careful)}\b)'.encode(), written):
-                saved[setting] = careful
+    """Always usable settings. When the file is damaged or gone, those from before; `mend_config` puts it in order."""
+    saved = _settings_in(CONFIG) or _from_before()
     if saved.pop('only_me', True) is False:  # the setting before friends existed
         saved.setdefault('listen_to', 'everyone')
     if 'icon' in saved:  # the dot before the widget existed
@@ -153,10 +159,13 @@ def load_config():
     return {**DEFAULTS, **{setting: value for setting, value in saved.items() if fits(setting, value)}}
 
 
-def set_aside(file):
-    """A damaged file is kept under another name, so that nothing of yours is lost."""
+def set_aside(file, stay=False):
+    """A damaged file is kept under another name, so that nothing of yours is lost. `stay`: also in its place until the new one is there, for settings: gone, and no new one because the disk is full, would look like nothing chosen."""
     kept = file.with_name(f'{file.stem}.damaged-{time.strftime("%Y%m%d-%H%M%S")}{file.suffix}')
-    patiently(os.replace, file, kept)
+    if stay:
+        kept.write_bytes(patiently(file.read_bytes))
+    else:
+        patiently(os.replace, file, kept)
     log(f'{file.name} was damaged; it is kept as {kept.name}')
 
 
@@ -178,7 +187,7 @@ def mend_config():
         if saved is not None:
             break
         time.sleep(0.1)   # an editor may be writing it at this moment
-    if saved is None:
+    if saved is None or not saved and LAST_GOOD.exists():
         save_config()
         return True
     if wrong := [setting for setting, value in saved.items() if not fits(setting, value)]:
@@ -215,7 +224,7 @@ def save_config(**changes):
     with one_at_a_time():   # a change by voice and one in the window may come together
         config, damaged = {**load_config(), **changes}, _settings_in(CONFIG) is None
         if damaged:
-            set_aside(CONFIG)
+            set_aside(CONFIG, stay=True)
         for file in (CONFIG, LAST_GOOD):
             write_atomic(file, json.dumps(config, indent=2, ensure_ascii=False) + '\n', lasting=file is CONFIG)
     return config
@@ -311,8 +320,9 @@ def queue_speech(**item):
 
 
 def log(message):
-    """Never raises: it is called where something already went wrong, and must not make that worse. An error about letters carries the whole text with it, such as your message, so only its kind is kept."""
+    """Never raises: it is called where something already went wrong, and must not make that worse. An error about letters carries the whole text with it, such as your message, so only its kind is kept; one about a file can have the name of a friend in it."""
     message = re.sub(r'(Unicode\w*Error)\(.*', r'\1', str(message), flags=re.DOTALL)
+    message = re.sub(r'\b(friends|names|learned|wake-also)([\\/]+)[^\\/"]*?(\.np[yz])', r'\1\2...\3', message)
     try:
         HOME.mkdir(parents=True, exist_ok=True)
         if LOG.exists() and LOG.stat().st_size > 1_000_000:
@@ -322,6 +332,11 @@ def log(message):
             file.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {message}\n')
     except OSError:
         pass
+
+
+def without_name(file):
+    """A file as the log may call it: those in folders have the names of friends, or those you call the assistant by."""
+    return file.name if file.parent == HOME else f'a file in {file.parent.name}'
 
 
 def hold_lock(path=LOCK):

@@ -1,6 +1,7 @@
 """What must not be spoken, sent to a speech service or found in a file later: addresses, folders, keys, long numbers, and passwords that somebody tells. Standard library only."""
 import re
 import unicodedata
+from pathlib import Path
 
 from friday.words import clean
 
@@ -59,6 +60,12 @@ def for_memory(text):
     """The same for what is kept in a file, where also a sentence that tells a secret goes. One that is told in another way cannot be recognised."""
     sentences = re.split(r'(?<=[.!?।])\s+|\n', _ALWAYS.sub(' ', text))
     return without_private('\n'.join(_JUST_AFTER.sub(r'\1', sentence) for sentence in sentences if not SECRET_TOLD.search(sentence)))
+
+
+def project_name(folder):
+    """How a project is called in what Claude is told on another day. Whoever made the project chose this name, so it may allow nothing either."""
+    name = clean(Path(folder).name)
+    return name if name and not PERMITS.search(unicodedata.normalize('NFKC', name).replace('_', ' ')) else '?'
 
 
 def without_permits(text):

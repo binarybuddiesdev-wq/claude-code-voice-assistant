@@ -7,7 +7,7 @@ from friday import state
 
 
 def _voice(who):
-    return 'Clearly your voice.' if who in ('', 'me') else f'{who}’s voice.'
+    return 'Clearly your voice.' if who in ('', 'me') else f'{who[:1].upper()}{who[1:]}’s voice.'   # a name: from before December 2026
 
 
 EVENTS = (   # (what the log says, kind, title, explanation)

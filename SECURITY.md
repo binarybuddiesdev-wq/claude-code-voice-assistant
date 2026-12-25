@@ -28,7 +28,7 @@ Only the newest state of the branch `main` gets fixes. Update as [docs/INSTALL.m
 | Something is allowed by voice that should need the keyboard | A very similar voice, or a good recording of yours, passes the voice check: it is a convenience, not a lock |
 | Somebody else's words count as yours without a sign of it | With `friday listen everyone` everybody is listened to |
 | A project, a page or a note makes it do something | Claude itself does what a page says |
-| Voice data, names or keys leave the computer, or get into the log | What [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md) says goes online |
+| Voice data, names of people or keys leave the computer, or get into the log | What [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md) says goes online |
 | It records, or turns itself on, after you switched it off | Claude Code's own voice input |
 
 All known dangers, and what stands against each, are in the table in [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md).

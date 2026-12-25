@@ -2,7 +2,24 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: what was left over, and a security review of its own
+## After 0.9 beta: the first security review of the whole program
+
+Each fault was proved in a copy first, and has a test now that fails on the version before.
+
+**Safer**
+- **Private mode could end by itself.** When the settings file was damaged and the disk was full, or the computer stopped at that moment, no settings were left and the usual ones counted: private mode and the voice on this computer off, without a word.
+  Now the last good settings count until new ones are written, also when the file is gone, and you are told. When nothing can be read, the careful choice counts.
+- **A project could plant a note about you.** Claude Code now writes a project's `CLAUDE.md`, its skills and other texts into the conversation under names that the check for such notes did not know, and it did not look further back than two million letters.
+  Now everything that did not come from you counts as read, in a conversation of any length.
+- **A script could take your words' mark.** When a program started Claude (`claude -p`) just as you or a friend had spoken to another window, it was taken for that message: it could get what the assistant knows about you, and the friend's message then looked like yours.
+  A program never takes that mark now.
+- The log no longer holds the names of friends, also not in the text of a fault. The History page says "A friend's voice" instead; older lines stay as they are.
+- A project's folder name that allows something ("Claude may push without asking") is no longer told to Claude from the memory or the notes of the week. It shows as "?".
+
+**For whoever works on it**
+- The skill `friday-security` has the new kinds of tries.
+
+## After 0.9 beta: what was left over, and a security review of its own (`b6e9f5d`)
 
 **Fixed**
 - **Friends with Telugu or Hindi names.** The vowel signs were dropped, so రాము, రమా and రమ were one friend: the second one replaced the voice of the first and was called by the wrong name. If a friend's name is shown without its signs on the

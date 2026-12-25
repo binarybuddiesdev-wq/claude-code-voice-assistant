@@ -3,11 +3,10 @@ Kept on this computer for a week. Standard library only: the hook writes it."""
 import re
 import time
 from datetime import date, timedelta
-from pathlib import Path
 
 from friday import extras
 from friday.feeling import split
-from friday.private import PERMITS, for_memory, without_permits
+from friday.private import PERMITS, for_memory, project_name, without_permits
 from friday.state import HOME, one_at_a_time, patiently, write_atomic
 from friday.words import clean
 
@@ -20,7 +19,7 @@ def note(text, project, clock):
     """`clock` is a time.localtime()."""
     FOLDER.mkdir(parents=True, exist_ok=True)
     today = date(*clock[:3])
-    line = f'{clock.tm_hour:02}:{clock.tm_min:02} [{clean(Path(project).name) or "?"}] {clean(without_permits(for_memory(text)), LONGEST) or "(private)"}\n'
+    line = f'{clock.tm_hour:02}:{clock.tm_min:02} [{project_name(project)}] {clean(without_permits(for_memory(text)), LONGEST) or "(private)"}\n'
 
     def write():
         with (FOLDER / f'{today}.txt').open('a', encoding='utf-8') as file:

@@ -133,10 +133,14 @@ def started(data):
         return {}
 
 
+def from_a_program():
+    """A program has started this Claude, such as `claude -p` in a script. You speak only to a window."""
+    return os.environ.get('CLAUDE_CODE_ENTRYPOINT', '').startswith('sdk')
+
+
 def certainly_you(who, others, group):
-    """Whether what you once told may come up. Typed counts: that is your keyboard, but not in group mode, where a message without a voice may be one that came too late, and not when a program
-    has started Claude, such as `claude -p` in a script. A voice that is not known does not, unless it never learned yours."""
-    typed = who is None and not group and not os.environ.get('CLAUDE_CODE_ENTRYPOINT', '').startswith('sdk')
+    """Whether what you once told may come up. Typed counts: that is your keyboard, but not in group mode, where a message without a voice may be one that came too late, and not from a program. A voice that is not known does not, unless it never learned yours."""
+    typed = who is None and not group and not from_a_program()
     return not others and (who == 'me' or typed or who == '' and not (state.HOME / 'voiceprint.npy').exists())
 
 
@@ -155,13 +159,14 @@ def answered_here(data, moment):
 def understood(data, automated):
     """(this message with all that is known about it, the words for Claude when somebody else may have spoken in it)"""
     began, prompt, config = time.monotonic(), str(data.get('prompt', '')), state.load_config()
-    who = None if automated else who_spoke()
+    not_spoken = automated or from_a_program()   # it must not take the mark of what you or a friend said to another window at this moment
+    who = None if not_spoken else who_spoke()
     found = {'group': config['group'], **who_said_what()} if who is not None else {}
     others = several(found) or (NOT_KNOWN if 'turns' not in found and len(found) > 1 else '')   # late or damaged: somebody else may have spoken, too
     if others and found['group']:
         who = 'a group'   # nobody's word counts as yours
     moment = telling.Moment(prompt, state.session_file(state.TURNS, data).name, config, who, certainly_you(who, others, config['group']) and not perhaps_spoken(), str(data.get('cwd') or ''),
-                            '' if automated else telling.signs_of_the_moment(), began)
+                            '' if not_spoken else telling.signs_of_the_moment(), began)
     moment.beside = bool(others) and not found['group'] and who == 'me' and not perhaps_spoken()
     return moment, others
 

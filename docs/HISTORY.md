@@ -76,6 +76,9 @@
 32. **What had been left.** The listening program has a fourth part, `learning.py`, and `permission.py` one function for each kind of tool after all, once 31,458 questions had the same answer before and after. No function is over 9 now. The app's
     page was read for the first time and tried in a browser without a window, in every look and with hostile words in every value: none came through, but after a refused change it went on showing the new value, "private" included.
     The worst fault was found by looking at names: Python counts Telugu and Hindi vowel signs as no letters, so రాము and రమా were saved as the same friend. New: the skill `friday-security`, with a list of all places that can do harm which a test keeps complete.
+33. **That skill on the whole program.** Five faults. The three that mattered needed something from outside: a disk that is full, a script that runs at the same moment, and new kinds of entries in the conversation file of Claude Code.
+    A list of known kinds had gone out of date without anybody noticing, so now the unknown counts as foreign. Looking through the whole of a long conversation refused true notes by chance (17 of 20 kept instead of 19), because in 69 million letters a few usual words always meet somewhere;
+    far back all words of a note must now stand together (18 of 20).
 
 ## Tried and dropped
 

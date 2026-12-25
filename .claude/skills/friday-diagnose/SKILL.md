@@ -9,7 +9,7 @@ Look first, then change. Nearly every fault so far left a line in the log.
 
 1. `friday status`: on, off or paused, the settings, the last lines. **Off is not a fault:** it stays off until the user turns it on. Do not turn it on yourself.
 2. `friday check`: microphone, name, voice, Claude Code, speech service. It opens the microphone for two seconds, so say that first, above all when the assistant is off.
-3. The log, `%USERPROFILE%\.friday-voice\friday.log`, around the time the user means. Ask for the time if it is unclear. It holds no spoken words, but keep it here:
+3. The log, `%USERPROFILE%\.friday-voice\friday.log`, around the time the user means. Ask for the time if it is unclear. It holds no spoken words, but older lines have names of friends, so keep it here:
    never copy it into a commit, an issue or a search. Look at nothing else in that folder without a reason.
 4. Find the line in `docs/TROUBLESHOOTING.md`. Common ones:
 

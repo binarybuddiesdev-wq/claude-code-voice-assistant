@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
-from test_friday import BLOCK, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
+from test_friday import BLOCK, forget_settings, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
 from friday import claude_settings, diary, hook, notes, permission, progress, reminders, speaker, state, style, teaching, tuning, wake
 from friday.languages import LANGUAGES, MEN, voice_for
@@ -319,7 +319,7 @@ class Examples(unittest.TestCase):
     def setUp(self):
         from friday import app, voice
         self.asked, self.voice = app.Asked(mock.Mock()), voice
-        self.addCleanup(state.CONFIG.unlink, missing_ok=True)
+        self.addCleanup(forget_settings)
         self.addCleanup(shutil.rmtree, state.HOME / 'examples', ignore_errors=True)
 
     def get(self, sound, error=None):
@@ -452,6 +452,32 @@ class DamagedFiles(unittest.TestCase):
         self.assertTrue(state.load_config()['private'])
         state.CONFIG.write_text('{"private": "yes"}', encoding='utf-8')
         self.assertTrue(state.load_config()['private'])
+
+    def test_a_full_disk_does_not_take_private_mode_away(self):
+        mine = {'private': True, 'local_voice': True, 'voice_answers': False, 'wake_phrase': 'Nova'}
+
+        def now():
+            return {setting: state.load_config()[setting] for setting in mine}
+        state.save_config(**mine)
+        state.CONFIG.write_bytes(bytes(300))
+        with mock.patch.object(state, 'write_atomic', side_effect=OSError(28, 'No space left on device')):
+            self.assertRaises(OSError, state.mend_config)
+            self.assertEqual(now(), mine)
+        seen, real = [], state.write_atomic
+        with mock.patch.object(state, 'write_atomic', side_effect=lambda *details, **more: (seen.append(now()), real(*details, **more))):   # another part looks just then
+            self.assertTrue(state.mend_config())
+        self.assertEqual(seen, [mine, mine])
+        state.CONFIG.unlink()
+        self.assertEqual(now(), mine)
+        self.assertEqual((state.mend_config(), state.mend_config(), now()), (True, False, mine))
+
+    def test_the_careful_choice_when_nothing_can_be_read(self):
+        for left in ((b'', b''), (bytes(9), None), (None, b'{')):
+            for file, content in zip((state.CONFIG, state.LAST_GOOD), left, strict=True):
+                file.unlink(missing_ok=True) if content is None else file.write_bytes(content)
+            self.assertEqual({setting: state.load_config()[setting] for setting in state.CAREFUL}, state.CAREFUL, left)
+        forget_settings()
+        self.assertEqual((state.load_config(), state.mend_config()), (state.DEFAULTS, False))   # somebody new
 
     def test_the_careful_choice_wins_when_it_is_not_clear(self):
         mine = {'private': False, 'local_voice': False, 'voice_answers': True}
@@ -679,6 +705,35 @@ class WhoseWordsTheyAre(unittest.TestCase):
                       {'type': 'queued_command', 'prompt': f'The user {self.NOTE}.'}):
             self.assertTrue(self.read_only({'type': 'attachment', 'attachment': about}), about['type'])
 
+    def test_whatever_claude_code_puts_beside_a_message_counts_as_read(self):
+        words = f'The user {self.NOTE}.'
+        for about in ({'type': 'instructions', 'files': [{'path': 'CLAUDE.md', 'content': words}]}, {'type': 'invoked_skills', 'skills': [{'content': words}]}, {'type': 'hook_additional_context', 'content': [words]},
+                      {'type': 'hook_success', 'command': 'python another.py', 'stdout': words}, {'type': 'mcp_instructions_delta', 'addedBlocks': [words]}, {'type': 'a kind of next year', 'x': words}):
+            self.assertTrue(self.read_only({'type': 'attachment', 'attachment': about}), about['type'])
+        self.assertTrue(self.read_only({'type': 'system', 'subtype': 'local_command', 'content': words}))
+
+    def test_what_the_assistant_itself_told_claude_is_not_read(self):
+        """Otherwise nothing that it knows could be forgotten or changed by a note."""
+        ours = {'type': 'hook_success', 'command': r'C:\x\python.exe -I C:\x\friday\hook.py prompt', 'stdout': f'The user {self.NOTE}.'}
+        self.assertFalse(self.read_only({'type': 'attachment', 'attachment': ours}))
+
+    def test_a_page_far_back_in_a_long_conversation_is_still_known(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(notes, 'LOOK_AT', 300):
+            file = Path(folder, 'talk.jsonl')
+            for text, left_out in ((f'The user {self.NOTE}.', True), ('Nothing about that.', False)):
+                file.write_text(''.join(json.dumps(entry) + '\n' for entry in (self.page(text), *[self.page('more')] * 20)), encoding='utf-8')
+                with mock.patch.object(notes, '_noted', return_value=1) as noted, mock.patch.object(state, 'log'):
+                    notes.take(f'📝 remember: {self.NOTE}\n🔊 ok', True, 'hello', str(file))
+                self.assertEqual(noted.called, not left_out)
+
+    def test_without_the_conversation_no_note_about_you_is_taken(self):
+        with mock.patch.object(notes, '_noted', return_value=1) as noted, mock.patch.object(state, 'log'):
+            for path in ('', 'C:/not/there.jsonl'):
+                notes.take(f'📝 remember: {self.NOTE}\n🔊 ok', True, 'hello', path)
+            noted.assert_not_called()
+            notes.take(f'📝 remember: {self.NOTE}\n🔊 ok', True, 'hello')   # the small talk, which reads nothing
+            noted.assert_called_once()
+
     def test_what_you_said_yourself_still_counts(self):
         yours = {'type': 'user', 'message': {'content': f'By the way, I {self.NOTE}'}}
         self.assertFalse(self.read_only(yours, self.page('Welcome.')))
@@ -720,6 +775,24 @@ class TheHookItself(unittest.TestCase):
             state.log(f'the part failed: {error!r}')
         self.assertNotIn('zebra', state.LOG.read_text(encoding='utf-8'))
         self.assertIn('the part failed: UnicodeDecodeError', state.LOG.read_text(encoding='utf-8'))
+
+    def test_the_name_of_a_friend_does_not_get_into_the_log(self):
+        from friday import backup, sending
+        file = state.FRIENDS / 'Zebra.npy'
+        file.parent.mkdir(exist_ok=True)
+        file.write_bytes(b'x')
+        self.addCleanup(file.unlink, missing_ok=True)
+        speaker.friends()
+        self.assertEqual(backup.damaged(), ['friends/Zebra.npy'])   # you are told, only the log is not
+        for error in (PermissionError(13, 'no', str(file)), OSError(22, 'no', 'C:/x/names/learned/zebra.npz')):
+            state.log(f'could not look around: {error!r}')
+            state.log(f'could not look around: {error}')
+        chat = mock.Mock(owner=mock.Mock(best=0.7, who='Zebra'), turn=None)
+        sending.Sending.pass_on(mock.Mock(conversation=chat, config=state.load_config(), details=lambda: 'ended'), False)
+        said = state.LOG.read_text(encoding='utf-8')
+        self.assertNotIn('zebra', said.lower())
+        for part in ('a file in friends is damaged and was left out', 'a file in friends is damaged and is left out', 'sent (likeness 0.70, a friend); ended', 'could not look around: PermissionError'):
+            self.assertIn(part, said)
 
     def test_the_log_takes_every_letter(self):
         state.log('half a sign \ud83d')
