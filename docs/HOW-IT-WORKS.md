@@ -180,6 +180,7 @@ flowchart TD
 - `tests/old` holds a locked backup with made-up data as the assistant wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
 - Claude finds eight skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-security`, `friday-upgrade`, `friday-release`.
 - **Before a push of code** `.githooks/pre-push` asks `tools/reviewed.py` whether a security review of each commit is finished, and git refuses the push when not. Only changes of pictures and of the guides that it names go without. That file notes it: from what Anthropic's plugin says, or by hand. The notes are in the `.git` folder.
+- **After every push** somebody looks how the run "tests" on GitHub ended, and notes it with `--green <address of the run>` or, for its repair, `--red "what failed"`. The same lock refuses the next push until then, also one of guides, a new branch or a version. It believes the note; it cannot look at GitHub itself.
 - `.claude/claude-security-guidance.md` tells Anthropic's plugin `security-guidance`, which looks at each commit, what matters in this project.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:

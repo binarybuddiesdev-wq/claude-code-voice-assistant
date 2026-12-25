@@ -31,7 +31,9 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
    Tell the user that you are waiting for it, about two minutes.
 9. **Push.** Then compare `git rev-parse HEAD origin/<branch>`: they must be equal.
 10. **Afterwards.** The push starts the check "tests" on GitHub. Look at its result, about two minutes later: with `gh`. Without it tell the user to look at the Actions tab; open a browser for it only when the user has said yes to that, because it uses up their plan.
-   A red cross there is a fault to fix, also when all is good here: it stayed unseen for eleven runs once, and for nine another time. **The work is not finished before that run is seen green**, by you or by the user: ask for it, and do not begin the next push over a red one. Write no "should be green".
+   A red cross there is a fault to fix, also when all is good here: it stayed unseen for eleven runs once, and for nine another time. **The work is not finished before that run is seen green**, by you or by the user: ask for it, and begin nothing else before. Write no "should be green".
+   - Green on every Python version: `venv\Scripts\python tools\reviewed.py --green <address of the run>`. Without that note `.githooks/pre-push` refuses the next push.
+   - Red: read the log, make it fail here with the same message, repair only that, note `--red "what failed, and how it is repaired"`, push, and look again.
 
 ## A finished version for everybody
 

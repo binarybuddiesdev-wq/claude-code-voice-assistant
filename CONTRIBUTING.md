@@ -12,7 +12,7 @@ Open an issue; the form asks for what is needed. A security problem goes another
 
 1. Fork the repository and set it up as in [docs/INSTALL.md](docs/INSTALL.md). `install.cmd --files-only` is enough for the tests.
 2. Get the code checker: `venv\Scripts\python -m pip install --require-hashes -r tools\requirements.txt`
-3. Switch on the checks before each commit and push: `git config core.hooksPath .githooks`. A push of code needs a security review; `venv\Scripts\python tools\reviewed.py --help` says how to note it.
+3. Switch on the checks before each commit and push: `git config core.hooksPath .githooks`. A push of code needs a security review; `venv\Scripts\python tools\reviewed.py --help` says how to note it. After each push look how the run "tests" on GitHub ended, and note that in the same way: the next push is refused until then. In a new copy that is the last run on `main`.
 4. Set `FRIDAY_HOME` to an empty temporary folder while you try things, so that your own voice data is not touched.
 5. Make the change on a new branch. For a fault, first write a test that fails because of it.
 6. `venv\Scripts\python tools\check.py` must be good: the code checker and all tests, in about half a minute.
