@@ -232,7 +232,36 @@ class TheExchange(unittest.TestCase):
         one = self.job(lambda *part: next(listens) if part == ('command', 'on') else '9.1 beta')
         one.finish(one.exchange())
         self.assertEqual(self.all(), self.before)
-        self.assertEqual(self.started, ['updating try', 'shim', 'command on', 'command off', 'command on'])
+        self.assertEqual(self.started, ['updating try', 'shim', 'command on', 'command on'])
+
+    def test_turned_off_or_paused_while_the_new_one_begins_to_listen_it_stays_off(self):
+        """In each way you have, whether the new one would have listened or not."""
+        ways = {'off': upkeep.off, 'pause': state.pause, 'app': app.App().asked.pause, 'voice': state.end_listener}
+        for way, work in ways.items():
+            for listens in ('on', None):
+                with self.subTest(way, listens=listens):
+                    self.write(self.before)
+                    clean(self, state.PAUSED, state.WANTED, state.STOP)
+                    state.write_atomic(state.ON_AFTER, '')
+
+                    def answers(*part, work=work, listens=listens):
+                        if part != ('command', 'on'):
+                            return '9.1 beta'
+                        told(work)
+                        return listens
+                    one = self.job(answers)
+                    one.finish(one.exchange())
+                    self.assertEqual(self.started, ['updating try', 'shim', 'command on', 'command off'])
+                    self.assertFalse(state.ON_AFTER.exists())
+
+    def test_off_and_pause_hold_while_the_files_are_mixed(self):
+        """The real run.py: it cannot start the command then, but what you want counts."""
+        self.write({'friday/run.py': (ROOT / 'friday' / 'run.py').read_bytes(), '.update/swapping': b'', '.update/swap.py': b'', '.update/job.json': b''})
+        for word, stays in (('off', False), ('pause', False), ('status', True)):
+            state.write_atomic(state.ON_AFTER, '')
+            done = subprocess.run([sys.executable, '-I', str(self.root / 'friday' / 'run.py'), 'command', word], capture_output=True, encoding='utf-8', timeout=30)
+            self.assertEqual(state.ON_AFTER.exists(), stays, word)
+            self.assertEqual('stays off' in done.stdout + done.stderr, not stays)
 
     def test_it_waits_for_what_runs_and_gives_up_without_a_change(self):
         self.job()
@@ -321,6 +350,13 @@ class TheLastStep(unittest.TestCase):
             state.ON_AFTER.unlink()
             state.write_atomic(state.PAUSED, '')
             self.begun()
+            self.assertFalse(state.ON_AFTER.exists())
+
+    def test_turned_off_while_the_update_itself_turns_it_off(self):
+        with mock.patch.object(state, 'is_running', return_value=True):
+            self.begun(side_effect=lambda **_: state.ON_AFTER.unlink())   # as every way of turning off does
+            self.assertFalse(state.ON_AFTER.exists())
+            self.begun(side_effect=SystemExit('has not stopped'))
             self.assertFalse(state.ON_AFTER.exists())
 
     def test_two_at_once_are_not_possible(self):

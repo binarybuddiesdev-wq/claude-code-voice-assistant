@@ -233,8 +233,7 @@ class Speaking:
                 if self.speaker is me:
                     self.speaking.clear()
                 if self.leaving:   # also when the goodbye could not be spoken
-                    state.remove(state.WANTED)
-                    state.write_atomic(state.STOP, '')
+                    state.end_listener()
 
     def say(self, pieces, listen):
         """The first piece is made before the assistant counts as speaking, so that it hears you until then."""

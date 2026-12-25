@@ -260,9 +260,13 @@ def hand_over(job, window):
     was_on = state.is_running() and not state.PAUSED.exists()   # paused: it stays off then, because turning on opens the microphone
     state.write_atomic(WORK / 'job.json', json.dumps({**job, 'window': window}, ensure_ascii=False))
     shutil.copyfile(state.ROOT / 'friday' / 'swap.py', WORK / 'swap.py')
-    off()   # raises SystemExit when it does not stop; then nothing has been changed
     if was_on:
-        state.write_atomic(state.ON_AFTER, '')
+        state.write_atomic(state.ON_AFTER, '')   # before it is turned off here: when you turn it off in the same moment, that takes the mark away, and nobody writes it again
+    try:
+        off(for_update=True)
+    except SystemExit:   # it does not stop; nothing has been changed
+        state.remove(state.ON_AFTER)
+        raise
     print(f'Everything is here and checked. I put in version {job["version"]} now and am back in about ten seconds.', flush=True)
     subprocess.Popen([outside(), '-I', '-X', 'utf8', str(WORK / 'swap.py'), str(WORK / 'job.json'), 'forward'], cwd=state.HOME, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)

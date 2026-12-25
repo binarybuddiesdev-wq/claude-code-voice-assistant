@@ -74,14 +74,31 @@ class Job:
         return done.stdout.strip() if done.returncode == 0 else None
 
     def turn_on(self):
-        """Only when it was on before, and was neither turned off nor paused since. False when it did not work."""
-        if not self.on_after.exists() or (self.home / 'paused').exists():
+        """Only when it was on before, and was neither turned off nor paused since, also while it begins. False when it did not work."""
+        if not self.wanted():
             return True
-        if self.run('command', 'on') is None:
+        listens = self.run('command', 'on') is not None
+        if not self.wanted():
             self.run('command', 'off')
-            return False
-        self.on_after.unlink(missing_ok=True)
-        return True
+            return True
+        if listens:
+            self.on_after.unlink(missing_ok=True)
+        else:
+            self.stop()
+        return listens
+
+    def wanted(self):
+        return self.on_after.exists() and not (self.home / 'paused').exists()
+
+    def stop(self):
+        """Not with `friday off`: that is your word, and would take the mark away for the old version, too."""
+        (self.home / 'wanted').unlink(missing_ok=True)
+        with contextlib.suppress(PermissionError):   # then the files are in use, and moving them says so
+            try:
+                hold(self.home / 'running.lock').close()
+            except PermissionError:
+                (self.home / 'stop').write_text('', encoding='utf-8')
+                patiently(hold, self.home / 'running.lock').close()
 
     def forward(self):
         """Each file changes places in one step, so none that both versions have is ever missing: run.py must be there when the computer stops in the middle."""
@@ -130,7 +147,6 @@ class Job:
         self.run('shim')
         if not self.turn_on():
             self.back()
-            self.on_after.write_text('', encoding='utf-8')
             return 'the new version did not begin to listen'
         return ''
 

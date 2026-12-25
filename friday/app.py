@@ -122,7 +122,7 @@ class Asked:
         if state.PAUSED.exists():
             state.PAUSED.unlink(missing_ok=True)
         else:
-            state.write_atomic(state.PAUSED, '')
+            state.pause()
 
     def hush(self):
         state.write_atomic(state.HUSH, '')

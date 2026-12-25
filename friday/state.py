@@ -19,7 +19,7 @@ APP_LOCK, SHOW, CLOSE = HOME / 'app.lock', HOME / 'show-window', HOME / 'close-w
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
 VOICE_LOST = HOME / 'voice-lost'   # when a spoken message was given up, see sending.py
 WANTED = HOME / 'wanted'   # the assistant should be on; the hooks start it again if it is not
-ON_AFTER = HOME / 'on-after-update'   # it was on when an update began, and nobody turned it off since; see swap.py
+ON_AFTER = HOME / 'on-after-update'   # it was on when an update began, and nobody turned it off since; see swap.py. Every way of turning off or pausing takes it away, and only updating.py writes it, once
 SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
 HUSH = HOME / 'hush'   # the widget's stop button
 NEAR, REFUSED, MINE = HOME / 'near.json', HOME / 'refused.json', HOME / 'that-was-me'   # when a call just failed, or a message was not sent because of its voice; which one you say was yours, see missed.py
@@ -106,6 +106,18 @@ def patiently(work, *details, **more):
 
 def remove(path):
     patiently(path.unlink, missing_ok=True)
+
+
+def end_listener():
+    """You turned it off: the listener ends, nothing starts it again, and neither does an update that is going on."""
+    remove(ON_AFTER)
+    remove(WANTED)
+    write_atomic(STOP, '')
+
+
+def pause():
+    remove(ON_AFTER)
+    write_atomic(PAUSED, '')
 
 
 def fits(setting, value):

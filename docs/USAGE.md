@@ -74,7 +74,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 - The app's Help page, **Check for updates**, or `friday update --look`: says whether there is a newer finished version, and what is new in it.
 - **Update now**, or `friday update`: gets it, checks that it is the original, and puts it in. The assistant goes on listening until all of it is here. Then it is off for about ten seconds, and the window closes and opens again. After it was started with the command, open the window yourself.
-- It is on again only when it was on before; when it was paused, it is off afterwards. Names, voices, settings and memory are not touched. When something goes wrong, the version from before comes back.
+- It is on again only when it was on before; when it was paused, it is off afterwards. Turning it off or pausing it in these ten seconds counts, too. Names, voices, settings and memory are not touched. When something goes wrong, the version from before comes back.
 - **Check once a day** (the same page, or `friday update-check on`) looks by itself when the app is open. A point beside "Help" then says that there is something new. It is never put in without you.
 - Changes that you made to the program's own files are replaced. A file that the new version does not have is kept in `before-update` in `%USERPROFILE%\.friday-voice`.
 - A copy that you made with Git is updated with Git, see [INSTALL.md](INSTALL.md#update).

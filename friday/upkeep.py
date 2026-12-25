@@ -65,8 +65,9 @@ def on():
     sys.exit(f'{identity.app_name()} did not start. See {state.LOG}')
 
 
-def off():
-    state.ON_AFTER.unlink(missing_ok=True)   # also in the seconds of an update: off means off
+def off(for_update=False):
+    if not for_update:
+        state.remove(state.ON_AFTER)   # also in the seconds of an update: off means off
     if not state.is_running():
         state.WANTED.unlink(missing_ok=True)
         give_space_back()   # it may have been stopped from outside
