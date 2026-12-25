@@ -22,7 +22,7 @@ NOTES = ('You only keep what you write down. Notes are short lines of their own 
 TALK_NOTE = '"📝 talk: yes" when their message had nothing to do with work or a project: such messages then go to their voice companion next time. '
 LOOK_BACK = 'Nothing has been noted for a while: look back over what they said in this conversation, too. '
 CODE = re.compile(r'^[^\S\n]*(```|~~~).*?(?:^[^\S\n]*\1|\Z)', re.MULTILINE | re.DOTALL)
-PRINTED = re.compile(r'<((?:bash|local-command)-std(?:out|err))>(.*?)(?:</\1>|\Z)', re.DOTALL)   # what a command printed that you ran with "!" stands in a message of yours
+PRINTED = re.compile(r'<(?:bash|local-command)-std(?:out|err)\b')   # what a command printed that you ran with "!" stands in a message of yours; from here on nothing is, because a page can have the closing tag in it, too
 BUILT_IN = 'user', 'likes', 'has', 'is', 'wants'   # words of nearly every note
 
 
@@ -59,8 +59,8 @@ def _conversation(path):
             if isinstance(part, dict):
                 text = json.dumps(part.get('content'), ensure_ascii=False) if part.get('type') == 'tool_result' else str(part.get('text', ''))
                 if part.get('type') == 'text':
-                    read += [printed for _, printed in PRINTED.findall(text)]
-                    text = PRINTED.sub(' ', text)
+                    text, *printed = PRINTED.split(text, maxsplit=1)
+                    read += printed
                 (said if yours and part.get('type') == 'text' and not text.lstrip().startswith(state.AUTOMATED) else read).append(text)
     return '\n'.join(said), re.sub(r'\\[nrt"]', ' ', '\n'.join(read))
 

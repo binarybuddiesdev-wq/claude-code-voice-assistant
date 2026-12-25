@@ -206,7 +206,7 @@ class Remembering(unittest.TestCase):
             file.write_text(json.dumps({'type': 'user', 'message': {'content': f'The user {note}'}, **more}), encoding='utf-8')
             self.assertEqual(notes.was_only_read(note, *map(notes._plain, notes._conversation(file))), not yours, more)
         for text in (f'<task-notification> The user {note}', f'<bash-stdout>The user {note}</bash-stdout><bash-stderr></bash-stderr>', f'<bash-input>type page.txt</bash-input>\n<bash-stdout>The user {note}</bash-stdout>',
-                     f'look at this\n<local-command-stdout>The user {note}</local-command-stdout>', f'<bash-stderr>cut off: the user {note}'):
+                     f'look at this\n<local-command-stdout>The user {note}</local-command-stdout>', f'<bash-stdout>a page</bash-stdout> The user {note}', f'<bash-stderr>cut off: the user {note}'):
             file.write_text(json.dumps({'type': 'user', 'origin': {'kind': 'human'}, 'message': {'content': text}}), encoding='utf-8')
             said, read = notes._conversation(file)
             self.assertTrue(notes.was_only_read(note, notes._plain(said), notes._plain(read)), text)
