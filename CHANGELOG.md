@@ -2,7 +2,7 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a key to talk, and six more (`e38db44`, `8e16765`, and one repair)
+## After 0.9 beta: a key to talk, and six more (`e38db44`, `8e16765`, `cb7d706`, and one repair)
 
 **New**
 - **A key to talk, if you want one.** On the Listening page: switch it on and press the key you want; Ctrl+Alt+T is suggested. The name goes on working. While the switch is off, everything is as before. A second press ends your message, and a press while the assistant speaks stops it.
@@ -15,7 +15,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 
 **Better**
 - Telugu letters that a terminal loses at the edge between two scripts no longer keep small talk in the input box.
-- On a slow computer, words that waited for your Enter were not recognised when you called again, and stayed in the box. Now they make room.
+- When you call again, words that waited for your Enter make room also if the window was slow to show them, and a window that does not empty holds the assistant up for three seconds at most.
 
 ## After 0.9 beta: check for updates (`7a6f53b`, `29eda5e`)
 

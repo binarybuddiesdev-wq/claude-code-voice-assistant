@@ -211,13 +211,16 @@ def take_back_here(terminal, mark, sleep=time.sleep):
     whole = written(terminal.lines())
     if not whole or _mark(whole) != mark:   # you sent them, or wrote something: that is yours
         return False
+    until = time.monotonic() + SECONDS   # the listener waits for this, and you are speaking already
     for _ in range(MOST_KEYS):
         terminal.press_control_u()
         sleep(PAUSE)
         left = written(terminal.lines())
         if not left or left != whole[:len(left)]:   # empty; the grey words that Claude Code shows then are not ours
+            return True
+        if time.monotonic() > until:
             break
-    return True
+    return False
 
 
 def _asked(program, *what):

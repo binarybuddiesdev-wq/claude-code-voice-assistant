@@ -155,6 +155,14 @@ class LinesThatTestsRun(unittest.TestCase):
                 if isinstance(node, ast.ClassDef) and any(isinstance(part, ast.FunctionDef) and part.name.startswith('test_') for part in node.body):
                     self.assertEqual([ast.unparse(base) for base in node.bases], ['unittest.TestCase'], f'{file.name}: {node.name}')
 
+    def test_no_test_waits_a_fixed_second_for_a_window(self):
+        """GitHub's computers need longer. `text_window` in test_friday.py waits until the window says that it is ready."""
+        for file in (ROOT / 'tests').glob('test_*.py'):
+            text = file.read_text(encoding='utf-8')
+            self.assertNotRegex(text, r'time\.sleep\([1-9]' + r'[\d.]*\)(?!\\?[\'"])', file.name)
+            if file.name != 'test_friday.py':
+                self.assertNotIn('CREATE_NEW_' + 'CONSOLE', text, file.name)
+
     def test_every_part_with_a_limit_exists(self):
         self.assertLessEqual(set(run_tests.LEAST), {'all', *FILES})
         self.assertIn('permission', run_tests.LEAST)

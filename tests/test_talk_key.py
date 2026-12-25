@@ -1,7 +1,6 @@
 """The key that makes the assistant listen, and words in a voice that was not certain, which wait in the input box. No real key is pressed here."""
 import itertools
 import json
-import subprocess
 import sys
 import threading
 import time
@@ -12,7 +11,7 @@ from unittest import mock
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_friday import BLOCK, Anyone  # it also gives every test an empty FRIDAY_HOME, before the assistant is loaded
+from test_friday import BLOCK, Anyone, patient, text_window  # it also gives every test an empty FRIDAY_HOME, before the assistant is loaded
 
 from friday import app, box, checkup, cli, listener, sending, state, talk_key, window
 from friday.wake import REST_OF_THE_NAME, Conversation
@@ -336,7 +335,7 @@ class KeptWords(unittest.TestCase):
             self.assertEqual(box.keep_here(screen, sleep=quick), '')
 
     def test_a_slow_window_shows_the_sign_late(self):
-        """Seen on GitHub's computers: the words were remembered without the sign, and later not known any more."""
+        """Else the words are remembered without the sign, and later not known any more."""
         for late in (3, 6):
             screen, looks = Screen('❯ fix the login page'), itertools.count()
             lines, write = screen.lines, screen.write
@@ -354,6 +353,15 @@ class KeptWords(unittest.TestCase):
         screen = Screen('❯ fix the login page', after=lambda rows: rows)
         with mock.patch.object(box, 'KEEP_SECONDS', 0.05):
             self.assertTrue(box.keep_here(screen, sleep=quick))
+
+    def test_a_window_that_does_not_empty_is_left_in_time(self):
+        """The listener waits for this when you call again, and gives up after HELPER_SECONDS: 60 keys took five of the six seconds here, and more on GitHub's computers."""
+        screen = Screen('❯ fix the login page')
+        mark = box.keep_here(screen, sleep=quick)
+        screen.press_control_u = lambda: screen.keys.append('U')
+        with mock.patch.object(box, 'SECONDS', 0.05), mock.patch.object(box, 'MOST_KEYS', 10 ** 9):
+            self.assertFalse(box.take_back_here(screen, mark, sleep=quick))   # and it does not say that it did
+        self.assertLessEqual(max(box.SECONDS, box.KEEP_SECONDS), box.HELPER_SECONDS / 2)   # the rest is for starting the program
 
     def test_letters_that_a_terminal_loses(self):
         """Seen in the usual text window of Windows with Claude Code 2.1.358."""
@@ -375,19 +383,16 @@ class KeptWords(unittest.TestCase):
 
     def test_a_real_console(self):
         """A hidden text window whose program draws such a box and ends with what it got."""
-        code = ('import ctypes, msvcrt, sys, time\nsys.stdout.reconfigure(encoding="utf-8")\nctypes.windll.kernel32.SetConsoleOutputCP(65001)\n'
-                'def draw(end):\n    print("\\n" * 40 + "─" * 40); print("❯ fix the login page" + end); print("─" * 40, flush=True)\n'
-                'draw("")\nuntil = time.time() + 60\ngot = ""\n'
-                'while time.time() < until:\n    if msvcrt.kbhit():\n        got += msvcrt.getwch()\n        draw(got)\n        if got.endswith("\\x15"): sys.exit(len(got))\n    time.sleep(0.01)\n')
-        shown = subprocess.Popen([sys.executable, '-c', code], creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0))
-        self.addCleanup(shown.kill)
-        until = time.monotonic() + 20
-        while not (mark := box.keep(shown.pid)) and time.monotonic() < until:   # it has not drawn its box yet, and then nothing was written
-            time.sleep(0.2)
+        code = ('got = ""\ndef draw():\n    print("\\n" * 40 + "─" * 40); print("❯ " + ("fix the login page" + got if "\\x15" not in got else "")); print("─" * 40, flush=True)\n'
+                'draw()\nready()\nuntil = time.time() + 90\n'
+                'while time.time() < until:\n    if msvcrt.kbhit():\n        got += msvcrt.getwch()\n        draw()\n        if got.endswith("\\x15"): sys.exit(got != ".\\x15")\n    time.sleep(0.01)\nsys.exit(5)\n')
+        patient(self)
+        shown = text_window(self, code)
+        mark = box.keep(shown.pid)
         self.assertEqual(len(mark), 64)
         self.assertFalse(box.take_back(shown.pid, 'another mark'))
         self.assertTrue(box.take_back(shown.pid, mark))
-        self.assertEqual(shown.wait(20), 2)                                # the sign, then Ctrl+U
+        self.assertEqual(shown.wait(100), 0)                               # only the sign, then Ctrl+U
 
 
 class NotCertain(unittest.TestCase):

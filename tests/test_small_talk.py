@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_friday  # noqa: F401  sets the temporary folder before the assistant's code is loaded
+import test_friday
 import test_rules
 from friday import box, cli, extras, hook, memory, reminders, small_talk, sorting, state, style, telling
 from friday.languages import change_to
@@ -426,14 +426,11 @@ class InputBox(unittest.TestCase):
 
     def test_a_real_console(self):
         """A text window of its own, hidden, in which a program draws such a box and waits for the key."""
-        code = ('import ctypes, msvcrt, sys, time\nsys.stdout.reconfigure(encoding="utf-8")\nctypes.windll.kernel32.SetConsoleOutputCP(65001)\n'
-                'print("─" * 40); print("❯ tell me a joke"); print("─" * 40, flush=True)\nuntil = time.time() + 60\n'
+        code = ('print("─" * 40); print("❯ tell me a joke"); print("─" * 40, flush=True)\nready()\nuntil = time.time() + 90\n'
                 'while time.time() < until:\n    if msvcrt.kbhit():\n        sys.exit(ord(msvcrt.getwch()))\n    time.sleep(0.02)\n')
-        hidden = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0)
-        shown = subprocess.Popen([sys.executable, '-c', code], creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=hidden)
-        time.sleep(1)
+        shown = test_friday.text_window(self, code)
         box.clean_up(shown.pid, 'tell me a joke')
-        self.assertEqual(shown.wait(20), 0x15)
+        self.assertEqual(shown.wait(100), 0x15)
 
     def test_a_program_without_a_console(self):
         with mock.patch.object(box.sys, 'argv', ['box', '0']), mock.patch.object(box.sys, 'stdin', mock.Mock(buffer=io.BytesIO(b'x'))), mock.patch.object(box, 'Terminal', side_effect=OSError(6, 'none')):

@@ -44,6 +44,32 @@ def word(*notes, stretch=1.0, noise=0.0):
 wake.save_templates([wake.make_template(word(200, 900, 400))])
 
 
+def text_window(test, code, *given):
+    """A hidden text window with a program that stands for Claude Code. `code` calls ready() when all is drawn: this is waited for, never a fixed second, because GitHub's computers are slow."""
+    sign = Path(tempfile.mkdtemp(), 'ready')
+    begin = ('import ctypes, msvcrt, sys, time\nsys.stdout.reconfigure(encoding="utf-8")\nctypes.windll.kernel32.SetConsoleOutputCP(65001)\n'
+             'def ready(sign=sys.argv.pop()): open(sign, "w").close()\n')
+    shown = subprocess.Popen([sys.executable, '-c', begin + code, *given, str(sign)], creationflags=subprocess.CREATE_NEW_CONSOLE,
+                             startupinfo=subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0))
+    test.addCleanup(shown.wait)
+    test.addCleanup(shown.kill)
+    until = time.monotonic() + 60
+    while not sign.exists():
+        test.assertIsNone(shown.poll(), 'the program in the window ended by itself')
+        test.assertLess(time.monotonic(), until, 'the window did not draw its box')
+        time.sleep(0.05)
+    return shown
+
+
+def patient(test):
+    """The program gives up after a few seconds, because you are waiting. On a computer that is busy with all the tests that is right, too, but it says nothing about the keys, so here it gets a minute and a half."""
+    code = (f'import importlib, sys; sys.path.insert(0, {str(state.ROOT)!r}); from friday import box, projects\n'
+            'projects.WAIT = box.SECONDS = box.KEEP_SECONDS = 90; importlib.import_module("friday." + sys.argv.pop(1)).main()')
+    for patch in (mock.patch.object(state, 'python', lambda part, *given, window=False: [sys.executable, '-c', code, part, *given]), mock.patch('friday.box.HELPER_SECONDS', 100)):
+        patch.start()
+        test.addCleanup(patch.stop)
+
+
 def replaced(test, name):
     """One stand-in for `window` or `voice` in both halves of the background program."""
     fake = mock.MagicMock()
