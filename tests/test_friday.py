@@ -693,7 +693,7 @@ class TooEarly(unittest.TestCase):
         """What it makes of the 2.5 seconds after a message, with speech in the pieces `talking`."""
         pieces = iter(range(25))
         speech = mock.Mock(active=lambda block: next(pieces) in talking)
-        with mock.patch('friday.listener.Speech', return_value=speech):
+        with mock.patch('friday.learning.Speech', return_value=speech):
             self.listener.was_it_too_early([BLOCK] * 25, mock.Mock(likeness=lambda sound: likeness))
         return self.tuning.slack()
 
@@ -707,7 +707,7 @@ class TooEarly(unittest.TestCase):
         self.assertLess(self.after((), 0), 2.0)                      # and slowly back
 
     def test_only_the_quiet_time_after_your_own_message_is_looked_at(self):
-        with mock.patch('friday.listener.in_background') as judged:
+        with mock.patch('friday.learning.in_background') as judged:
             self.listener.after_sending = []
             for _ in range(24):
                 self.listener.watch_for_more(BLOCK)
@@ -1408,22 +1408,22 @@ class YourWay(unittest.TestCase):
         self.assertFalse(self.judge(8, 0.50, 0.58).heard)           # a long one has enough moments of its own
 
     def test_not_sure_is_said_aloud_and_a_clear_stranger_gets_a_tone(self):
-        from friday import listener
+        from friday import listener, sending
         for best, said in ((0.54, True), (0.2, False)):
-            with self.subTest(best=best), mock.patch.object(listener, 'window'), mock.patch.object(listener, 'voice') as voice, \
+            with self.subTest(best=best), mock.patch.object(sending, 'window') as window, mock.patch.object(sending, 'voice') as voice, \
                     mock.patch.object(state, 'queue_speech') as queue:
                 chat = mock.Mock(called=True, yours=False, call_voice=0.2, only_the_name=False, owner=mock.Mock(best=best))
                 chat.called_again.return_value = False
                 it = listener.Listener.__new__(listener.Listener)
                 it.conversation, it.private = chat, False
-                it.target = listener.window.claude_window.return_value
+                it.target = window.claude_window.return_value
                 it.missed, it.recorded, it.records_by_now = [], True, lambda: True
                 it.details = lambda: ''
                 it.end(True, False)
                 self.assertEqual(queue.called, said)
                 self.assertEqual(len(it.missed), said)              # the next message says that you had to try again
                 self.assertEqual(voice.tone.called, not said)
-                listener.window.press.assert_called_once_with(listener.window.VK_ESCAPE)
+                window.press.assert_called_once_with(window.VK_ESCAPE)
 
     def test_it_remembers_your_tones_and_nobody_elses(self):
         unit = lambda *v: np.array(v) / np.linalg.norm(v)

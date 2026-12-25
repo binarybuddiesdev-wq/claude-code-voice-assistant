@@ -9,6 +9,7 @@ Change nothing while reviewing. The user decides what gets fixed; then use `frid
 
 1. **What is looked at?** Say it first. A branch: `git diff main...HEAD`. On `main`: `git diff HEAD` and new files. Or the whole program.
 2. **`venv\Scripts\python tools\check.py`.** What it finds needs no judgement. Do not repeat its work by eye.
+   For safety alone, and before each commit, there is `friday-security`: who could misuse it, and the places where that would do harm.
 3. **Fill in the list below**, every line, also for a change of one line, and show it.
 4. **How deep?** The number of files says little; something new says a lot.
    - *Small:* a text, a colour, the same safe edit in many places. The list and the checks are enough. Say so.

@@ -2,7 +2,24 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: tidier inside
+## After 0.9 beta: what was left over, and a security review of its own
+
+**Fixed**
+- **Friends with Telugu or Hindi names.** The vowel signs were dropped, so రాము, రమా and రమ were one friend: the second one replaced the voice of the first and was called by the wrong name. If a friend's name is shown without its signs on the
+  People page, forget that one there and teach the voice again.
+- When a change in the app was refused, for example because it was still busy, the page went on showing the new value, also "Your voice never leaves this computer". It shows the real settings again now.
+- Teaching your "yes" and "no" again keeps the old two until both new ones are good. Before, one that failed left you with none.
+- "Forget" beside a reminder always means the one you see, also when the list has just changed. What you had begun in an empty field no longer loses its place when the page is drawn again.
+- A spoken answer that ends while you delete something from the notes of the week is no longer lost.
+- Of the copies of Claude Code's settings, which can hold keys, the first and the last 20 are kept. Before, they piled up. **The older ones between are deleted the next time those settings change.**
+- A name without any letter, or one that Windows keeps for itself such as "con", is refused with a sentence that says so.
+
+**For whoever works on it**
+- New skill `friday-security`: a security review made for this assistant, before each commit of code. A test keeps the list of all places that start a program, go online, press keys or open the microphone; a new one stops the commit.
+- `learning.py` is new, taken out of `listener.py`: what a message teaches the assistant about you. The limit for how much one function may decide went from 12 to 9. Old and new gave the same result in 74,041 made-up situations.
+- Turning on and off, `friday check`, the small settings, and which window gets the keys have more tests.
+
+## After 0.9 beta: tidier inside (`86bb5c1`)
 
 Nothing works differently for you.
 

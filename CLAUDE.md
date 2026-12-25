@@ -27,6 +27,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - `friday-change`: add or change a setting, a command, a page, a language, or fix a fault
 - `friday-test`: which check a change needs, how to write a test, and what tests cannot show
 - `friday-review`: look over a change, or the whole program, without changing it
+- `friday-security`: can somebody else give orders, get at private data or run something? Before every commit of code
 - `friday-upgrade`: newer versions of the libraries
 - `friday-release`: everything before a commit or push
 
@@ -41,12 +42,14 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
   3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `history.py`) or the Help page? Change it.
      **Pictures only when this change made the app itself look different:** then take only those pages again (`tools\pictures.py help today`, with sample data). Otherwise do not run it, and open no window or browser.
 
+  Before the commit goes `friday-security` over the change; a proved finding of high weight is fixed first.
   Tell the user for each of the three what was updated, or that nothing had to be.
 - Before each push, ask the user: a new branch, or directly to `main`?
 - Never delete saved wake names or voice data. Switch between them instead.
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
 - Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside the assistant.
+- A new place that starts a program, goes online, presses keys or opens the microphone goes into `DOORS` in `tests/test_rules.py`, after `friday-security`.
 - `state.py`, `languages.py`, `heard.py`, `style.py`, `memory.py`, `notes.py`, `private.py`, `feeling.py`, `diary.py`, `words.py`, `extras.py`, `telling.py`, `sorting.py`, `small_talk.py`, `box.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
 - Off must mean off. Nothing but the user turns the assistant on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.

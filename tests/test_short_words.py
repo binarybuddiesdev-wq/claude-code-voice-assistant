@@ -5,7 +5,7 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
-from friday import listener, state, voice
+from friday import listener, sending, state, voice
 from friday.speaker import WORD_AFTER_CALL, WORD_ALONE, Owner
 from friday.wake import RATE, Conversation, Speech, Spoken
 
@@ -78,10 +78,10 @@ class TurningOff(unittest.TestCase):
         for file in state.QUEUE.glob('*'):
             file.unlink()
         for name in ('window', 'voice'):
-            patch = mock.patch.object(listener, name)
+            patch = mock.patch.object(sending, name)
             setattr(self, name, patch.start())
             self.addCleanup(patch.stop)
-        for patch in (mock.patch.object(listener.stt, 'ready', return_value=True), mock.patch.object(listener, 'in_background', lambda work, *details: work(*details))):
+        for patch in (mock.patch.object(listener.stt, 'ready', return_value=True), mock.patch.object(sending, 'in_background', lambda work, *details: work(*details))):
             patch.start()
             self.addCleanup(patch.stop)
 

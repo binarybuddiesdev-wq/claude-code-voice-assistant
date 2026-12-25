@@ -17,6 +17,7 @@ import sherpa_onnx
 from friday.state import HOME, ROOT, log, patiently, set_aside, write_atomic
 
 RATE = 16000
+BLOCK = RATE // 10   # the microphone gives its sound in pieces of a tenth of a second
 MODELS = ROOT / 'models'
 TEMPLATES = HOME / 'wake.npz'
 STEP = 1280          # 80 ms

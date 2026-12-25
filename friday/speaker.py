@@ -1,5 +1,6 @@
 """Whose voice is it? Compares speech with voiceprints of you and your friends. They never leave this computer."""
 import re
+import unicodedata
 
 import numpy as np
 import sherpa_onnx
@@ -36,6 +37,7 @@ STILL_LIKE_THE_FIRST, SAME_TONE, MOST_TONES = 0.60, 0.88, 8
 
 # Not a friend's name, however it is written ("me!" becomes "me"): a voice with it would count as yours.
 YOU = 'me', 'the user', 'a group'
+LOOKS_LIKE = str.maketrans('аеорсһѕмтυο', 'aeopchsmtuo')   # Russian and Greek letters, for the names above
 
 
 def _unit(vector):
@@ -198,15 +200,22 @@ def _rows(path):
 
 
 def friend_file(name):
-    safe = re.sub(r'[^\w -]', '', name).strip()
-    return FRIENDS / f'{safe}.npy' if safe and safe.lower() not in YOU else None
+    # The vowel signs of Telugu and Hindi are no letters for Python. Without them two friends would be one file: రాము, రమా and రమ.
+    safe = ''.join(sign for sign in unicodedata.normalize('NFC', name) if sign.isalnum() or sign in ' _-' or unicodedata.category(sign) in ('Mn', 'Mc')).strip()
+    return FRIENDS / f'{safe}.npy' if re.search(r'\w', safe) and not _means_you(safe) else None
+
+
+def _means_you(name):
+    """Also with an accent, or in letters that only look different."""
+    plain = unicodedata.normalize('NFKD', name).lower().translate(LOOKS_LIKE)
+    return ' '.join(re.sub(r'[^\w -]', '', plain).replace('_', ' ').replace('-', ' ').split()) in YOU
 
 
 def friends():
     files = sorted(FRIENDS.glob('*.npy'))
-    if wrong := [path.stem for path in files if path.stem.lower() in YOU]:
+    if wrong := [path.stem for path in files if _means_you(path.stem)]:
         log(f'left out {len(wrong)} voice of a friend whose name would make it yours')
-    known = {path.stem: if_readable(_rows, path) for path in files if path.stem.lower() not in YOU}
+    known = {path.stem: if_readable(_rows, path) for path in files if not _means_you(path.stem)}
     return {name: prints for name, prints in known.items() if prints is not None}
 
 

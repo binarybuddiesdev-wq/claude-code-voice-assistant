@@ -82,38 +82,48 @@ def _look(command, folder):
     return OUTSIDE if outside else LOOK
 
 
+def _reading(tool, details, folder):
+    path = _path(details)
+    everything = ' '.join(str(details.get(part, '')) for part in ('pattern', 'glob')) + ' ' + path
+    if NETWORK.search(everything) or SECRET.search(everything) or ':' in path[2:]:
+        return None
+    real = _real(path, folder)
+    if SECRET.search(real) or NETWORK.search(real):
+        return None
+    if tool != 'Read':
+        return _search(tool, details, path, folder)
+    return (LOOK if folder and _inside(path, folder, itself=True) else OUTSIDE) if path else None
+
+
+def _changing(_tool, details, folder):
+    path = _path(details)
+    if not path or not folder or NETWORK.search(path) or not _inside(path, folder) or DISGUISED.search(path[2:] if path[1:2] == ':' else path):
+        return None
+    if _inside(Path(folder, path), ROOT):   # the assistant's own program: a spoken yes must not change what a spoken yes may do
+        return None
+    return _change(path, folder)
+
+
+def _running(_tool, details, folder):
+    command = str(details.get('command', '')).strip()
+    if not PLAIN.fullmatch(command) or '\n' in command or SECRET.search(command) or NETWORK.search(command) or details.get('dangerouslyDisableSandbox'):
+        return None
+    if any(way.fullmatch(command) for way in LOOKING):
+        return None if ':' in DRIVE.sub('', command) else _look(command, folder)
+    return RUN if any(way.fullmatch(command) for way in RUNNING) else None
+
+
+def _path(details):
+    return str(details.get('file_path') or details.get('notebook_path') or details.get('path') or '')
+
+
+# A tool that is not here is never asked about aloud.
+RULES = {**dict.fromkeys(('Read', 'Glob', 'Grep'), _reading), **dict.fromkeys(('Edit', 'Write', 'NotebookEdit'), _changing), **dict.fromkeys(('Bash', 'PowerShell'), _running)}
+
+
 def question_for(tool, details, folder):
     """The question to ask aloud, or None when this must be answered on the keyboard."""
     try:
-        return _question(tool, details, folder)
+        return RULES[tool](tool, details, folder) if tool in RULES else None
     except (OSError, ValueError):   # nobody knows where this path leads
         return None
-
-
-def _question(tool, details, folder):
-    path = str(details.get('file_path') or details.get('notebook_path') or details.get('path') or '')
-    if tool in ('Read', 'Glob', 'Grep'):
-        everything = ' '.join(str(details.get(part, '')) for part in ('pattern', 'glob')) + ' ' + path
-        if NETWORK.search(everything) or SECRET.search(everything) or ':' in path[2:]:
-            return None
-        real = _real(path, folder)
-        if SECRET.search(real) or NETWORK.search(real):
-            return None
-        if tool != 'Read':
-            return _search(tool, details, path, folder)
-        return (LOOK if folder and _inside(path, folder, itself=True) else OUTSIDE) if path else None
-    if tool in ('Edit', 'Write', 'NotebookEdit'):
-        if not path or not folder or NETWORK.search(path) or not _inside(path, folder) or DISGUISED.search(path[2:] if path[1:2] == ':' else path):
-            return None
-        if _inside(Path(folder, path), ROOT):   # the assistant's own program: a spoken yes must not change what a spoken yes may do
-            return None
-        return _change(path, folder)
-    if tool in ('Bash', 'PowerShell'):
-        command = str(details.get('command', '')).strip()
-        if not PLAIN.fullmatch(command) or '\n' in command or SECRET.search(command) or NETWORK.search(command) or details.get('dangerouslyDisableSandbox'):
-            return None
-        if any(way.fullmatch(command) for way in LOOKING):
-            return None if ':' in DRIVE.sub('', command) else _look(command, folder)
-        if any(way.fullmatch(command) for way in RUNNING):
-            return RUN
-    return None

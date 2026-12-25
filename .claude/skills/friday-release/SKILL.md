@@ -11,6 +11,7 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
 2. **Which branch?** When the user has not said it, recommend one with the reason and wait: `main` for a finished change, a new branch for a risky or half-finished one.
 3. **Checks:** `venv\Scripts\python tools\check.py`: the code checker and every test. All has to be good. Never skip a hook (`--no-verify`) or a test to get through.
    `friday-review` first: its list always, the whole of it for everything that is not small. What it finds is fixed, or the user has decided to leave it.
+   Then `friday-security` over everything that goes along, for every change of code, a library, the page or the workflow. A proved finding of high weight stops the push.
 4. **Guides, mandatory for every push of code.** Read every file of `git ls-files "*.md"`, do not only search: `README.md`, `CLAUDE.md`, `docs/*.md`, and each skill in `.claude/skills`. The tests notice a missing command or file, but not a sentence that is no longer true.
    - `CHANGELOG.md`: a new part at the top, in plain words. Give the part below it the short number of its commit.
    - `docs/HISTORY.md`: only for a larger change, with the reason, and with what was tried and dropped.

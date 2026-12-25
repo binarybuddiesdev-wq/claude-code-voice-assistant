@@ -17,7 +17,7 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
-from friday import hook, notes, permission, progress, reminders, speaker, state, style, tuning, wake
+from friday import claude_settings, diary, hook, notes, permission, progress, reminders, speaker, state, style, teaching, tuning, wake
 from friday.languages import LANGUAGES, MEN, voice_for
 
 
@@ -925,6 +925,60 @@ class QuickerAndTheSame(unittest.TestCase):
             self.assertEqual((len(history.shown()), len(history.shown()), len(history.shown(1))), (number, number, 1))
         with mock.patch.object(history.re, 'match', side_effect=AssertionError('read again')):   # nothing is new
             self.assertEqual(len(history.shown()), 3)
+
+
+class TwoFriends(unittest.TestCase):
+    def test_vowel_signs_belong_to_a_name(self):
+        """Without them the second of these friends replaced the first, and was called by the other's name."""
+        names = ['రాము', 'రమా', 'రమ', 'राम', 'रमा', 'Ravi', 'Ravi-2']
+        self.assertEqual([speaker.friend_file(name).stem for name in names], names)
+        self.assertEqual(speaker.friend_file('Jose\u0301'), speaker.friend_file('Jos\u00e9'))   # the same name, typed in two ways
+
+    def test_no_sign_makes_a_friend_you(self):
+        for name in ('m\u00e9', 'me\u0301', '\uff4d\uff45', 'm\u200be', 'The  \u00faser', '\u0301', '../me', '...', 'me_', '_me', 'the_user', 'A-group', 'm\u0435'):
+            self.assertIsNone(speaker.friend_file(name), ascii(name))
+
+    def test_a_name_that_gets_no_file_of_its_own_is_refused(self):
+        for name in ('...', '?!', 'con', ' NUL ', 'com1'):
+            self.assertRaises(SystemExit, teaching.must_be_a_name, name)
+        for name in ('Nova', 'కోన్', 'Connie', 'Hey con', ''):   # an empty one has its own words
+            teaching.must_be_a_name(name)
+
+
+class NothingPilesUpOrGetsLost(unittest.TestCase):
+    def test_old_copies_of_claude_codes_settings(self):
+        """They can hold keys. The first is from before the assistant came, so it stays."""
+        folder = state.HOME / 'backup'
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(claude_settings, 'HOME', Path(other)):
+            folder, path = Path(other, 'backup'), Path(other, 'settings.json')
+            folder.mkdir()
+            for number in range(40):
+                (folder / f'settings-20260101-0000{number:02}.json').write_text(str(number), encoding='utf-8')
+            (folder / 'something of yours.json').write_text('x', encoding='utf-8')
+            path.write_text('{}', encoding='utf-8')
+            claude_settings._write(path, {'a': 1})
+            kept = sorted(folder.glob('settings-*.json'))
+            self.assertEqual((len(kept), kept[0].read_text(encoding='utf-8'), kept[1].read_text(encoding='utf-8'), kept[-1].read_text(encoding='utf-8')), (1 + claude_settings.COPIES, '0', '21', '{}'))
+            self.assertTrue((folder / 'something of yours.json').exists())
+
+    def test_what_is_finished_while_you_forget_something_else(self):
+        diary.FOLDER.mkdir(parents=True, exist_ok=True)
+        clock = time.localtime()
+        file = diary.FOLDER / f'{time.strftime("%Y-%m-%d", clock)}.txt'
+        forget(self, file)
+        file.write_text('10:00 [x] the secret\n10:01 [x] stays\n', encoding='utf-8')
+        real, others = diary.write_atomic, []
+
+        def slowly(*details, **more):
+            others.append(threading.Thread(target=diary.note, args=('the new one', 'x', clock)))
+            others[0].start()
+            time.sleep(0.2)   # the other program had time to write into the old file
+            real(*details, **more)
+        with mock.patch.object(diary, 'write_atomic', slowly):
+            diary.forget('secret')
+        others[0].join()
+        text = file.read_text(encoding='utf-8')
+        self.assertEqual(('secret' in text, 'stays' in text, 'the new one' in text), (False, True, True))
 
 
 if __name__ == '__main__':

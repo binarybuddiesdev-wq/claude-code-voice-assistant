@@ -71,14 +71,14 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 - `listener.py` ends when the file `stop` appears. `let_go` then also ends Claude Code's recording.
 - "Turn off" by voice is one of the `COMMANDS` in `languages.py`. hook.py does not pass it on to Claude, and refuses it from a friend and from a group. It takes it from you, and
   from anybody when the assistant cannot know who speaks: with `friday listen everyone`, or before it has learned your voice.
-  When the voice check is not certain of such a short word, but the call before it was yours, `perhaps_turn_off` in `listener.py` reads it on this computer and obeys only "turn off" and "go to sleep".
+  When the voice check is not certain of such a short word, but the call before it was yours, `perhaps_turn_off` in `sending.py` reads it on this computer and obeys only "turn off" and "go to sleep".
 
 ## Files
 
 | File in `friday/` | What it does |
 |---|---|
 | `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk` and `box`, and `shim` for the installer. Only `hook.py` is started directly by Claude Code, also with `-I` |
-| `listener.py`, `sending.py`, `speaking.py` | The background program: when to listen and recover; the keys that start, send and throw away a recording; what to say next, and what a spoken command does |
+| `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
 | `group.py` | Several people in one message: who said what, with their words, while you still talk |
 | `recording.py` | Which programs have a microphone open now, from Windows' sound system |
 | `wake.py` | The wake name, saved names, speech detection, the class `Conversation` |
@@ -164,7 +164,7 @@ flowchart TD
 - After every push GitHub runs the same check on fresh Windows computers with Python 3.12, 3.13 and 3.14 (`.github/workflows/tests.yml`, the Actions tab). It gets no voice data and no keys.
 - `venv\Scripts\python tools\pictures.py` takes the pictures of the guides again, with sample data; `pictures.py help` only that page. The window is in front meanwhile. Only after a change that can be seen in the app.
 - `tests/old` holds a locked backup with made-up data as the assistant wrote it on that day. A test opens it, so that what people have saved still works after a change. Never make it again; add new ones beside it.
-- Claude finds seven skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-upgrade`, `friday-release`.
+- Claude finds eight skills in `.claude/skills` when it works in this folder: `friday-setup`, `friday-diagnose`, `friday-change`, `friday-test`, `friday-review`, `friday-security`, `friday-upgrade`, `friday-release`.
 - Restart after a change: `friday off`, then `friday on`.
 - `friday/ui/wall.js` is built from `friday/ui/src/wall.js` with three.js (revision 188) and esbuild. Only for changes to the 3D wall, in a folder outside this one with Node.js:
   `npm install three@0.188 esbuild`, copy `src/wall.js` there, then

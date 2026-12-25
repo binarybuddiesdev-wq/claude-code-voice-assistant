@@ -7,7 +7,7 @@
 | The program | this folder | Yes |
 | Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, which words mean work, notes about your style, what you talked about, reminders, what was finished this week, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
 | The Sarvam key, encrypted | in the same folder | **Never** |
-| Backups of your Claude Code settings | `%USERPROFILE%\.friday-voice\backup` | **Never** |
+| Backups of your Claude Code settings: the very first, and the last 20 | `%USERPROFILE%\.friday-voice\backup` | **Never** |
 
 Voiceprints are number patterns, not recordings, but they are still personal. Git writes the name and mail address from your Git settings
 into each version that you save, and everybody can read them in a public repository. GitHub has a hidden address for this (Settings → Emails); set it with `git config user.email`.
@@ -75,7 +75,7 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 | Danger | What stands against it | Watched by | What remains |
 |---|---|---|---|
 | Somebody else gives Claude an order in your room | The voice check on every call and message | `test_friday.YourWay`, `test_short_words.ShortWords` | A very similar voice, or a good recording of yours |
-| A friend's word counts as yours | Claude is told who said what. Not known, an error or a late result never counts as you | `test_group.WhatClaudeHears`, `test_group.OnlyItsOwnMessage`, `test_faults.NobodyBecomesYou` | Never tried with several real people. Without group mode, a word or two of somebody else inside your message can go unnoticed |
+| A friend's word counts as yours | Claude is told who said what. Not known, an error or a late result never counts as you | `test_group.WhatClaudeHears`, `test_group.OnlyItsOwnMessage`, `test_faults.NobodyBecomesYou`, `test_faults.TwoFriends` | Never tried with several real people. Without group mode, a word or two of somebody else inside your message can go unnoticed |
 | A spoken yes allows too much | A short list of small things; all else needs the keyboard, also when it is not known where a path leads | `test_friday.Permissions`, `test_faults.SmallPermissions` | A project's own tests run that project's code. A secret in a file with an ordinary name is not recognised |
 | A key lands in the wrong place | The assistant looks for the window, an open question and a real recording just before each key | `test_friday.Audit`, `test_faults.WordsInTheBox` | Several tabs in one window look the same to the assistant |
 | The microphone stays open | Off and paused close it, and end Claude Code's recording, too | `test_friday.OffMeansOff` | |
@@ -83,6 +83,8 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 | Your voice data is put on GitHub | It lies outside this folder; a check before each commit looks for your name, addresses and keys | `test_rules.NothingPrivate` | Other people's names have to be found by reading |
 | A project, page or note plants an instruction | Notes, facts and misheard words are cleaned and given as words only; those about permission or with a command are refused, and notes whose words come from something that Claude read are left out; projects cannot run code inside the assistant | `test_friday.Safe`, `test_faults.TheCommand`, `test_faults.WhoseWordsTheyAre`, `test_memory.Remembering` | Claude itself reads what you let it read. A lie about you in other words than the page has can still be noted |
 | Somebody else learns what you told the assistant | The memory is given to Claude only when it was certainly you, and beside the project you are answered without it when somebody else is heard | `test_memory.Remembering`, `test_small_talk.SmallTalk` | Whoever uses your Windows account can read it. Typed messages count as yours |
+| Words become a part of the app's window, or it says something untrue about privacy | Every value is escaped; the page has no way to the internet; after a refused change it shows the real settings again | `test_page.NothingBecomesAPartOfThePage`, `test_page.TheWindowTellsTheTruth` | The first of these two tests needs Node.js |
+| A new part opens a new way in | Each place that starts a program, goes online, presses keys or opens the microphone is on a list; another one stops the commit | `test_rules.Doors` | The list says where to look, not that all is right there |
 | A library was changed by somebody | Fingerprints for each one, and as few as possible | `test_friday.Safe` for the speech model; `pip` for the libraries | A bad version published by the maker |
 | Your names and voices are lost | Files are written in one step, damaged ones are kept, locked backups | `test_faults.DamagedFiles`, `test_friday.Backup`, `test_saved_data.OldBackups` | A backup is made only when you ask for it |
 

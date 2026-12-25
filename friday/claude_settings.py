@@ -20,6 +20,7 @@ def _place():
 SETTINGS = _place()
 PREVIOUS = HOME / 'previous-voice.json'
 SCRIPT = ROOT / 'friday' / 'hook.py'
+COPIES = 20   # of the settings, beside the very first
 EVENTS = {   # event: (what hook.py is told, which kinds of the event)
     'UserPromptSubmit': ('prompt', None), 'Stop': ('stop', None), 'StopFailure': ('failed', None),
     'Interrupt': ('interrupted', None), 'SessionEnd': ('interrupted', None), 'PermissionRequest': ('ask', None),
@@ -63,6 +64,8 @@ def _write(path, settings, keep_old=True):
         backup = HOME / 'backup' / f'settings-{time.strftime("%Y%m%d-%H%M%S")}.json'
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, backup)
+        for old in sorted(backup.parent.glob('settings-*.json'))[1:-COPIES]:   # they can hold keys, so not more than needed. The first one is from before the assistant came
+            old.unlink(missing_ok=True)
     write_atomic(path, json.dumps(settings, indent=2, ensure_ascii=False) + '\n', lasting=True)
 
 

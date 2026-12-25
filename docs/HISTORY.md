@@ -73,6 +73,9 @@
 31. **Tidier inside.** Measured first: 706 functions, half of them no longer than 6 lines, no copied code and no circles, but a few that decided a dozen things at once. Those were split, and proved by running the old and the new
     program through the same 33,984 situations. Looked at and left alone: making the sound of the online voice (25 milliseconds in a whole sentence; most of the 0.65 seconds until its first sound is the service), and `permission.py`, whose one long
     function is easier to check when all its rules stand together.
+32. **What had been left.** The listening program has a fourth part, `learning.py`, and `permission.py` one function for each kind of tool after all, once 31,458 questions had the same answer before and after. No function is over 9 now. The app's
+    page was read for the first time and tried in a browser without a window, in every look and with hostile words in every value: none came through, but after a refused change it went on showing the new value, "private" included.
+    The worst fault was found by looking at names: Python counts Telugu and Hindi vowel signs as no letters, so రాము and రమా were saved as the same friend. New: the skill `friday-security`, with a list of all places that can do harm which a test keeps complete.
 
 ## Tried and dropped
 

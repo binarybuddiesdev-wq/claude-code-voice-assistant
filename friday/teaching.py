@@ -1,6 +1,7 @@
 """The commands with which you teach the assistant: names, voices, and your yes and no. Guided by voice, so they also work when Claude runs them for you."""
 import os
 import queue
+import re
 import sys
 import time
 from contextlib import contextmanager
@@ -87,11 +88,18 @@ def saved_or_learned(phrase, again):
     if saved and not again:
         print(f'"{saved}" is in the list, so no recording is needed. To record it afresh, add --again.')
         return saved
+    must_be_a_name(phrase)
     phrase, templates = learn_name(phrase)
     if saved:  # what was learned from the old recordings goes with them
         (wake.NAMES / 'learned' / wake.file_name(phrase)).unlink(missing_ok=True)
     wake.keep_name(phrase, templates)
     return phrase
+
+
+def must_be_a_name(words):
+    """Each name gets a file. One without any letter would share it with others, and some words mean a device to older versions of Windows."""
+    if words.strip() and not any(sign.isalnum() for sign in words) or re.fullmatch(r'con|prn|aux|nul|(com|lpt)\d', words.strip().lower()):
+        sys.exit(f'"{words.strip()}" cannot be used as a name. Choose another one.')
 
 
 def names():
@@ -156,15 +164,18 @@ def learn_answers():
     from friday import answers, speaker
     if not speaker.VOICEPRINT.exists():
         sys.exit('I need to know your own voice first: friday me')
-    if answers.known():
-        answers.forget()
+    taught_before, new = answers.known(), {}
     for kind, words in zip(answers.KINDS, ('Yes, allow it', 'No, stop there'), strict=True):
-        if not answers.files()[kind].exists():   # after a failed "no" the "yes" is not asked for again
-            answers.save({kind: learn_name(words, 'learn_answer')[1]})
-    if answers.too_similar(*answers.load()):
-        answers.forget()
+        if taught_before or not answers.files()[kind].exists():   # after a failed "no" the "yes" is not asked for again
+            new[kind] = learn_name(words, 'learn_answer')[1]
+            if not taught_before:   # otherwise the old two stay until both new ones are there
+                answers.save({kind: new[kind]})
+    if answers.too_similar(*(new.get(kind) or saved for kind, saved in zip(answers.KINDS, answers.load(), strict=True))):
+        if not taught_before:
+            answers.forget()
         speak_aloud('answers_alike')
         sys.exit('Your yes and no sounded alike, so nothing was saved. Try again: friday answers')
+    answers.save(new)
     state.save_config(voice_answers=True)
     print('Done. Small permission questions can now be answered with "Yes, allow it" or "No, stop there".')
     speak_aloud('answers_learned')
@@ -184,6 +195,7 @@ def me():
 def friend(name):
     """Learns a friend's voice, so that they can talk to the assistant too."""
     from friday import speaker
+    must_be_a_name(name)
     file = speaker.friend_file(name)
     if not file:
         sys.exit('Give a name, for example: friday friend "Ravi"')

@@ -73,6 +73,12 @@ class Asked:
 
     def change(self, setting, value):
         """Changes one setting. Returns the words to show when that was not possible."""
+        try:
+            return self._change(setting, value)
+        finally:   # also when nothing was changed: the page shows the new value already, and must not go on saying "private" when it is not
+            self._app._look_again()
+
+    def _change(self, setting, value):
         if setting in SWITCHES and isinstance(value, bool):
             state.save_config(**{setting: value})
         elif setting in state.OPTIONS and value in state.OPTIONS[setting]:
@@ -93,7 +99,7 @@ class Asked:
         else:
             state.log(f'the window asked for something unknown: {str(setting)[:40]!r}')
             return 'That is not possible.'
-        self._app._look_again()
+        return None
 
     def teach(self, what, name='', again=False):
         """Recordings, guided by voice."""

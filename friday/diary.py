@@ -8,7 +8,7 @@ from pathlib import Path
 from friday import extras
 from friday.feeling import split
 from friday.private import PERMITS, for_memory, without_permits
-from friday.state import HOME, patiently, write_atomic
+from friday.state import HOME, one_at_a_time, patiently, write_atomic
 from friday.words import clean
 
 FOLDER = HOME / 'days'
@@ -25,7 +25,8 @@ def note(text, project, clock):
     def write():
         with (FOLDER / f'{today}.txt').open('a', encoding='utf-8') as file:
             file.write(line)
-    patiently(write)
+    with one_at_a_time():   # not while `forget` writes the same file anew
+        patiently(write)
     for old in _files():
         if old.stem <= str(today - timedelta(days=KEEP)):
             patiently(old.unlink, missing_ok=True)
@@ -45,13 +46,14 @@ def finished(which='today', today=None):
 
 def forget(unwanted=''):
     """All of it, or the lines in which this pattern is found."""
-    for file in _files():
-        lines = file.read_text(encoding='utf-8', errors='replace').splitlines()
-        left = [line for line in lines if not re.search(unwanted, line, re.IGNORECASE)]   # nothing is found everywhere
-        if not left:
-            patiently(file.unlink, missing_ok=True)
-        elif len(left) < len(lines):
-            write_atomic(file, '\n'.join(left) + '\n')
+    with one_at_a_time():
+        for file in _files():
+            lines = patiently(file.read_text, encoding='utf-8', errors='replace').splitlines()
+            left = [line for line in lines if not re.search(unwanted, line, re.IGNORECASE)]   # nothing is found everywhere
+            if not left:
+                patiently(file.unlink, missing_ok=True)
+            elif len(left) < len(lines):
+                write_atomic(file, '\n'.join(left) + '\n')
 
 
 def for_claude(first, last, room=MOST_CHARS):

@@ -9,7 +9,7 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK   # it also gives every test an empty FRIDAY_HOME, before the assistant is loaded
 
-from friday import speaker, state, teaching
+from friday import answers, learning, speaker, state, teaching
 
 
 def quietly(test):
@@ -117,6 +117,86 @@ class TheStartOfTheHook(unittest.TestCase):
         self.assertEqual((done.returncode, done.stdout), (0, b''))
         self.assertEqual({name for name in loaded if name.startswith('friday.')}, {'friday.state', 'friday.languages'})
         self.assertFalse(loaded & {'subprocess', 'ctypes'})
+
+
+class YesAndNo(unittest.TestCase):
+    def setUp(self):
+        quietly(self)
+        for file in (*answers.files().values(), state.CONFIG, state.LAST_GOOD):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.unlink(missing_ok=True)
+            self.addCleanup(file.unlink, missing_ok=True)
+        np.save(speaker.VOICEPRINT, np.ones(3))
+        state.save_config(voice_answers=False)
+
+    def teach(self, *takes, alike=False):
+        """`takes`: one number for each word that is recorded, or None when that fails. Returns whether it was learned."""
+        words = iter(takes)
+
+        def learn(phrase, _request):
+            if (number := next(words)) is None:
+                sys.exit('nothing was heard')
+            return phrase, [np.full(3, number)]
+        with mock.patch.object(teaching, 'learn_name', learn), mock.patch.object(answers, 'too_similar', return_value=alike) as compared:
+            try:
+                teaching.learn_answers()
+            except SystemExit:
+                return False
+            self.compared = [int(one[0][0]) for one in compared.call_args.args]
+            return True
+
+    def known(self):
+        return [int(one[0][0]) if one else None for one in answers.load()]
+
+    def test_the_old_two_stay_until_both_new_ones_are_good(self):
+        self.assertTrue(self.teach(1, 2))
+        for takes, alike in (((None,), False), ((3, None), False), ((3, 4), True)):
+            self.assertFalse(self.teach(*takes, alike=alike))
+            self.assertEqual(self.known(), [1, 2], takes)
+        self.assertTrue(self.teach(3, 4))
+        self.assertEqual((self.known(), self.compared), ([3, 4], [3, 4]))
+
+    def test_the_first_time_a_good_yes_is_not_asked_for_again_and_half_of_it_allows_nothing(self):
+        self.assertFalse(self.teach(1, None))
+        self.assertEqual((self.known(), answers.known(), state.load_config()['voice_answers']), ([1, None], False, False))
+        self.assertTrue(self.teach(2))   # only the "no"
+        self.assertEqual((self.known(), self.compared), ([1, 2], [1, 2]))
+
+    def test_the_first_time_two_that_sound_alike_leave_nothing(self):
+        self.assertFalse(self.teach(1, 2, alike=True))
+        self.assertEqual((self.known(), state.load_config()['voice_answers']), ([None, None], False))
+
+
+class LearningFromAMessage(unittest.TestCase):
+    """What it takes for your voice today counts as you tomorrow, so nothing doubtful may teach it."""
+
+    def taught(self, *, learn=True, group=False, who='me', best=0.9, called=True, seconds=20.0):
+        it = learning.Learning()
+        it.config, it.learned_at, it.loaded = {'learn': learn, 'group': group}, -1000.0, 1
+        chat = mock.Mock(called=called, call_voice=0.8, recording=[BLOCK] * 9, owner=mock.Mock(who=who, best=best, seconds=seconds))
+        with mock.patch.object(learning, 'in_background') as begun, mock.patch.object(learning, 'tuning') as tuned:
+            it.learn(chat)
+        return [call.args[0].__name__ for call in begun.call_args_list], tuned.call_was_yours.called
+
+    def test_only_a_message_that_was_certainly_yours_alone(self):
+        self.assertEqual(self.taught(), (['learn_calls', 'learn_voice'], True))
+        for doubt in ({'who': 'Ravi'}, {'who': ''}, {'who': None}, {'group': True}, {'learn': False}, {'best': speaker.STILL_YOU - 0.01}):
+            self.assertEqual(self.taught(**doubt), ([], False), doubt)
+        self.assertEqual(self.taught(called=False, seconds=2.0), ([], False))
+
+    def test_only_speech_is_learned_from_and_then_everything_is_loaded_again(self):
+        it, sounds = learning.Learning(), np.concatenate([BLOCK + 1, BLOCK * 0, BLOCK + 1])
+        for learned in (True, False):
+            it.loaded = 1
+            with mock.patch.object(learning, 'Speech', return_value=mock.Mock(active=lambda block: bool(block.any()))), mock.patch.object(learning, 'learn_from', return_value=learned) as heard, \
+                    mock.patch.object(learning, 'tones_known', return_value=2):
+                it.learn_voice(mock.Mock(), sounds)
+            self.assertEqual((len(heard.call_args.args[1]), it.loaded), (2 * len(BLOCK), None if learned else 1))
+        for results, loaded in (((False, False), 1), ((True, False), None)):
+            it.loaded = 1
+            with mock.patch.object(learning, 'learn_template', side_effect=results) as tried:
+                it.learn_calls(['a', 'b'])
+            self.assertEqual((tried.call_count, it.loaded), (2, loaded))
 
 
 if __name__ == '__main__':

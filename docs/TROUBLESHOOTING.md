@@ -42,6 +42,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | It cuts you off | Go on talking: it notices and waits longer from then on. If that is not enough: `friday silence 5`, or `friday smart-end off` |
 | It answers in writing but not aloud | `friday replies voice`; it speaks only when *you* spoke. `friday test` checks the wake name, `friday say "hello"` the voice |
 | `is damaged and was left out` | Something the assistant had learned by itself could not be read; it learns it again. For a friend's name: `friday friend "Ravi"` once more |
+| A friend with a Telugu or Hindi name is shown without its vowel signs | An older version saved it that way. Press **Forget** there, then `friday friend "రాము"` |
 | `is damaged and is left out of the backup` | The rest is in the backup. Learn that one again: `friday me`, `friday name "Jarvis" --again` or `friday friend "Ravi"`, then make another backup |
 | `left out 1 voice of a friend whose name would make it yours` | A friend was saved as "me". Teach that voice again with the friend's real name |
 | "My settings file was damaged" | The last good settings are back. The damaged file is kept beside them in `%USERPROFILE%\.friday-voice`, with `damaged` in its name |

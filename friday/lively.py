@@ -3,6 +3,7 @@ import queue
 import re
 import threading
 import time
+from contextlib import suppress
 
 import numpy as np
 
@@ -73,19 +74,22 @@ def warm_up():
 
 
 def speak(text, voice, speed, how, rate):
-    """Yields the sentences, and makes the next one while you hear one. `speed` in per cent, `how` from feeling.py."""
+    """Yields the sentences. `speed` in per cent, `how` from feeling.py."""
+    return _ahead(_made(text, voice, speed, how, rate))
+
+
+def _ahead(pieces):
+    """The same pieces, but the next one is made while you hear one."""
     ready, stop = queue.Queue(2), threading.Event()
 
     def hand_over(piece):
         while not stop.is_set():
-            try:
+            with suppress(queue.Full):
                 return ready.put(piece, timeout=0.1)
-            except queue.Full:
-                continue
 
     def work():
         try:
-            for piece in _made(text, voice, speed, how, rate):
+            for piece in pieces:
                 hand_over(piece)
                 if stop.is_set():
                     return

@@ -174,23 +174,33 @@ class Speaking:
         return window.press(window.VK_ESCAPE)
 
     def obey(self, command, working=False):
-        entry, answer, listen = LANGUAGES[self.config['language']], 'okay', True
+        if command == 'repeat' and state.LAST.exists():
+            return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
+        entry = LANGUAGES[self.config['language']]
+        answer, listen = self.carry_out(command, working)
+        return iter([voice.phrase(entry[answer], self.config)]), listen
+
+    def carry_out(self, command, working):
+        """Returns the sentence that answers it, and whether to go on listening."""
         if command == 'repeat':
-            if state.LAST.exists():
-                return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
-            answer = 'nothing_to_repeat'
-        elif command == 'cancel':
-            answer = 'cancelled' if self.cancel_work(working) else 'nothing_to_cancel'
-        elif command == 'snooze':
-            answer = 'snoozed' if reminders.snooze() else 'nothing_to_snooze'
-        elif command == 'settings':
+            return 'nothing_to_repeat', True
+        if command == 'cancel':
+            return 'cancelled' if self.cancel_work(working) else 'nothing_to_cancel', True
+        if command == 'snooze':
+            return 'snoozed' if reminders.snooze() else 'nothing_to_snooze', True
+        if command == 'sleep':
+            return 'sleeping', False
+        if command == 'off':
+            self.leaving = True
+            return 'switched_off', False
+        if command == 'settings':
             subprocess.Popen(state.python('app', 'open', window=True), cwd=state.ROOT, close_fds=True)
-            listen = False
-        elif command == 'sleep':
-            answer, listen = 'sleeping', False
-        elif command == 'off':
-            answer, listen, self.leaving = 'switched_off', False, True
-        elif command in ('slower', 'faster', 'normal_speed'):
+            return 'okay', False
+        self.change_setting(command)
+        return 'okay', True
+
+    def change_setting(self, command):
+        if command in ('slower', 'faster', 'normal_speed'):
             change = {'slower': -SPEED_STEP, 'faster': SPEED_STEP, 'normal_speed': -self.config['speed']}[command]
             slowest, fastest = state.LIMITS['speed']
             self.config = state.save_config(speed=max(slowest, min(fastest, self.config['speed'] + change)))
@@ -198,7 +208,6 @@ class Speaking:
             state.save_config(listen_to=command)
         elif command in ('group', 'alone'):
             state.save_config(group=command == 'group')
-        return iter([voice.phrase(entry[answer], self.config)]), listen
 
     def speak_forever(self):
         me = self.speaker = object()
@@ -211,23 +220,7 @@ class Speaking:
                 if item is None:
                     time.sleep(0.05)
                     continue
-                pieces, listen = item
-                first = next(pieces, np.zeros(0, dtype=np.float32))
-                while self.conversation.capturing:
-                    time.sleep(0.05)
-                self.interrupted.clear()
-                self.talking_over.reset()
-                self.progressed = self.said_at = time.monotonic()
-                self.speaking.set()
-                softer = SOFTER if state.is_late() else 1
-                to_the_end = voice.play((piece * softer for piece in itertools.chain([first], pieces)), self.interrupted,
-                                        self.sounded)
-                if self.reminding:
-                    reminders.said(self.reminding)
-                    self.reminding, self.reminder_pause = None, REMINDER_AGAIN
-                time.sleep(ECHO_SECONDS)
-                if listen or not to_the_end:
-                    self.reply_finished.set()
+                self.say(*item)
             except Exception as error:
                 state.log(f'could not speak: {error!r}')
                 if self.reminding:   # it is still in the list
@@ -235,12 +228,30 @@ class Speaking:
                     self.reminder_pause = min(REMINDER_RARELY, 2 * self.reminder_pause)
                 voice.tone(300, 300)
             finally:
-                item = pieces = None   # a voice that makes the next sentence ahead stops when nobody has the line any more
+                item = None   # a voice that makes the next sentence ahead stops when nobody has the line any more
                 if self.speaker is me:
                     self.speaking.clear()
                 if self.leaving:   # also when the goodbye could not be spoken
                     state.remove(state.WANTED)
                     state.write_atomic(state.STOP, '')
+
+    def say(self, pieces, listen):
+        """The first piece is made before the assistant counts as speaking, so that it hears you until then."""
+        first = next(pieces, np.zeros(0, dtype=np.float32))
+        while self.conversation.capturing:
+            time.sleep(0.05)
+        self.interrupted.clear()
+        self.talking_over.reset()
+        self.progressed = self.said_at = time.monotonic()
+        self.speaking.set()
+        softer = SOFTER if state.is_late() else 1
+        to_the_end = voice.play((piece * softer for piece in itertools.chain([first], pieces)), self.interrupted, self.sounded)
+        if self.reminding:
+            reminders.said(self.reminding)
+            self.reminding, self.reminder_pause = None, REMINDER_AGAIN
+        time.sleep(ECHO_SECONDS)
+        if listen or not to_the_end:
+            self.reply_finished.set()
 
     def sounded(self, level, pitches):
         self.progressed = time.monotonic()

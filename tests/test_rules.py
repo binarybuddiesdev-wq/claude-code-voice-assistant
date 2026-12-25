@@ -90,6 +90,35 @@ class Errors(unittest.TestCase):
                     self.assertTrue(used or '#' in lines[node.lineno - 1], f'{name}.py:{node.lineno} forgets the error')
 
 
+# Every place where a mistake can do harm. A new file here needs the review of friday-security first; that skill lists them, too.
+DOORS = {
+    'starts a program': (r'subprocess\.(Popen|run|call|check_\w+|get\w+)\(|os\.(startfile|system|popen|exec\w*|spawn\w*)\(|ShellExecute|CreateProcess', 'app box claude_settings cli hook identity listener small_talk speaking upkeep'),
+    'loads code by a name': (r'\b(import_module|run_module|run_path|exec|eval|__import__)\(', 'extras run shim'),
+    'goes online': (r'urllib\.request|http\.client|\bsocket\.|edge_tts\.|\brequests\.|websocket', 'checkup fetch sarvam voice'),
+    'presses keys': (r'\b(SendInput|keybd_event|WriteConsoleInput\w*|PostMessage\w*)\(', 'box window'),
+    'opens the microphone': (r'\w*InputStream\(|sounddevice\.rec\(', 'listener'),
+    'reads arrays': (r'np\.load\(', 'backup speaker voice wake'),
+    "changes Windows' settings": (r'winreg\.(Set|Create|Delete)\w+\(', 'shim startup'),
+}
+
+
+class Doors(unittest.TestCase):
+    def test_no_new_place_can_do_harm_unnoticed(self):
+        for what, (pattern, known) in DOORS.items():
+            found = {name for name, file in FILES.items() if re.search(pattern, file.read_text(encoding='utf-8'))}
+            self.assertEqual(found, set(known.split()), f'{what}: look at it with the skill friday-security, then put it into DOORS and into that skill')
+
+    def test_the_skill_knows_each_of_them(self):
+        lines = (ROOT / '.claude' / 'skills' / 'friday-security' / 'SKILL.md').read_text(encoding='utf-8').splitlines()
+        for what, (_, known) in DOORS.items():
+            line = next(line for line in lines if line.lower().startswith(f'| {what.lower()} |'))
+            self.assertEqual(set(re.findall(r'`(\w+)\.py`', line.split('|')[2])), set(known.split()), what)
+
+    def test_nothing_is_ever_unpacked_as_a_program(self):
+        for name, file in FILES.items():
+            self.assertNotRegex(file.read_text(encoding='utf-8'), r'allow_pickle\s*=\s*True|^\s*(import|from) (pickle|marshal|shelve)\b|shell\s*=\s*True', name)
+
+
 class LinesThatTestsRun(unittest.TestCase):
     def test_too_little_is_noticed_and_a_part_that_is_gone_as_well(self):
         with mock.patch.object(run_tests, 'LEAST', {'all': 50, 'permission': 90, 'gone': 10}):

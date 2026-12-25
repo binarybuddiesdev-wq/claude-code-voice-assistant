@@ -23,6 +23,7 @@ The hook runs from this folder on every prompt. **While the assistant is on, a m
 | Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`. Then `docs/USAGE.md`, and `COMMANDS` in `telling.py` if Claude should offer it |
 | Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `hook.py` |
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
+| Way to start a program, go online, press keys or open the microphone | `friday-security` first, then `DOORS` in `tests/test_rules.py` and the table in that skill |
 | Question of the page | A method of `Asked` in `app.py`. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
 | Kind of log line | No words the user said. Add it to `EVENTS` in `history.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
 | Something that adds to the talk with Claude (it knows, notes, learns or answers something) | A file of its own with `plug_...` functions, and its name in `EXTRAS`; the top of `extras.py` describes them. Never import such a part at the top of another file |

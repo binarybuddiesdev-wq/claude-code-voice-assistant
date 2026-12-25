@@ -270,32 +270,49 @@ def _put_right(how, which, place, config):
             + ('That message was meant for you, too.' if how == 'WRONG' else 'They want you to know it now.')) if place == 'work' else ''
 
 
+def _remind(found):
+    """Returns True when it could not be noted, and that is said aloud."""
+    if not reminders.add(found[1], found[3], (found[2] or '').lower()):
+        state.queue_speech(phrase='not_caught', again=True)
+        state.log('a reminder could not be noted')
+        return True
+    state.log('noted a reminder')
+    return False
+
+
+def _unremind(words, _config):
+    text = clean(words, reminders.LONGEST).lower()
+    for _, what, _ in reminders.waiting():
+        if text and text != 'everything' and text in what.lower():
+            reminders.forget(what)
+            break
+
+
+def _speak_in(language, config):
+    if change := change_to(language.strip().lower(), config):
+        state.save_config(**change)
+
+
+def _forget_talk(words, _config):
+    text = clean(words, SHORT)
+    if len(text) > 2 and text.lower() != 'everything':   # all of it only with the command or on the People page
+        extras.each('forget_talk', text)
+
+
+WISHES = {'unremind ': _unremind, 'language ': _speak_in, 'forget talk ': _forget_talk}
+
+
 def _do(line, config):
     """One thing that they asked for. Returns True when it speaks by itself."""
     line = line.strip('"`“” ')
     if found := REMIND.fullmatch(line):
-        if not reminders.add(found[1], found[3], (found[2] or '').lower()):
-            state.queue_speech(phrase='not_caught', again=True)
-            state.log('a reminder could not be noted')
-            return True
-        state.log('noted a reminder')
-    elif line.startswith('unremind '):
-        text = clean(line[9:], reminders.LONGEST).lower()
-        for _, what, _ in reminders.waiting():
-            if text and text != 'everything' and text in what.lower():
-                reminders.forget(what)
-                break
-    elif line.startswith('language '):
-        change = change_to(line[9:].strip().lower(), config)
-        if change:
-            state.save_config(**change)
-    elif line.startswith('forget talk '):
-        text = clean(line[12:], SHORT)
-        if len(text) > 2 and text.lower() != 'everything':   # all of it only with the command or on the People page
-            extras.each('forget_talk', text)
-    elif line in COMMANDS:
+        return _remind(found)
+    if line in COMMANDS:
         state.queue_speech(command=line)
         return True
+    begins = next((each for each in WISHES if line.startswith(each)), None)
+    if begins:
+        WISHES[begins](line[len(begins):], config)
     else:
         state.log('the small talk asked for something it cannot do')
     return False
@@ -328,19 +345,10 @@ def _answered(moment, text, may_note):
         extras.each('keep', for_memory(moment.prompt), kept, 'talk', SMALL_TALK, noted, None, about)
 
 
-def answer(file):
-    """One message, from the question to the spoken answer."""
-    asked = json.loads(file.read_text(encoding='utf-8'))
-    config = state.load_config()
-    moment = telling.Moment(asked['prompt'], SMALL_TALK, config, asked['who'], not asked['beside'], asked['project'], asked['signs'])
-    message = _question(moment)
+def _placed(pieces, settle):
+    """Reads the answer: its first line says who the message is for, and `settle` passes that on at once. Returns the text, that line, the place, and whether the hook still waited for it."""
     text, place, decided = '', None, False
-
-    def settle(found):
-        word = (found[1] or 'TALK').lower()
-        goes_to = 'work' if word == 'work' else 'talk'
-        return word, _decided(file, goes_to, _put_right(found[2] if moment.yours else None, found[3] or '', goes_to, config))
-    for piece in _ask(asked['program'], _rules(config), message, ALL_SECONDS):
+    for piece in pieces:
         text += piece
         if place or '\n' not in text.lstrip() or not (found := FIRST.match(text)):
             continue
@@ -352,6 +360,21 @@ def answer(file):
         if not found or found[1] == 'TALK' and not found[3]:
             raise OSError('Claude did not say who it is for')
         place, decided = settle(found)
+    return text, found, place, decided
+
+
+def answer(file):
+    """One message, from the question to the spoken answer."""
+    asked = json.loads(file.read_text(encoding='utf-8'))
+    config = state.load_config()
+    moment = telling.Moment(asked['prompt'], SMALL_TALK, config, asked['who'], not asked['beside'], asked['project'], asked['signs'])
+    message = _question(moment)
+
+    def settle(found):
+        word = (found[1] or 'TALK').lower()
+        goes_to = 'work' if word == 'work' else 'talk'
+        return word, _decided(file, goes_to, _put_right(found[2] if moment.yours else None, found[3] or '', goes_to, config))
+    text, found, place, decided = _placed(_ask(asked['program'], _rules(config), message, ALL_SECONDS), settle)
     state.remove(TROUBLE)
     if config['learn'] and decided and moment.yours:
         extras.each('sorted', moment.prompt, 'work' if place == 'work' else 'talk')
