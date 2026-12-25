@@ -150,6 +150,7 @@ def plug_take(moment):
     state.write_atomic(file, json.dumps({'prompt': text, 'who': moment.who, 'project': moment.project, 'session': moment.session, 'signs': moment.signs, 'beside': moment.beside, 'program': str(program)}, ensure_ascii=False))
     _tidy()
     import subprocess
+    asked_at = time.monotonic()
     subprocess.Popen(state.python('small_talk', file.name, window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
     decided = _wait_for(file.with_suffix('.place'), min(DECIDE_SECONDS, moment.seconds_left()))
@@ -157,6 +158,7 @@ def plug_take(moment):
         _missed('no decision in time')
         return None
     decided = decided or _wait_for(file.with_suffix('.place'), 1) or {'place': 'work'}   # it was faster by a hair
+    state.log(f'the small talk decided in {time.monotonic() - asked_at:.1f} s')
     if decided['place'] == 'work':
         moment.add += [str(text) for text in [decided.get('add')] if text]
         return None

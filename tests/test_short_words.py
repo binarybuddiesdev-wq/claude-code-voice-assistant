@@ -92,7 +92,7 @@ class TurningOff(unittest.TestCase):
         chat.called_again.return_value = False
         it.conversation, it.private, it.missed, it.recorded, it.config = chat, False, [], True, dict(state.DEFAULTS)
         it.records_by_now, it.details, it.asked_meanwhile = lambda: True, lambda: '', lambda: False
-        it.target = self.window.claude_window.return_value
+        it.target, it.refused = self.window.claude_window.return_value, mock.Mock()
         it.transcriber = mock.Mock(text=mock.Mock(side_effect=text) if isinstance(text, Exception) else mock.Mock(return_value=text))
         try:
             it.end(True, False)

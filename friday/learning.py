@@ -3,7 +3,7 @@ import time
 
 import numpy as np
 
-from friday import state, tuning
+from friday import speaker, state, tuning
 from friday.sending import in_background
 from friday.speaker import STILL_YOU, learn_from, tones_known
 from friday.wake import BLOCK, RATE, SURE_WHEN_TINY, Speech, learn_confirmed, learn_template
@@ -78,6 +78,25 @@ class Learning:
             state.log('learned from a call that you said was yours')
             self.loaded = None
         return result
+
+    def keep_refused(self, owner, said):
+        """A message in a voice that was not certain. Only what the voice is like is kept, as numbers and for some minutes: perhaps you say that it was you."""
+        if self.config['learn'] and not self.config['group'] and said is not None and (sounds := owner.voices.learn(said)) is not None:
+            self.refused.add(sounds)
+
+    def learn_refused(self, sounds):
+        result = speaker.learn_confirmed(sounds)
+        if result == 'learned':
+            state.log(f'learned from a message that you said was yours; it knows {tones_known()} of your tones now')
+            self.loaded = None
+        return result
+
+    def that_was_you(self):
+        """You pressed "That was me" in the window."""
+        if self.refused.has(state.MINE.read_text(encoding='utf-8')):
+            self.refused.answer(self.learn_refused)
+        else:
+            self.just_missed.answer(self.learn_what_you_say_was_you)
 
     def learn_voice(self, owner, audio):
         speech = Speech()

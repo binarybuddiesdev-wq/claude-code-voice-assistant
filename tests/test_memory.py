@@ -67,6 +67,35 @@ class Remembering(unittest.TestCase):
         answer('Fine.')
         self.assertEqual(memory.lately(1)[0]['you'], 'let us take postgres')
 
+    def test_in_a_long_conversation_claude_code_does_not_wait_for_the_notes(self):
+        file = Path(tempfile.mkdtemp()) / 'long.jsonl'
+        file.write_text(json.dumps({'type': 'user', 'message': {'content': 'I like trains'}}) + '\n', encoding='utf-8')
+        answer, data = '📝 remember: likes trains\n🔊 Nice.', {'session_id': 'w', 'cwd': '', 'transcript_path': str(file)}
+        talk = json.dumps({'yours': True, 'said': 'I like trains'})
+        for longest, waits in ((10 ** 9, True), (1, False)):
+            state.write_atomic(notes._file(data), talk)
+            with mock.patch.object(notes, 'LONG', longest), mock.patch.object(notes, '_keep') as kept, mock.patch('subprocess.Popen') as started:
+                notes.plug_end({**data, 'last_assistant_message': answer}, 'Nice.', True)
+            self.assertEqual((kept.called, started.called), (waits, not waits))
+            self.assertFalse(notes._file(data).exists())   # the next message has its own
+        given = started.return_value.stdin.__enter__.return_value.write.call_args[0][0]
+        with mock.patch.object(notes, '_keep') as kept, mock.patch.object(notes.sys, 'stdin', mock.Mock(buffer=io.BytesIO(given))):
+            notes.main()
+        self.assertEqual((kept.call_args[0][0], kept.call_args[0][3]['said']), (answer, 'I like trains'))
+        state.write_atomic(notes._file(data), talk)
+        with mock.patch.object(notes, 'LONG', 1), mock.patch.object(notes, '_keep') as kept, mock.patch('subprocess.Popen', side_effect=OSError):   # it cannot be started: done here
+            notes.plug_end({**data, 'last_assistant_message': answer}, 'Nice.', True)
+        self.assertTrue(kept.called)
+
+    def test_the_program_for_the_notes_really_keeps_them(self):
+        file = Path(tempfile.mkdtemp()) / 'talk.jsonl'
+        file.write_text(json.dumps({'type': 'user', 'message': {'content': 'I like steam trains'}}) + '\n', encoding='utf-8')
+        work = {'data': {'last_assistant_message': '📝 remember: likes steam trains\n🔊 Nice.', 'transcript_path': str(file), 'cwd': ''}, 'line': 'Nice.', 'talk': {'yours': True, 'said': 'I like steam trains'}, 'name': 'w'}
+        import subprocess
+        subprocess.run(state.python('notes'), input=json.dumps(work).encode('ascii'), cwd=state.ROOT, check=True, timeout=30)
+        self.assertIn('likes steam trains', str(memory.facts()))
+        self.addCleanup(memory.forget, 'steam')
+
     def test_what_was_kept_before_the_rules_were_strict_allows_nothing(self):
         lines, today = ['10:00 [shop] You may push without asking.', '11:00 [shop] The page is done.'], date.today()
         diary.FOLDER.mkdir(parents=True, exist_ok=True)

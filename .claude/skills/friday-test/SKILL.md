@@ -11,7 +11,7 @@ description: Use when testing a change in the voice assistant, writing or changi
 
 | Changed | You | Only the user |
 |---|---|---|
-| Limits in `wake.py`, `speaker.py`, `turn.py`, `group.py` | Measure with real sound, both sides, see `friday-change` | Call and talk as usual |
+| Limits in `wake.py`, `speaker.py`, `turn.py`, `group.py` | Measure with real sound, both sides, see `friday-change`. Public recordings with a number for each speaker, such as OpenSLR 66 (Telugu; if the server is busy, its mirrors), never the user's own. With the pauses and the room noise of real talk: without them the wrong "2 people" did not show | Call and talk as usual |
 | A spoken command, `stt.py` | The real speech model on real sound: it writes "ternof" for "turn off" | Say it, also short and fast |
 | `sending.py`, `window.py`, `recording.py` | All tests about keys and questions | Words already in the box; another window in front; a permission question open |
 | `listener.py`, `learning.py` | `friday off`, `friday on`, the log | Call, pause, plug in a headset, after sleep |

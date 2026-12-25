@@ -2,7 +2,26 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: the stricter review on the whole program
+## After 0.9 beta: fewer refused messages, less waiting
+
+Measured first: 25 % of the messages since 24 December, noon, were refused, and "still working" was said 96 times for 58 answers.
+
+**New**
+- **"That was me" for messages.** When your message was not sent because the assistant was not certain of the voice, the app's Help page shows it for ten minutes. Press the button, and it learns how you sounded. With recordings of 43 people, 98 instead of 32 % of the next messages in that tone
+  then passed (and 1.2 instead of 0.5 % of strangers' messages). It keeps no sound. A voice too different from your first recording is not learned.
+
+**Better**
+- **Longer messages are judged as a whole, too.** Of messages between 5 and 12 seconds, 3 to 5 in 100 more of a person's own now pass; strangers' as rarely as before (0.6 %).
+- **Fewer wrong "2 people spoke".** A pause in a noisy room was taken for a second voice, and then nothing of the message was remembered. One person alone in noise is now taken for two in 23 to 31 % of the messages instead of 65 to 69 %. A real second person who speaks as loud as you is noticed in 88 to 96 %;
+  a very soft one in a loud room less often than before. Group mode leaves nobody out and works as before.
+- **"Still working" comes less often:** after a minute and a half without a word, then after 5, 10 and 15 more minutes. What Claude itself has to say comes as before.
+
+**Quicker**
+- Judging whether your sentence has ended takes 27 instead of 48 milliseconds and a fifth of the processor's work, which helps small laptops most.
+- In very long conversations Claude Code no longer waits up to three seconds at the end of an answer until the notes are checked.
+- The log says how long the voice needed to begin, and the small talk to decide.
+
+## After 0.9 beta: the stricter review on the whole program (`28969e2`)
 
 Six faults, each proved in a copy first, and with a test now that fails on the version before.
 

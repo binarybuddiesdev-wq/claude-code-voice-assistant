@@ -398,16 +398,16 @@ class NeverSilent(unittest.TestCase):
         self.assertFalse(self.listener.takes_long())
         state.write_atomic(turn, '')
         self.assertFalse(self.listener.takes_long())
-        os.utime(turn, (time.time() - 90,) * 2)
+        os.utime(turn, (time.time() - 100,) * 2)
         now = time.monotonic()
         with mock.patch('friday.listener.time.monotonic', lambda: now):
             self.listener.said_at = now - 30                        # you heard something a moment ago
             self.assertFalse(self.listener.takes_long())
-            self.listener.said_at = now - 70
+            self.listener.said_at = now - 95
             self.assertEqual([self.listener.takes_long(), self.listener.takes_long()], [True, False])
         os.utime(turn, (time.time() - 900,) * 2)
         self.listener.said_at = now - 900
-        self.assertEqual([self.listener.takes_long() for _ in range(10)], [True] * 8 + [False] * 2)
+        self.assertEqual([self.listener.takes_long() for _ in range(6)], [True] * 4 + [False] * 2)
         state.write_atomic(state.PAUSED, '')
         self.listener.assured = (0, 0)
         self.assertFalse(self.listener.takes_long())
@@ -921,6 +921,53 @@ class QuietHours(unittest.TestCase):
                     cli.quiet(bad)
 
 
+class ThatWasMyMessage(unittest.TestCase):
+    """A message that was not sent because of its voice can be learned from, but not a stranger's."""
+
+    def setUp(self):
+        from friday import missed, speaker
+        from friday.listener import Listener
+        self.missed, self.speaker = missed, speaker
+        for file in (speaker.VOICEPRINT, speaker.LEARNED, state.REFUSED, state.MINE):
+            self.addCleanup(file.unlink, missing_ok=True)
+        self.listener = Listener()
+        np.save(speaker.VOICEPRINT, np.array([[1.0, 0, 0], [1.0, 0, 0]]))
+
+    def refuse(self, alike, said=BLOCK):
+        sounds = None if alike is None else np.array([[alike, (1 - alike ** 2) ** 0.5, 0]] * 2)
+        self.listener.keep_refused(mock.Mock(voices=mock.Mock(learn=lambda _: sounds)), said)
+        return self.missed.lately(state.REFUSED)
+
+    def test_you_say_that_it_was_you_and_the_voice_is_known(self):
+        when = self.refuse(self.speaker.CONFIRMED + 0.01)[0]
+        self.assertRegex(state.REFUSED.read_text(), r'^[\[\]\d, ]+$')      # times only, nothing of the voice
+        state.write_atomic(state.MINE, str(when))
+        self.listener.that_was_you()
+        self.assertEqual((state.MINE.read_text(), self.speaker.tones_known(), self.missed.lately(state.REFUSED)), ('learned', 1, []))
+        self.assertIsNone(self.listener.loaded)   # it counts from the next message on
+        self.assertTrue((np.load(self.speaker.VOICEPRINT)[0] == [1, 0, 0]).all())
+
+    def test_a_voice_too_different_is_not_learned(self):
+        self.assertEqual(self.listener.learn_refused(np.array([[0.44, 0.898, 0]] * 2)), 'too_different')
+        self.assertEqual(self.speaker.tones_known(), 0)
+
+    def test_what_is_not_offered(self):
+        self.assertEqual(self.refuse(None), [])                            # several people, or too short
+        self.assertEqual(self.refuse(0.9, None), [])
+        for switched in ({'learn': False}, {'group': True}):
+            with mock.patch.dict(self.listener.config, switched):
+                self.assertEqual(self.refuse(0.9), [], switched)
+
+    def test_the_page_gets_the_words_for_a_message(self):
+        from friday import app
+        when = self.refuse(0.9)[0]
+        asked = app.Asked(mock.Mock())
+        self.assertEqual(asked.just_refused()[0][0], when)
+        with mock.patch('friday.app.missed.that_was_me', return_value='learned'):
+            self.assertEqual(asked.was_me(when), app.VOICE_LEARNED['learned'])
+        self.assertEqual(asked.was_me(str(when)), app.LEARNED['gone'])
+
+
 class ThatWasMe(unittest.TestCase):
     def setUp(self):
         from friday import missed
@@ -1404,6 +1451,17 @@ class YourWay(unittest.TestCase):
             owner.listen(np.zeros(1600, dtype=np.float32))
         owner.decide()
         return owner
+
+    def test_a_longer_message_is_judged_as_a_whole_too_but_more_strictly(self):
+        from friday.speaker import LONG_MESSAGE, SURE_AS_A_LONG_WHOLE, Owner
+        for seconds, alike, counts in ((7, SURE_AS_A_LONG_WHOLE + 0.01, True), (7, SURE_AS_A_LONG_WHOLE - 0.01, False), (LONG_MESSAGE + 1, 0.9, False)):
+            owner = Owner(mock.Mock(), {'me': None})
+            with mock.patch.object(owner, 'compare', side_effect=lambda audio, whole=alike: (whole if len(audio) > 2 * 16000 else 0.5, 'me')):
+                for _ in range(seconds * 10):
+                    owner.listen(BLOCK)
+                self.assertFalse(owner.heard)
+                owner.decide()
+            self.assertEqual(owner.heard, counts, (seconds, alike))
 
     def test_a_short_sentence_is_also_judged_as_a_whole(self):
         self.assertTrue(self.judge(2.5, 0.50, 0.56).heard)

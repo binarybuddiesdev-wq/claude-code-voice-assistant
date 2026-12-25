@@ -18,9 +18,10 @@ Look first, then change. Nearly every fault so far left a line in the log.
 | no line at all when the user called | It did not come close to the name. Microphone, distance, or another way of saying it |
 | `almost woke up (distance a, limit b)` | Just missed. App, Help page: "That was me", within ten minutes. Many of these are only noise |
 | `something sounded like my name, but not in your voice` | The voice did not fit. Calling again within ten seconds always counts |
-| `that was not a voice I know (likeness x, the call y)` | Own messages usually have 0.67 or more; strangers mostly less than 0.35. In between: too short or noisy. The seconds of speech stand in the same line: one or two words are often below 0.5, also your own. A call of 0.42 or more counts as the user's |
+| `that was not a voice I know (likeness x, the call y)` | Own messages usually have 0.67 or more; strangers mostly less than 0.35. In between: too short or noisy. The seconds of speech stand in the same line: one or two words are often below 0.5, also your own. A call of 0.42 or more counts as the user's. Several in a row between 0.35 and 0.6: another microphone, a cold, another tone. "That was me" on the Help page, or `friday me` |
 | `not certain that it was you, but you called and said` | A short "turn off" or "go to sleep" was obeyed after the user's own call. As intended |
-| `n people spoke in this message` | Somebody else talked, too, or one voice was taken for two |
+| `n people spoke in this message` | Somebody else talked, too, or one voice was taken for two; in a noisy room that still happens in about a quarter of the messages |
+| `the voice began n s after the line was ready` | Usually below 1. More: the internet or the voice service. `the small talk decided in n s`: usually 1.5 |
 | `voice 1, not known: ...` | Numbers about such a voice. Ask whether the user was alone. Several of these from messages when they were alone show the cause: near the end and quiet means noise or the voice fading, a likeness just below 0.35 means the user in another tone. Never fix it by learning such a voice |
 | `answered outside the project` | The small talk took it; Claude Code never got it |
 | `the small talk was not ready` | Claude Code got it instead. Internet, or the plan is used up |

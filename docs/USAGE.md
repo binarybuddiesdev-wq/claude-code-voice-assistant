@@ -22,8 +22,8 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 - **From any window:** when you call while another program is open, the assistant brings Claude Code to the front (`friday any-window off` stops this).
 - **While Claude is working:** your spoken message does not wait in the queue. The assistant presses Claude Code's "send now" keys (Ctrl+X, Ctrl+S): a running
   command goes on in the background and Claude reads you at once; an answer it was just writing is interrupted. `friday send-now off` stops this.
-- **News during long work:** a short line about once a minute, when Claude has something to say. If you hear nothing for a minute, the assistant says that Claude
-  is still working, then less and less often, in different words each time. `friday updates off` stops both.
+- **News during long work:** a short line about once a minute, when Claude has something to say. If you hear nothing for a minute and a half, the assistant says that Claude
+  is still working, then after 5, 10 and 15 more minutes, in different words each time. `friday updates off` stops both.
 - A single low tone means nothing was sent; `friday status` says why.
 
 ## The app
@@ -66,6 +66,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 - **"That was me"**: the app's Help page lists the sounds of the last ten minutes that were almost the name. Press the button beside the one that was you, and the assistant learns it.
   It refuses a sound that is too different from your recordings, or that ordinary talk comes close to. Leave a television's sounds alone.
+- **Your message was not sent**, because it was not certain of your voice? The same page shows it for ten minutes. Press **That was me**, and it learns how you sounded; then say it again. Only for your own messages: it learns that voice as yours. Is it too different, teach it your voice again on the People page.
 - **"Is everything all right?"**, on the same page, or `friday check`: looks at the microphone, the name, your voice, Claude Code and the voice service, and says what to do.
   It opens the microphone for two seconds, also while the assistant is off, and sends nothing.
 

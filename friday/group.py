@@ -19,11 +19,16 @@ PART, HOP = 15, 5                # pieces that are described together
 # speech with 2 or 3 people, 83 to 92 % with 5, 80 to 89 % with 10, 82 % with 20. In two real English meetings of four, where they also talk at once: 89 and 83 %.
 # 0.35 is better there (93, 87 %), but takes different people for one in large groups (20 people: 68 %).
 SAME = 0.40                      # groups of parts as alike as this, on average, are one person
+FEWEST_BESIDE_YOU = 2            # the same when it is not a group: no voice of somebody else should be missed, see NOISE
 FEWEST = 3                       # parts that make a person, 2.5 seconds; fewer are a moment in which two talked at once. 5 is a little better, but loses who says only a sentence
 SWITCH = 1.5                     # how much more like the next person a moment must sound before the turn goes over
 EDGE = 4                         # pieces around a change in which the quietest place is looked for, so that no word is cut in two
 FORGET = 3600                    # seconds after which the numbers of unknown people begin again
 MOMENT = 1.5                     # seconds that somebody else must talk to be worth mentioning when it is not a group
+# Speech is noticed a little too long, so a pause in a noisy room was taken for one more voice, quiet and like nobody. A part that is not at least this much louder than the room when nobody speaks is left out.
+# 26 Telugu speakers alone in noise of 14 and 8 dB: "2 people" in 23 and 31 % of the messages instead of 69 and 65 %, in a quiet room 27 % as before. With a second person who says 2.5 seconds as loud as the first:
+# 96 and 88 % instead of 100 and 100 %, at a third of that 77 and 38 % instead of 100 and 73 %. A higher limit leaves out more noise, and more people.
+NOISE = 1.3
 KNOWN = 0.55                     # a person as close as this to a voiceprint has its name
 NUMBERS = itertools.count(1)     # of the messages
 CHANGING = threading.Lock()      # around state.WHO_SAID: a late result must not land on the next message
@@ -75,6 +80,7 @@ class Stretch:
         self.parts = [(start, min(self.pieces, start + PART)) for start in starts]
         self.described = np.array([describe(sound[a * PIECE:b * PIECE]) for a, b in self.parts])
         self.loud = np.abs(sound[:self.pieces * PIECE]).reshape(self.pieces, PIECE).mean(axis=1)
+        self.part_loud = np.array([self.loud[a:b].mean() for a, b in self.parts])
         self.words = {}
 
     def whose(self, centres):
@@ -120,6 +126,7 @@ class Group:
     def __init__(self, voices, people, transcriber=None, met=None, together=True):
         self.voices, self.people, self.transcriber, self.met, self.together = voices, people, transcriber, met or Met(), together
         self.stretch, self.silent, self.at, self.new = [], 0, 0, 0
+        self.room = []        # how loud each piece is in which nobody speaks
         self.before = deque(maxlen=GAP)   # speech is noticed a little late: without this the first word is missing
         self.found, self.waiting, self.left_out = [], queue.Queue(), []
         self.strange = []     # numbers about each voice it does not know, for the log
@@ -129,6 +136,8 @@ class Group:
 
     def add(self, block, talking):
         self.at += 1
+        if not talking:
+            self.room.append(float(np.abs(block).mean()))
         if talking and not self.stretch:
             self.stretch.extend(self.before)
         self.before.append(block)
@@ -177,14 +186,22 @@ class Group:
         self.cut()
         self.waiting.put(None)
 
+    def only_noise(self, loud):
+        """No louder than the room when nobody speaks: a pause that was taken for speech. Never in a group: there a soft voice that is left out would make the message yours alone."""
+        known = not self.together and len(self.room) >= GAP   # without a pause the room is not known, and everybody counts
+        return loud < NOISE * np.median(self.room) if known else loud < 0
+
     def sorted(self):
         """([(stretch, first piece, last piece, person)], what each person sounds like)."""
         vectors = np.concatenate([stretch.described for stretch in self.found])
         length = np.array([b - a for stretch in self.found for a, b in stretch.parts])
         clear = length == PART if (length == PART).any() else length > 0
+        voice = clear & ~self.only_noise(np.concatenate([stretch.part_loud for stretch in self.found]))
+        clear = voice if voice.any() else clear
         number = people_in(vectors[clear], length[clear])
         persons, many = np.unique(number, return_counts=True)
-        enough = many >= FEWEST if (many >= FEWEST).any() else np.arange(len(many)) == many.argmax()
+        fewest = FEWEST if self.together else FEWEST_BESIDE_YOU
+        enough = many >= fewest if (many >= fewest).any() else np.arange(len(many)) == many.argmax()
         every = np.array([_unit(vectors[clear][number == person].sum(axis=0)) for person in persons])
         persons, centres, self.left_out = persons[enough], every[enough], every[~enough]
         whole = [[] for _ in persons]   # once more, from parts in which only one person talks
@@ -216,7 +233,7 @@ class Group:
                 self.strange.append((name, self.numbers(pieces, person, likeness)))
         # A word or two of somebody else is given to whoever sounds closest. In 288 messages with one it is noticed in 81 %; without one, 13 % of 288 count as unsure, too.
         # Measured with one known voice. A friend's word sounds known, but the friend is not among the names.
-        brief = [vector for stretch in self.found if stretch.pieces < PART for vector in stretch.described]
+        brief = [vector for stretch in self.found if stretch.pieces < PART and not self.only_noise(stretch.part_loud).all() for vector in stretch.described]
         for likeness, name in map(self.closest, (*self.left_out, *brief)):
             self.unsure |= likeness < CLEARLY_OTHER or name not in names.values()
         return [(stretch, first, last, names[person]) for stretch, first, last, person in pieces]

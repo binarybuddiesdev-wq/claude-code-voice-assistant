@@ -137,6 +137,7 @@ class Sending:
         state.log(f'that was not a voice I know (likeness {chat.owner.best:.2f}{call}); nothing was sent; {self.details()}')
         if not self.private and not stopped:
             window.press(window.VK_ESCAPE)
+        in_background(self.keep_refused, chat.owner, chat.said)
         if not (chat.called and (chat.yours or chat.owner.best >= CLEARLY_OTHER)):
             return voice.tone(440, 330)
         # it may well have been you: say so, and listen again

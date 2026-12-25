@@ -11,7 +11,7 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 3. On a match, **window.py** makes sure that a Claude Code window is in front, and presses the key for Claude Code's own voice input ("tap" mode).
    The red REC appears. Two tones tell you to speak. **recording.py** asks Windows' sound system whether Claude Code really has the microphone open. It has not when there are
    words in its box already, because Space then types a space: the assistant says so and presses nothing more.
-4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 5 seconds is judged once more as a whole. A word or two is judged
+4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 12 seconds is judged once more as a whole, a longer one more strictly. A word or two is judged
    without the silence around it, together with the call just before it. **turn.py** judges whether your sentence sounds finished.
    How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
    a message was sent, tuning.py makes these longer.
@@ -27,7 +27,7 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
 8. Then **notes.py** saves what Claude noted in lines with 📝 at the very end of the answer, and keeps your message with the beginning of the answer in the memory, without secrets (**private.py**). A note whose words stand in a file or a page that
    Claude read, and not in what you said, is left out; whatever did not come from you counts as read: files that you named with `@`, a project's `CLAUDE.md` and skills, messages of programs, summaries of the conversation, what a command printed that you ran with `!`, and every part of a kind that is not known. Only what the assistant itself told Claude does not count.
    The last two million letters of the conversation are looked at whole; from before that, only the parts in which all words of the note stand close together. `📝 about` holds other words for the same thing: when you talked about a sister who marries, "when is the wedding" finds it, too.
-   Typed messages are kept, too, but get no extra text, so also no such words. A fault in the memory never stops the spoken answer.
+   Typed messages are kept, too, but get no extra text, so also no such words. A fault in the memory never stops the spoken answer. In a conversation of more than eight million letters a program of its own does this step, so that Claude Code need not wait.
 
 ## Two conversations
 
@@ -78,7 +78,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 
 | File in `friday/` | What it does |
 |---|---|
-| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk` and `box`, and `shim` for the installer. Only `hook.py` is started directly by Claude Code, also with `-I` |
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box` and `notes`, and `shim` for the installer. Only `hook.py` is started directly by Claude Code, also with `-I` |
 | `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
 | `group.py` | Several people in one message: who said what, with their words, while you still talk |
 | `recording.py` | Which programs have a microphone open now, from Windows' sound system |
@@ -101,7 +101,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `app.py`, `history.py`, `live.py`, `ui/` | The app window and the optional widget; what its History page reads out of the log; its live picture of the sound |
 | `cli.py`, `teaching.py`, `upkeep.py` | The `friday` command: its small settings; names, voices, yes and no; setup, on, off, backup, removal |
 | `shim.py` | Makes `friday.exe`, the command itself, with the same tool that pip uses |
-| `checkup.py`, `missed.py` | `friday check`; calls that just failed, for "That was me" |
+| `checkup.py`, `missed.py` | `friday check`; calls that just failed, and messages in a voice that was not certain, for "That was me" |
 | `claude_settings.py` | Adds the assistant to Claude Code's settings (`~/.claude/settings.json`, or where `CLAUDE_CONFIG_DIR` leads) and takes it out again; sees whether Claude Code is signed in. Claude Code reads a change there while it runs |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
 | `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |

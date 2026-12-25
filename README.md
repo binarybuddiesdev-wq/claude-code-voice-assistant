@@ -61,7 +61,7 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Turn it off completely:** **Turn off** on the Home page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
   the assistant stays off, also after a restart, until you press **Turn on** or run `friday on`.
   Meanwhile Claude Code's own voice key works your way again, for example hold Space and speak.
-- **It did not hear you:** press "That was me" on the app's Help page, and it learns how you called.
+- **It did not hear you:** press "That was me" on the app's Help page, and it learns how you called, or how you sounded in a message that it did not send.
 - **Something is wrong:** the Help page, or `friday check`, looks at every part and says what to do. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## The guides

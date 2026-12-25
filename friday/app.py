@@ -59,6 +59,8 @@ LEARNED = {   # see missed.that_was_me
     'off': 'I am off, so I no longer have that sound.', 'failed': 'That did not work.',
 }
 
+VOICE_LEARNED = {**LEARNED, 'learned': 'Thank you. I know that way of talking now. Say your message once more.', 'too_different': 'It was too different from your voice. Teach me your voice again on the People page.'}
+
 
 # What the page may ask for
 
@@ -190,7 +192,12 @@ class Asked:
     def just_missed(self):
         return [[when, time.strftime('%H:%M:%S', time.localtime(when / 1000))] for when in missed.lately()]
 
+    def just_refused(self):
+        return [[when, time.strftime('%H:%M:%S', time.localtime(when / 1000))] for when in missed.lately(state.REFUSED)]
+
     def was_me(self, when):
+        if type(when) is int and when in missed.lately(state.REFUSED):
+            return VOICE_LEARNED.get(missed.that_was_me(when), LEARNED['failed'])
         return LEARNED.get(missed.that_was_me(when) if type(when) is int and when in missed.lately() else 'gone', LEARNED['failed'])
 
     def check(self):

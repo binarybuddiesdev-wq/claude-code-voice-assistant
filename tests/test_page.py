@@ -19,7 +19,7 @@ const document = any, Wall = any, setInterval = () => 0, addEventListener = () =
 '''
 ASK = '''
 P = PICTURE; log = [['2026-01-01', '10:00', 'sent', BAD, BAD]];
-Object.assign(page_, {reminders: {waiting: [[BAD, BAD, 'day', 5]], last: BAD}, finished: [['2026-01-01', [[BAD, BAD, BAD]]]], missed: [[5, BAD]], check: [[BAD, false, BAD]]});
+Object.assign(page_, {reminders: {waiting: [[BAD, BAD, 'day', 5]], last: BAD}, finished: [['2026-01-01', [[BAD, BAD, BAD]]]], missed: [[5, BAD]], refused: [[6, BAD]], check: [[BAD, false, BAD]]});
 const made = {};
 for (const each of ['waiting', 'off']) { mood = each; for (const name in PAGES) made[name + ' ' + each] = PAGES[name](); }
 for (const kind of ['name', 'me']) { busy = [kind, `After each tone, say "${BAD}" once`]; made['lesson ' + kind] = lesson(kind); }
@@ -45,6 +45,8 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
         self.assertEqual(sorted(name for name, text in made.items() if '<b id=planted' in text or '" onplanted="' in text), [])
         for name in ('today', 'names', 'people', 'history', 'general', 'help'):   # the words are really there, so the line above says something
             self.assertIn('&lt;b id=planted&gt;', made[f'{name} off'], name)
+        self.assertIn('Did I not send your message?', made['help waiting'])
+        self.assertNotIn('Did I not send your message?', made['help off'])   # then it has nothing any more
 
     def test_this_test_would_notice_it(self):
         made = self.made(lambda text: text.replace('const esc = s => String(s)', 'const esc = s => String(s); const unused = s => String(s)'))

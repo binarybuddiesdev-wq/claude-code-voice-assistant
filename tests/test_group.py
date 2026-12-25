@@ -52,6 +52,16 @@ class WhoSaidWhat(unittest.TestCase):
         turns = heard([*says(1, 3), *SILENCE, *says(2, 4), *SILENCE, *says(5, 3), *SILENCE, *says(1, 3)], {'me': print_of(1), 'Ravi': print_of(2)})
         self.assertEqual([(name, int(seconds)) for name, seconds, _ in turns], [('me', 3), ('Ravi', 4), (1, 3), ('me', 3)])
 
+    def test_the_noise_of_the_room_is_nobody(self):
+        """A pause that was taken for speech was one more voice, and then nothing of the message was remembered."""
+        def talk(second):
+            room = [(np.full(1600, 0.1, dtype=np.float32), False)] * 5
+            return [*says(5, 4), *room, *says(second, 3), *room, *says(5, 3), *room]
+        names = lambda second, together: {name for name, *_ in heard(talk(second), {'me': print_of(5)}, together=together)}
+        self.assertEqual(names(1, False), {'me'})        # as loud as the room
+        self.assertEqual(names(2, False), {'me', 1})     # soft, but a voice
+        self.assertEqual(names(1, True), {'me', 1})      # in a group nobody is left out: the message would count as yours alone
+
     def test_without_a_pause_between_them(self):
         turns = heard([*says(1, 4), *says(2, 4), *says(3, 5)])
         self.assertEqual([name for name, *_ in turns], [1, 2, 3])

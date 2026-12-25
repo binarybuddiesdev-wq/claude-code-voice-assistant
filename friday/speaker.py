@@ -19,6 +19,9 @@ STEADY, STEADY_PARTS = 0.60, 4   # or: the better half of a longer message is th
 # strangers' ones. The longer it is, the closer strangers get. Never add the call to it: when you call and somebody else speaks, your call would carry
 # their message through (5 %).
 SHORT_MESSAGE, SURE_AS_A_WHOLE, SURE_AFTER_3_SECONDS = 5, 0.55, 0.58
+# A longer one, too, but then the whole has to be as close as a single moment. Measured on 43 Telugu speakers, two thirds in noise or in another tone, with 39,000 comparisons with strangers. Messages of 5.8, 7.5 and
+# 11 seconds: 58, 62 and 51 % of their own pass instead of 54, 57 and 48 %, and 0.60, 0.60 and 0.13 % of the strangers' instead of 0.58, 0.56 and 0.11 %. With 0.60 it would be 64, 69 and 55 %, but 0.93 and 1.02 % of the strangers.
+LONG_MESSAGE, SURE_AS_A_LONG_WHOLE = 12, 0.64
 TINY = 0.4               # seconds: a "yes" is long enough to judge once the message is over
 # A word or two, such as "turn off": judged as it was said, with its beginning and without the silence behind it. If you called just before, it is also compared with that call: the same
 # mouth, room and minute. WORD_SECONDS is the length of the sound that is compared, about half a second more than the word. Measured with 645 calls and words of 43 Telugu speakers, two thirds in
@@ -34,6 +37,9 @@ STILL_YOU = 0.66         # what it takes to learn from a message
 # You sound different when you are tired, in a hurry or happy, so several of your tones are remembered. Measured on 22 Telugu speakers: in a slightly
 # lower or higher tone 73 and 82 % were recognised instead of 0 and 36 %, and 1.2 % instead of 1.0 % of the strangers. Every tone has
 # to resemble the recording you made yourself, so that the memory cannot drift to somebody else.
+# When you say yourself that a message was yours, it may be less like the first recording. Of refused messages 61 % of a person's own are this close and 8 % of strangers', so a click on a television mostly teaches nothing.
+# Afterwards 98 instead of 32 % of the messages in that tone pass, and 1.2 instead of 0.5 % of the strangers.
+CONFIRMED = 0.45
 STILL_LIKE_THE_FIRST, SAME_TONE, MOST_TONES = 0.60, 0.88, 8
 
 # Not a friend's name, however it is written ("me!" becomes "me"): a voice with it would count as yours.
@@ -100,7 +106,7 @@ class Owner:
         self.speech = np.concatenate([self.speech, block])[-WINDOW:]
         self.fresh += len(block)
         self.seconds += len(block) / RATE
-        if self.seconds <= SHORT_MESSAGE:
+        if self.seconds <= LONG_MESSAGE:
             self.message = np.concatenate([self.message, block])
         if self.fresh < STEP or len(self.speech) < SHORTEST:
             return
@@ -121,9 +127,9 @@ class Owner:
         if not self.heard and word is not None and TINY * RATE <= len(word) <= WORD * RATE:
             self.judge_word(word, call)
         self.heard |= self.steady
-        if not self.heard and self.full and self.seconds <= SHORT_MESSAGE:
+        if not self.heard and self.full and self.seconds <= LONG_MESSAGE:
             likeness, who = self.compare(self.message)
-            self.heard = likeness >= (SURE_AS_A_WHOLE if self.seconds <= 3 else SURE_AFTER_3_SECONDS)
+            self.heard = likeness >= (SURE_AS_A_WHOLE if self.seconds <= 3 else SURE_AFTER_3_SECONDS if self.seconds <= SHORT_MESSAGE else SURE_AS_A_LONG_WHOLE)
             if self.heard or likeness > self.best:
                 self.best, self.who = likeness, who
 
@@ -246,7 +252,12 @@ def learn_from(voices, speech):
     original, new = _rows(VOICEPRINT)[0], voices.learn(speech)
     if new is None or new[0] @ original < STILL_LIKE_THE_FIRST:
         return False
-    learned = _tones()
+    _keep_tone(new)
+    return True
+
+
+def _keep_tone(new):
+    learned, original = _tones(), new[0]
     tones = [] if learned is None else list(learned.reshape(-1, 2, len(original)))   # each for quiet and for noisy rooms
     alike = [float(tone[0] @ new[0]) for tone in tones]
     if tones and max(alike) >= SAME_TONE:   # a tone it knows: the newer one takes its place
@@ -256,7 +267,14 @@ def learn_from(voices, speech):
         close = np.array([[one[0] @ other[0] if i < j else -1 for j, other in enumerate(tones)] for i, one in enumerate(tones)])
         tones.pop(int(np.unravel_index(np.argmax(close), close.shape)[0]))
     write_arrays(LEARNED, np.save, np.concatenate(tones))
-    return True
+
+
+def learn_confirmed(new):
+    """A message that was not sent, and that you say was yours. 'learned', or why not."""
+    if float(new[0] @ _rows(VOICEPRINT)[0]) < CONFIRMED:   # another person, or a television
+        return 'too_different'
+    _keep_tone(new)
+    return 'learned'
 
 
 def tones_known():

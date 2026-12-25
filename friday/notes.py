@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 
 from friday import extras, feeling, state, words
 from friday.private import for_memory
@@ -9,6 +10,7 @@ from friday.private import for_memory
 MOST_NOTES = 7          # in one answer
 LOOK_AT = 2_000_000     # bytes at the end of the conversation that are looked at whole; from before that only the entries that a note could come from
 SAID, ANSWERED = 600, 400   # letters that the memory keeps; four times as many are looked at, because secrets are taken out first
+LONG = 8_000_000        # bytes of a conversation from which on a program of its own looks for where a note is from: it takes up to three seconds in 69 million, and Claude Code waits for the hook
 NEAR = 150              # letters
 KEPT = 200              # letters of a note that the parts keep at most: what comes behind must not hide where the rest is from
 COPIED = 6              # words in a row that stand in a page: copied, whatever is added to them
@@ -210,11 +212,39 @@ def plug_end(data, line, _spoken):
         state.remove(file)
     except (OSError, ValueError):   # nobody's: a program had asked, or learning is off
         return
+    if not _later({'data': {name: str(data.get(name) or '') for name in ('last_assistant_message', 'transcript_path', 'cwd')}, 'line': line, 'talk': talk, 'name': file.name}):
+        _keep(message, data, line, talk, file.name)
+
+
+def _later(work):
+    """Hands a long search to a program of its own. False when it is not needed or cannot be started: then it is done here."""
+    try:
+        if not in_answer(work['data']['last_assistant_message']) or os.path.getsize(work['data']['transcript_path']) < LONG:
+            return False
+        import subprocess
+        started = subprocess.Popen(state.python('notes', window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        with started.stdin as given:
+            given.write(json.dumps(work).encode('ascii'))
+        return True
+    except OSError:
+        return False
+
+
+def main():
+    work = json.loads(sys.stdin.buffer.read())
+    try:
+        _keep(work['data']['last_assistant_message'], work['data'], work['line'], work['talk'], work['name'])
+    except Exception as error:
+        state.log(f'the part "notes" failed: {error!r}')
+
+
+def _keep(message, data, line, talk, name):
     yours, said = talk.get('yours') is True, str(talk.get('said', ''))
     noted, about = take(message, yours, said, str(data.get('transcript_path') or ''))
     if yours and not said.startswith('/'):   # a command for Claude Code itself
         rest = re.sub(r'^.*(?:🔊|📝).*$', '', CODE.sub('', message), flags=re.MULTILINE)
-        extras.each('keep', said, f'{feeling.split(line or "")[1]} {for_memory(rest[:4 * ANSWERED])}', str(data.get('cwd') or ''), file.name, noted, None, about)
+        extras.each('keep', said, f'{feeling.split(line or "")[1]} {for_memory(rest[:4 * ANSWERED])}', str(data.get('cwd') or ''), name, noted, None, about)
 
 
 def plug_tell(moment):
@@ -222,3 +252,7 @@ def plug_tell(moment):
     if not moment.config['learn'] or not moment.yours and moment.who is None:
         return ''
     return NOTES.format(talk='' if moment.session == state.SMALL_TALK else TALK_NOTE, again=LOOK_BACK if extras.first('long_without_a_note', moment) else '') if moment.yours else WORD_NOTE
+
+
+if __name__ == '__main__':
+    main()

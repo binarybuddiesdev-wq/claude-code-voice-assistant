@@ -44,10 +44,11 @@ class Listener(Sending, Learning, Speaking):
         self.leaving = False   # you said "turn off"
         self.again, self.trouble, self.speaker, self.progressed = False, None, None, time.monotonic()
         self.varied, self.reminded, self.reminding, self.reminder_pause = Varied(), 0.0, None, REMINDER_AGAIN   # when reminders were looked at; the one being said
-        self.just_missed, self.met = missed.JustMissed(), group.Met()
+        self.just_missed, self.refused, self.met = missed.JustMissed(), missed.JustMissed(state.REFUSED), group.Met()   # calls, and messages in a voice that was not certain
         self.after_sending = None   # the sound just after a message was sent, see watch_for_more
         self.widget, self.opened, self.look_at = None, 0, 0.0   # its program, how often it was opened, the next check_up
         self.said_at, self.assured = -max(STILL_WORKING), (0, 0)   # the last sound; for which turn it said how often that it is still working
+        self.ready_at = None   # when the line that is said next was there
         self.question, self.answer_time = None, 0.0   # the reply file of a question just asked aloud
         self.watched, self.asked_before = set(), {}   # questions seen on the screen; those from before you began to speak
         self.load()
@@ -196,7 +197,7 @@ class Listener(Sending, Learning, Speaking):
             self.interrupted.set()
             self.talking = False
         if state.MINE.exists():
-            self.just_missed.answer(self.learn_what_you_say_was_you)
+            self.that_was_you()
         self.send_now()
         if time.monotonic() > self.look_at:
             self.look_at = time.monotonic() + 3
@@ -374,7 +375,7 @@ def hand_over_space(on):
 
 def clear_leftovers():
     """What the last run left lying: marks, and questions that nobody will answer any more."""
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.MINE, state.WHO_SAID):
+    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID):
         state.remove(old)
     for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS):
         for old in folder.glob('*'):
@@ -423,7 +424,7 @@ def main():
     finally:
         if listener:
             listener.live.end()
-        for mark in (state.STOP, state.PAUSED, state.NEAR):
+        for mark in (state.STOP, state.PAUSED, state.NEAR, state.REFUSED):
             state.remove(mark)
         hand_over_space(False)
         lock.close()

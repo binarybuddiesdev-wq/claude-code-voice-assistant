@@ -14,7 +14,7 @@ from friday.wake import RATE
 
 ECHO_SECONDS = 0.2      # the speakers and the room are still sounding just after playback
 SEND_NOW_AFTER, SEND_NOW_UNTIL = 0.5, 10   # seconds after your message: Claude Code must have taken it in first
-STILL_WORKING = 60, 120, 180, 240, 300, 300, 300, 300   # seconds without a word from Claude until the assistant says that it goes on, each time
+STILL_WORKING = 90, 300, 600, 900   # seconds without a word from Claude until the assistant says that it goes on, each time. Half of the answers take longer than 109 seconds; with 60, 120, 180 ... it said so 96 times for 58 answers
 ON_IT_SECONDS = 3       # a quick answer needs no "I'm on it"
 SPEED_STEP = 12
 QUESTION_SECONDS = 10   # a question that had to wait longer than this is left to the keyboard
@@ -52,7 +52,7 @@ class Speaking:
         return self.on_it() or self.reminder() or self.long_work()
 
     def from_queue(self, file):
-        text = file.read_text(encoding='utf-8')
+        text, self.ready_at = file.read_text(encoding='utf-8'), None
         state.remove(file)   # first of all: a damaged one must not come again and again
         item = json.loads(text)
         if 'command' in item:
@@ -64,6 +64,7 @@ class Speaking:
                 state.log(f'answered after {time.monotonic() - self.sent_at:.0f} s')
                 self.sent_at = None
             state.write_atomic(state.LAST, item['text'])
+            self.ready_at = int(file.name.split('-')[0]) / 1e9   # when the line was there
             return voice.synthesize(item['text'], self.config), True
         self.again = bool(item.get('again'))
         return iter([self.sentence(item['phrase'])]), self.again
@@ -237,7 +238,10 @@ class Speaking:
 
     def say(self, pieces, listen):
         """The first piece is made before the assistant counts as speaking, so that it hears you until then."""
+        ready_at, self.ready_at = self.ready_at, None
         first = next(pieces, np.zeros(0, dtype=np.float32))
+        if ready_at:
+            state.log(f'the voice began {max(0, time.time() - ready_at):.1f} s after the line was ready')
         while self.conversation.capturing:
             time.sleep(0.05)
         self.interrupted.clear()

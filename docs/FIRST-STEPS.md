@@ -75,7 +75,7 @@ and delete what it knows on the People page.
 | What happens | Do this |
 |---|---|
 | It does not wake up | Call once more. Then the app's Help page: **That was me** |
-| A low tone, nothing sent | It was not sure that it was you. Say a whole sentence; if it happens often, `friday me` |
+| A low tone, nothing sent | It was not sure that it was you. Say a whole sentence, or press **That was me** on the Help page; if it happens often, `friday me` |
 | It sends too early | Just go on talking. It notices, and waits longer from then on |
 | Wrong words | Tell Claude what you said: "not X, I said Y" |
 

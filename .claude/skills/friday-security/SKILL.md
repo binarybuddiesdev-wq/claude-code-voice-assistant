@@ -57,7 +57,7 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 
 | What | Files | What must hold |
 |---|---|---|
-| Starts a program | `app.py`, `box.py`, `claude_settings.py`, `cli.py`, `hook.py`, `identity.py`, `listener.py`, `small_talk.py`, `speaking.py`, `upkeep.py` | A list, never a shell. Its own parts through `state.python` (`run.py`, `-I`, `cwd` is the program's folder), Windows' own by `system_program`. Foreign words only after `--`, in the environment or through stdin |
+| Starts a program | `app.py`, `box.py`, `claude_settings.py`, `cli.py`, `hook.py`, `identity.py`, `listener.py`, `notes.py`, `small_talk.py`, `speaking.py`, `upkeep.py` | A list, never a shell. Its own parts through `state.python` (`run.py`, `-I`, `cwd` is the program's folder), Windows' own by `system_program`. Foreign words only after `--`, in the environment or through stdin |
 | Loads code by a name | `extras.py`, `run.py`, `shim.py` | The name comes from a fixed list or the program itself |
 | Goes online | `voice.py`, `sarvam.py`, `fetch.py`, `checkup.py` | `https`, a fixed address, nothing with `local_voice` on; a model only with its fingerprint; words only through `telling.for_voice` or fixed sentences |
 | Presses keys | `window.py`, `box.py` | Asked just before: right window, no open question, a real recording. Text only in private mode |
@@ -82,6 +82,7 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 - **Two tricks at once:** capitals and hyphens, wide letters and underscores. A form that undoes one trick may break the other, so look at all forms (`private.readings`), not only at the last one. And each check with the words that only it refuses: with sentences that another rule stops anyway, a hole in it stays unseen. Also with a sign right behind the word ("no,").
 - **Lists:** of what is forbidden: what else means the same? Of letters or endings: can the whole kind be asked for instead (its Unicode name, every ending that is not known)? Of known kinds: what happens to a new one?
 - **Saved before the rule:** old answers, words and names were never looked at by a newer check. Check again when reading, and leave what is saved as it is.
+- **Left out before the check:** when noise, short pieces or anything else is filtered away first, whose words go with it? In a group nothing may be left out without "not known".
 - **Tools of this project** (`tools`, `.githooks`) are part of it: what do they let through, and whose result do they take for theirs?
 - **Twins:** who else keeps, shows or passes on the same kind of thing, and has the check not?
 
