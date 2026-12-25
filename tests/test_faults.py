@@ -17,8 +17,19 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK, forget_settings, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
-from friday import claude_settings, diary, hook, memory, notes, permission, progress, reminders, speaker, state, style, teaching, tuning, wake
-from friday.languages import LANGUAGES, MEN, voice_for
+from friday import hook
+from friday.logic import prompts
+from friday.logic import diary, memory, notes, progress, reminders, style, teaching, tuning
+from friday.outside import claude_settings, speaker, state, wake
+from friday.rules import permission
+from friday.rules.languages import LANGUAGES, MEN, voice_for
+from friday.rules import settings
+from friday.rules import matching
+from friday.rules import when
+from friday.outside import disk
+from friday.logic import desk
+from friday.logic.channel import Refused
+from friday.rules import whose
 
 
 def forget(test, *files):
@@ -45,10 +56,10 @@ class WordsInTheBox(unittest.TestCase):
             setattr(self.window, name, name)
         for file in (*state.QUEUE.glob('*'), *state.ASKING.glob('*'), state.VOICE_TURN):
             file.unlink(missing_ok=True)
-        patch = mock.patch.multiple('friday.sending', TRANSCRIPT_SECONDS=0, TAKEN_SECONDS=0.3, RECORDING_STARTS=3, in_background=lambda work, *details: self.later.append((work, details)))
+        patch = mock.patch.multiple('friday.logic.sending', TRANSCRIPT_SECONDS=0, TAKEN_SECONDS=0.3, RECORDING_STARTS=3, in_background=lambda work, *details: self.later.append((work, details)))
         patch.start()
         self.addCleanup(patch.stop)
-        from friday.listener import Listener
+        from friday.logic.listener import Listener
         self.later, self.listener = [], Listener()
         self.chat = self.listener.conversation
         self.chat.owner = mock.Mock(knows_voices=True, heard=True, somebody_else=False, hopeless=False, best=0.9, who='me', seconds=2)
@@ -59,7 +70,7 @@ class WordsInTheBox(unittest.TestCase):
         self.window.press.reset_mock()
 
     def records(self, answer):
-        programs = mock.patch('friday.sending.recording.programs', return_value=answer)
+        programs = mock.patch('friday.logic.sending.recording.programs', return_value=answer)
         programs.start()
         self.addCleanup(programs.stop)
 
@@ -122,7 +133,7 @@ class WordsInTheBox(unittest.TestCase):
             def programs(asked=asked):   # the question opens during the look at the microphone
                 asked.append(1)
                 return {1}
-            with mock.patch('friday.sending.recording.programs', programs), mock.patch.object(self.listener, 'asked_meanwhile', lambda asked=asked: bool(asked)):
+            with mock.patch('friday.logic.sending.recording.programs', programs), mock.patch.object(self.listener, 'asked_meanwhile', lambda asked=asked: bool(asked)):
                 stop()
             self.assertEqual(self.keys(), [])
 
@@ -130,7 +141,7 @@ class WordsInTheBox(unittest.TestCase):
         for stop in (self.listener.let_go, self.listener.cancel_recording):
             self.window.press.reset_mock()
             self.chat.capturing, self.listener.recorded, self.listener.since_key = True, None, 0.1
-            with mock.patch('friday.sending.recording.programs', side_effect=[set(), set(), set(), {1}]):
+            with mock.patch('friday.logic.sending.recording.programs', side_effect=[set(), set(), set(), {1}]):
                 stop()
             self.assertEqual(self.keys(), [('VK_ESCAPE',)])
 
@@ -155,7 +166,7 @@ class WordsInTheBox(unittest.TestCase):
             number = self.listener.message_goes('me')
             self.window.touched.return_value = typing
             self.listener.follow_message(number, 7)
-            self.assertIsNone(hook.who_spoke())
+            self.assertIsNone(prompts.who_spoke())
 
     def test_a_refused_call_is_over(self):
         self.chat.capturing, self.chat.begin = False, lambda: False
@@ -210,7 +221,7 @@ class SoundSystem:
 
 class WithoutAMicrophone(unittest.TestCase):
     def ask(self, create):
-        from friday import recording
+        from friday.outside import recording
         with mock.patch.object(recording.ctypes, 'OleDLL', return_value=mock.Mock(CoCreateInstance=create)):
             return recording.programs()
 
@@ -226,25 +237,28 @@ class WithoutAMicrophone(unittest.TestCase):
 
 class Installer(unittest.TestCase):
     def test_it_suggests_no_name_and_asks_until_there_is_one(self):
-        from friday import upkeep
-        with mock.patch.object(upkeep, 'protect'), mock.patch.object(upkeep, 'shim'), mock.patch.object(upkeep, 'claude_settings', mock.Mock(sign_in=lambda: (True, 'ok'))) as claude, mock.patch.object(upkeep, 'wanted', return_value=False), mock.patch.object(upkeep, 'on'), \
-                mock.patch.object(upkeep, 'name') as name, mock.patch('builtins.input', side_effect=['', '  ', ' Hey Nova ']) as asked, mock.patch('builtins.print'):
+        from friday.logic import upkeep
+        from friday.ui import terminal
+        with mock.patch.object(upkeep, 'protect'), mock.patch.object(upkeep, 'shim'), mock.patch.object(upkeep, 'claude_settings', mock.Mock(sign_in=lambda: (True, 'ok'))) as claude, mock.patch.object(terminal, 'wanted', return_value=False), mock.patch.object(upkeep, 'on'), \
+                mock.patch.object(terminal.teaching, 'name') as name, mock.patch('builtins.input', side_effect=['', '  ', ' Hey Nova ']) as asked, mock.patch('builtins.print'):
             answers = iter(['', '  ', ' Hey Nova '])
             asked.side_effect = lambda _: claude.install.assert_called_once_with() or next(answers)   # connected before anything is asked
-            upkeep.setup()
+            terminal.setup()
         name.assert_called_once_with('Hey Nova')
         self.assertEqual(asked.call_count, 3)
 
     def test_the_guiding_voice_speaks_the_language_of_windows_and_else_english(self):
-        from friday import upkeep
+        from friday.logic import upkeep
         for number, language in ((0x044A, 'telugu'), (0x0439, 'hindi'), (0x4009, 'english'), (0x0407, 'english')):
-            with mock.patch.object(upkeep.ctypes.windll.kernel32, 'GetUserDefaultUILanguage', return_value=number):
-                found = {**state.DEFAULTS, **upkeep.first_language()}
+            forget_settings()
+            with mock.patch('ctypes.windll.kernel32.GetUserDefaultUILanguage', return_value=number), mock.patch.multiple(upkeep, protect=mock.DEFAULT, shim=mock.DEFAULT, connect=mock.DEFAULT):
+                upkeep.begin_setup()
+            found = state.load_config()
             self.assertEqual((found['language'], found['you_speak']), (language, language))
             self.assertIn(found['voice'], LANGUAGES[language]['voices'].values())
 
     def test_it_looks_where_claude_code_has_its_settings(self):
-        from friday import claude_settings
+        from friday.outside import claude_settings
         for more, place in (({}, Path.home() / '.claude'), ({'CLAUDE_CONFIG_DIR': 'D:/mine'}, Path('D:/mine'))):
             with mock.patch.dict(os.environ, more):
                 os.environ.pop('FRIDAY_HOME')
@@ -253,7 +267,7 @@ class Installer(unittest.TestCase):
                 self.assertEqual(claude_settings._place(), place / 'settings.json')
 
     def test_it_only_looks_at_the_sign_in_and_shows_no_address(self):
-        from friday import claude_settings
+        from friday.outside import claude_settings
         def says(text, error=None):
             with mock.patch.object(claude_settings, 'program', return_value=Path('claude.exe')), mock.patch.object(claude_settings.subprocess, 'run', side_effect=error, return_value=mock.Mock(stdout=text)):
                 return claude_settings.sign_in()
@@ -267,7 +281,7 @@ class Installer(unittest.TestCase):
             self.assertIs(claude_settings.sign_in()[0], False)
 
     def test_only_a_claude_code_from_its_usual_places_is_started(self):
-        from friday import claude_settings
+        from friday.outside import claude_settings
         here = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, here, ignore_errors=True)
         project, npm = here / 'shop' / 'node_modules' / '.bin', here / 'npm'
@@ -283,19 +297,21 @@ class Installer(unittest.TestCase):
             self.assertEqual(claude_settings.program(), npm / 'claude.cmd')
 
     def test_nothing_out_of_the_settings_gets_into_the_log(self):
-        from friday import claude_settings, upkeep
+        from friday.logic import upkeep
+        from friday.outside import claude_settings
         file = claude_settings.SETTINGS
         self.addCleanup(file.unlink, missing_ok=True)
         for damaged in (b'{"env": {"KEY": "tiger"}, "x": "\xff"}', '{"KEY": "tiger"}'.encode('utf-16'), b'{"KEY": "tiger"'):
             file.write_bytes(damaged)
             with contextlib.redirect_stdout(io.StringIO()) as said:
                 upkeep.connect_again()
-            with self.assertRaises(SystemExit) as end:
+            with self.assertRaises(Refused) as end:
                 upkeep.connect()
             self.assertNotIn('tiger', state.LOG.read_text(encoding='utf-8') + said.getvalue() + str(end.exception))
 
     def test_turning_on_connects_again_and_leaves_damaged_settings_alone(self):
-        from friday import claude_settings, upkeep
+        from friday.logic import upkeep
+        from friday.outside import claude_settings
         file = claude_settings.SETTINGS
         self.addCleanup(file.unlink, missing_ok=True)
         file.write_text('{"model": "x"}', encoding='utf-8')
@@ -307,7 +323,7 @@ class Installer(unittest.TestCase):
         file.write_text('{"model": ', encoding='utf-8')
         with contextlib.redirect_stdout(io.StringIO()) as said:
             upkeep.connect_again()
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(Refused):
             upkeep.connect()
         self.assertIn('not connected', said.getvalue())
         self.assertEqual(file.read_text(encoding='utf-8'), '{"model": ')
@@ -317,7 +333,8 @@ class Examples(unittest.TestCase):
     """The examples of the voices are not in the project, because they belong to those who make the voices."""
 
     def setUp(self):
-        from friday import app, voice
+        from friday.outside import voice
+        from friday.ui import app
         self.asked, self.voice = app.Asked(mock.Mock()), voice
         self.addCleanup(forget_settings)
         self.addCleanup(shutil.rmtree, state.HOME / 'examples', ignore_errors=True)
@@ -356,14 +373,14 @@ class Examples(unittest.TestCase):
 
 class WhoRecords(unittest.TestCase):
     def test_the_program_below_a_window_is_found(self):
-        from friday import window
+        from friday.outside import window
         found = {10: (1, 'windowsterminal.exe'), 11: (10, 'powershell.exe'), 12: (11, 'claude.exe'), 20: (1, 'zoom.exe')}
         with mock.patch.object(window, 'processes', return_value=found), mock.patch.object(window, '_process_of', return_value=10):
             self.assertEqual([window.belongs_to(7, program) for program in (12, 20, 99)], [True, False, False])
         self.assertFalse(window.belongs_to(None, 12))
 
     def test_windows_is_asked_without_an_error(self):
-        from friday import recording
+        from friday.outside import recording
         programs = recording.programs()
         self.assertTrue(programs is None or isinstance(programs, set))   # None on a computer without a sound system, such as GitHub's
 
@@ -373,7 +390,7 @@ class TheCommand(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from friday import shim
+        from friday.outside import shim
         cls.shim = shim
         shim.FOLDER.mkdir(parents=True, exist_ok=True)
         for file in shim.BEFORE:
@@ -381,7 +398,7 @@ class TheCommand(unittest.TestCase):
         shim.add()
 
     def test_signs_of_the_command_line_reach_friday_as_they_are(self):
-        from friday import heard
+        from friday.logic import heard
         forget(self, heard.FILE)
         words = ['R&echo.BAD', 'at %OS% now', 'a|b', 'x^y', 'టెస్ట్']
         for word in words:
@@ -390,8 +407,8 @@ class TheCommand(unittest.TestCase):
         self.assertEqual(list(heard.words()), words)
 
     def test_from_a_real_powershell(self):
-        from friday import heard
-        from friday.window import system_program
+        from friday.logic import heard
+        from friday.outside.window import system_program
         forget(self, heard.FILE)
         subprocess.run([system_program(r'WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile', '-Command', f"& '{self.shim.SHIM}' heard 'A&echo.BAD' 'y'"], capture_output=True, check=True)
         self.assertEqual(heard.words(), {'A&echo.BAD': 'y'})
@@ -411,7 +428,7 @@ class TheCommand(unittest.TestCase):
             other = Path(folder, 'friday.exe')
             other.write_bytes(b'something else')
             with mock.patch.multiple(self.shim, FOLDER=Path(folder), SHIM=other, BEFORE=()):
-                self.assertRaises(SystemExit, self.shim.add)
+                self.assertRaises(Refused, self.shim.add)
                 self.shim.remove()
             self.assertEqual(other.read_bytes(), b'something else')
 
@@ -424,10 +441,10 @@ class TheCommand(unittest.TestCase):
         self.assertEqual(change(r'C:\a;', folder, False), r'C:\a;')
 
     def test_removing_goes_on_when_friday_does_not_stop(self):
-        from friday import upkeep
-        with mock.patch.object(upkeep, 'off', side_effect=SystemExit('not yet')), mock.patch.multiple(upkeep, startup=mock.DEFAULT, claude_settings=mock.DEFAULT, identity=mock.DEFAULT, shim=mock.DEFAULT) as parts, \
+        from friday.logic import upkeep
+        with mock.patch.object(upkeep, 'off', side_effect=Refused('not yet')), mock.patch.multiple(upkeep, startup=mock.DEFAULT, claude_settings=mock.DEFAULT, identity=mock.DEFAULT, shim=mock.DEFAULT) as parts, \
                 mock.patch.object(state, 'is_running', return_value=True), mock.patch('builtins.print'):
-            self.assertRaises(SystemExit, upkeep.uninstall)
+            self.assertRaises(Refused, upkeep.uninstall)
         parts['claude_settings'].uninstall.assert_called_once()
         parts['shim'].remove.assert_called_once()
 
@@ -475,13 +492,13 @@ class DamagedFiles(unittest.TestCase):
         for left in ((b'', b''), (bytes(9), None), (None, b'{')):
             for file, content in zip((state.CONFIG, state.LAST_GOOD), left, strict=True):
                 file.unlink(missing_ok=True) if content is None else file.write_bytes(content)
-            self.assertEqual({setting: state.load_config()[setting] for setting in state.CAREFUL}, state.CAREFUL, left)
+            self.assertEqual({setting: state.load_config()[setting] for setting in settings.CAREFUL}, settings.CAREFUL, left)
         forget_settings()
-        self.assertEqual((state.load_config(), state.mend_config()), (state.DEFAULTS, False))   # somebody new
+        self.assertEqual((state.load_config(), state.mend_config()), (settings.DEFAULTS, False))   # somebody new
 
     def test_the_careful_choice_wins_when_it_is_not_clear(self):
         mine = {'private': False, 'local_voice': False, 'voice_answers': True}
-        for setting, careful in state.CAREFUL.items():
+        for setting, careful in settings.CAREFUL.items():
             state.save_config(**mine)
             for bad in (f'{{"{setting}": {json.dumps(careful)}, ', f'{{"{setting}": ', f'{{"{setting}": "x", '):   # changed just now, and then damaged
                 state.CONFIG.write_text(bad, encoding='utf-8')
@@ -491,20 +508,20 @@ class DamagedFiles(unittest.TestCase):
             state.CONFIG.write_text(f'{{"{setting}": {json.dumps(not careful)}, ', encoding='utf-8')
             self.assertEqual(state.load_config()[setting], not careful)
             state.CONFIG.write_text(json.dumps({**mine, setting: 'x'}), encoding='utf-8')
-            self.assertEqual(state.load_config(), {**state.DEFAULTS, **mine, setting: careful})
+            self.assertEqual(state.load_config(), {**settings.DEFAULTS, **mine, setting: careful})
             self.assertEqual((state.mend_config(), state.mend_config(), state.load_config()[setting]), (True, False, careful))
 
     def test_a_value_that_is_not_possible_becomes_the_usual_one(self):
         wrong = {'sensitivity': 'x', 'speed': 'fast', 'language': 'klingon', 'also_called': 'Nova', 'listen_to': None, 'quiet_from': '25:00', 'end_silence_seconds': 0, 'smart_end': 1, 'voice': '', 'follow_up_seconds': [5]}
         state.CONFIG.write_text(json.dumps({**wrong, 'wake_phrase': 'Nova'}), encoding='utf-8')
         config = state.load_config()
-        self.assertEqual({setting: config[setting] for setting in wrong}, {setting: state.DEFAULTS[setting] for setting in wrong})
+        self.assertEqual({setting: config[setting] for setting in wrong}, {setting: settings.DEFAULTS[setting] for setting in wrong})
         self.assertEqual(config['wake_phrase'], 'Nova')
-        for setting, usual in state.DEFAULTS.items():
-            self.assertTrue(state.fits(setting, usual), setting)
+        for setting, usual in settings.DEFAULTS.items():
+            self.assertTrue(settings.fits(setting, usual), setting)
 
     def test_friday_starts_and_says_so(self):
-        from friday import listener
+        from friday.logic import listener
         for file in state.QUEUE.glob('*'):
             file.unlink()
         for file, bad in ((state.CONFIG, '{'), (state.CONFIG, '{"sensitivity": "x"}'), (tuning.FILE, '[]'), (tuning.FILE, '{'), (tuning.FILE, '{"calls": 5, "manner": [1, {"speed": "x"}], "slack": "x"}'), (tuning.FILE, 'null')):
@@ -536,7 +553,7 @@ class NothingGetsLost(unittest.TestCase):
         self.assertEqual(len(tuning.load()['calls']), 12)
 
     def speaker(self):
-        from friday import listener
+        from friday.logic import listener
         one = listener.Listener()
         for file in state.QUEUE.glob('*'):
             file.unlink()
@@ -553,7 +570,7 @@ class NothingGetsLost(unittest.TestCase):
                 one.speaker = None   # ends the loop
                 return None
             return look()
-        with mock.patch.object(one, 'next_item', once), mock.patch('friday.speaking.time.sleep'):
+        with mock.patch.object(one, 'next_item', once), mock.patch('friday.logic.speaking.time.sleep'):
             one.speak_forever()
 
     def test_a_reminder_stays_until_it_was_really_said(self):
@@ -584,12 +601,12 @@ class NothingGetsLost(unittest.TestCase):
         self.assertTrue(reminders.forget('everything'))
 
     def test_once_more_works_with_a_full_list(self):
-        for number in range(reminders.MOST):
+        for number in range(when.MOST):
             self.assertTrue(reminders.add(str(number + 20), f'x{number}'))
         self.assertIsNone(reminders.add('5', 'one too many'))
         state.write_atomic(reminders.LAST, json.dumps([time.time(), 'tea']))
         self.assertTrue(reminders.snooze())
-        self.assertEqual(len(reminders.waiting()), reminders.MOST + 1)
+        self.assertEqual(len(reminders.waiting()), when.MOST + 1)
 
 
 class SmallPermissions(unittest.TestCase):
@@ -598,7 +615,7 @@ class SmallPermissions(unittest.TestCase):
         Path(self.project, 'a.txt').write_text('x')
 
     def ask(self, tool, **details):
-        return permission.question_for(tool, details, self.project)
+        return permission.question_for(tool, details, self.project, disk)
 
     def test_a_search_is_called_a_search_and_stays_in_the_project(self):
         self.assertEqual(self.ask('Glob', pattern='**/*.md'), permission.SEARCH)
@@ -627,7 +644,7 @@ class SmallPermissions(unittest.TestCase):
     def test_a_project_below_a_hidden_folder_still_works(self):
         project = Path(self.project, '.worktrees', 'one')
         project.mkdir(parents=True)
-        self.assertEqual(permission.question_for('Edit', {'file_path': 'src/a.py'}, str(project)), permission.EDIT)
+        self.assertEqual(permission.question_for('Edit', {'file_path': 'src/a.py'}, str(project), disk), permission.EDIT)
 
     def test_git_shows_lines_of_files_only_after_a_yes_on_the_keyboard(self):
         """`git diff` and `git show` print lines out of any file in git, a secret one included, and the question would only speak of "a file"."""
@@ -643,21 +660,21 @@ class SmallPermissions(unittest.TestCase):
         for error in (OSError('links in a circle'), ValueError('embedded null character')):
             with mock.patch.object(Path, 'resolve', side_effect=error):
                 for tool, details in (('Read', {'file_path': 'notes.txt'}), ('Glob', {'pattern': '*.py'}), ('Edit', {'file_path': 'src/a.py'}), ('Bash', {'command': 'cat notes.txt'})):
-                    self.assertIsNone(permission.question_for(tool, details, self.project), tool)
+                    self.assertIsNone(permission.question_for(tool, details, self.project, disk), tool)
 
 
 class SpokenLine(unittest.TestCase):
     def test_private_details_are_taken_out(self):
         for text, hidden in (('The password is hunter2 ok', 'hunter2'), ('Your OTP is 482913', '482913'), ('మీ ఓటీపీ 4829', '4829'), ('It is in /home/ravi/secret.txt', 'ravi'), ('see ~/notes/x.md', 'notes'),
                              ('see example.com/x?token=abc', 'abc'), (r'in C:\Users\Ravi Kumar\a.txt', 'Kumar'), ('Call 98765 43210', '98765'), ('ftp://x.y/z', 'x.y'), ('key sk-abc123def456', 'abc')):
-            self.assertNotIn(hidden, hook.spoken_line(f'🔊 {text}') or '', text)
+            self.assertNotIn(hidden, prompts.spoken_line(f'🔊 {text}') or '', text)
 
     def test_ordinary_sentences_stay_as_they_are(self):
         for text in ('All 172 tests pass, and the page loads in 2 seconds.', 'You can use Python 3.14 and/or 3.13, 24/7.', 'The meeting is at 18:30 on 24 December 2026.', 'Next.js is ready, app.py too.', 'పని అయిపోయింది, 3 files మార్చాను.'):
-            self.assertEqual(hook.spoken_line(f'🔊 {text}'), text)
+            self.assertEqual(prompts.spoken_line(f'🔊 {text}'), text)
 
     def test_reminders_use_the_same_filter(self):
-        self.assertNotIn('482913', reminders._good('OTP 482913'))
+        self.assertNotIn('482913', when.cleaned('OTP 482913'))
 
 
 class Alike(unittest.TestCase):
@@ -672,20 +689,20 @@ class Alike(unittest.TestCase):
                     self.assertEqual(next(n for n, v in LANGUAGES[other]['voices'].items() if v == chosen) in MEN, name in MEN, (language, name, other))
 
     def test_the_window_the_command_and_the_voice_have_the_same_limits(self):
-        from friday import app, cli
+        from friday.ui import app, cli
         forget(self, state.CONFIG, state.LAST_GOOD)
         window = app.Asked(mock.Mock())
         with mock.patch('builtins.print'):
             for _ in range(5):
                 cli.speed('faster')
             cli.follow_up(20)
-            self.assertRaises(SystemExit, cli.follow_up, 99)
+            self.assertRaises(Refused, cli.follow_up, 99)
         fastest = state.load_config()['speed']
-        self.assertEqual(fastest, state.LIMITS['speed'][1])
+        self.assertEqual(fastest, settings.LIMITS['speed'][1])
         self.assertIsNone(window.change('speed', fastest))
         self.assertTrue(window.change('speed', fastest + 1))
-        self.assertEqual(app.picture()['limits'], state.LIMITS)
-        self.assertEqual((fastest - state.LIMITS['speed'][0]) % 4, 0)   # the steps of the slider in window.js meet both ends and 0
+        self.assertEqual(desk.picture()['limits'], settings.LIMITS)
+        self.assertEqual((fastest - settings.LIMITS['speed'][0]) % 4, 0)   # the steps of the slider in window.js meet both ends and 0
 
 
 # The review of the whole program on 25 December 2026
@@ -791,7 +808,7 @@ class TheHookItself(unittest.TestCase):
         said, given = io.StringIO(), mock.Mock(buffer=io.BytesIO(raw))
         said.reconfigure = lambda **_: None
         state.write_atomic(state.VOICE_TURN, 'me')
-        with mock.patch('sys.stdin', given), mock.patch('sys.argv', ['hook', 'prompt']), mock.patch('sys.stdout', said), mock.patch.object(state, 'is_running', return_value=True), mock.patch('friday.small_talk.claude', return_value=None):
+        with mock.patch('sys.stdin', given), mock.patch('sys.argv', ['hook', 'prompt']), mock.patch('sys.stdout', said), mock.patch.object(state, 'is_running', return_value=True), mock.patch('friday.outside.small_claude.claude', return_value=None):
             hook.main()
         return said.getvalue()
 
@@ -799,14 +816,14 @@ class TheHookItself(unittest.TestCase):
         for raw in (b'{"prompt": "my zebra plan is caf\xe9", "session_id": "h"}', b'{"prompt": "my zebra plan \\ud83d", "session_id": "h"}'):
             said = self.prompt(raw)
             self.assertNotIn('zebra', state.LOG.read_text(encoding='utf-8') if state.LOG.exists() else '')
-            self.assertNotIn(hook.NOT_KNOWN, said)   # and the message is understood all the same
+            self.assertNotIn(whose.NOT_KNOWN, said)   # and the message is understood all the same
         for error in (UnicodeDecodeError('utf-8', b'zebra\nzebra', 0, 1, 'x'), UnicodeEncodeError('utf-8', 'zebra', 0, 1, 'x')):
             state.log(f'the part failed: {error!r}')
         self.assertNotIn('zebra', state.LOG.read_text(encoding='utf-8'))
         self.assertIn('the part failed: UnicodeDecodeError', state.LOG.read_text(encoding='utf-8'))
 
     def test_the_name_of_a_friend_does_not_get_into_the_log(self):
-        from friday import backup, sending
+        from friday.logic import backup, sending
         file = state.FRIENDS / 'Zebra.npy'
         file.parent.mkdir(exist_ok=True)
         file.write_bytes(b'x')
@@ -828,7 +845,7 @@ class TheHookItself(unittest.TestCase):
         self.assertIn('half a sign', state.LOG.read_text(encoding='utf-8'))
 
     def test_a_fault_at_the_input_box_leaves_the_answer_readable(self):
-        with mock.patch('friday.box.clean_up', side_effect=OSError('the pipe is gone')):
+        with mock.patch('friday.outside.box.clean_up', side_effect=OSError('the pipe is gone')):
             self.assertEqual(json.loads(self.prompt(b'{"prompt": "go to sleep", "session_id": "h"}'))['decision'], 'block')
         for file in state.QUEUE.glob('*'):
             file.unlink()
@@ -836,7 +853,7 @@ class TheHookItself(unittest.TestCase):
     def test_two_things_to_say_at_the_same_tick_are_both_kept(self):
         for file in state.QUEUE.glob('*'):
             file.unlink()
-        with mock.patch('friday.state.time.time_ns', return_value=5):
+        with mock.patch('friday.outside.state.time.time_ns', return_value=5):
             state.queue_speech(text='one')
             state.queue_speech(text='two')
         self.assertEqual([json.loads(file.read_text(encoding='utf-8'))['text'] for file in sorted(state.QUEUE.glob('*.json'))], ['one', 'two'])
@@ -879,18 +896,18 @@ class NobodyBecomesYou(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder).resolve()   # GitHub gives a short name, RUNNER~1, and such names are refused
             for path in ('C:/x/.codex/auth.json', 'C:/x/.gemini/oauth_creds.json', 'C:/x/AuthKey_1.p8', 'C:/x/kubeconfig'):
-                self.assertIsNone(permission.question_for('Read', {'file_path': path}, str(folder)), path)
+                self.assertIsNone(permission.question_for('Read', {'file_path': path}, str(folder), disk), path)
             for name in ('gulpfile.babel.js', 'jakefile.js', 'docs/conf.py', 'build.zig'):
-                self.assertIsNone(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, str(folder)), name)
+                self.assertIsNone(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, str(folder), disk), name)
             for name in ('login.py', 'config_page.js', 'credit.py'):
-                self.assertEqual(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, str(folder)), permission.EDIT, name)
+                self.assertEqual(permission.question_for('Edit', {'file_path': f'{folder}/{name}'}, str(folder), disk), permission.EDIT, name)
 
 
 class DamagedOrInUse(unittest.TestCase):
     PASSWORD = 'a long password'
 
     def test_a_kept_sentence_that_is_damaged_is_made_again(self):
-        from friday import voice
+        from friday.outside import voice
         config = state.load_config()
         file = voice._phrase_file('hello', config)
         forget(self, file)
@@ -907,7 +924,7 @@ class DamagedOrInUse(unittest.TestCase):
         self.assertEqual([text for _, text, _ in reminders.waiting()], ['tea'])
 
     def test_a_file_in_use_does_not_keep_it_from_starting(self):
-        from friday import listener
+        from friday.logic import listener
         state.QUEUE.mkdir(parents=True, exist_ok=True)
         old = state.QUEUE / '1.json'
         forget(self, old)
@@ -924,7 +941,7 @@ class DamagedOrInUse(unittest.TestCase):
         return unlink
 
     def test_restoring_works_over_a_damaged_list_of_names(self):
-        from friday import backup
+        from friday.logic import backup
         listed, learned = state.HOME / 'names' / 'list.json', state.HOME / 'wake-learned.npz'
         forget(self, listed, learned, state.CONFIG, state.LAST_GOOD)
         listed.parent.mkdir(parents=True, exist_ok=True)
@@ -941,14 +958,15 @@ class DamagedOrInUse(unittest.TestCase):
         shutil.rmtree(state.HOME / 'before-restore')
 
     def test_a_file_that_is_only_in_use_is_not_left_out_of_a_backup(self):
-        from friday import backup
+        from friday.logic import backup
         forget(self, state.CONFIG, state.LAST_GOOD)
         state.save_config()
         with mock.patch.object(state, 'patiently', side_effect=PermissionError), self.assertRaises(PermissionError):
             backup.damaged()
 
     def test_damaged_settings_of_claude_code_stop_neither_off_nor_uninstall(self):
-        from friday import claude_settings, upkeep
+        from friday.logic import upkeep
+        from friday.outside import claude_settings
         forget(self, claude_settings.SETTINGS, claude_settings.PREVIOUS)
         claude_settings.SETTINGS.write_text('{"key": "zebra', encoding='utf-8')
         said = io.StringIO()
@@ -962,12 +980,12 @@ class DamagedOrInUse(unittest.TestCase):
         self.assertEqual(claude_settings.SETTINGS.read_text(encoding='utf-8'), '{"key": "zebra')
 
     def test_the_status_is_shown_with_a_damaged_log(self):
-        from friday import upkeep
+        from friday.logic import upkeep
         forget(self, state.LOG)
         state.LOG.write_bytes(b'2026-12-25 10:00:00 fine\n\xff\xfe\n')
         said = io.StringIO()
         with contextlib.redirect_stdout(said):
-            upkeep.status()
+            print(upkeep.status())
         self.assertIn('fine', said.getvalue())
 
 
@@ -993,25 +1011,25 @@ class QuickerAndTheSame(unittest.TestCase):
     def test_the_wake_name_is_compared_exactly_as_before(self):
         numbers = np.random.default_rng(3)
         for size in (1, 5, 14):
-            template, vectors = (wake._unit(numbers.normal(size=(many, 96)), np.zeros(96, dtype=np.float32)) for many in (size, 60))
-            matcher = wake.Matcher(template)
+            template, vectors = (matching.unit(numbers.normal(size=(many, 96)), np.zeros(96, dtype=np.float32)) for many in (size, 60))
+            matcher = matching.Matcher(template)
             self.assertEqual([(float(matcher.distance(vector)), int(matcher.lengths[-1])) for vector in vectors], self.as_before(template, vectors))
 
     def test_the_limit_of_a_name_is_worked_out_once(self):
-        template = wake._unit(np.random.default_rng(4).normal(size=(6, 96)), np.zeros(96, dtype=np.float32))
+        template = matching.unit(np.random.default_rng(4).normal(size=(6, 96)), np.zeros(96, dtype=np.float32))
         limit = wake.strictness([template])
-        with mock.patch.object(wake, '_closest', side_effect=AssertionError('again')):
+        with mock.patch.object(matching, 'closest', side_effect=AssertionError('again')):
             self.assertEqual(wake.strictness([template.copy()]), limit)
 
     def test_private_things_are_found_in_every_text(self):
-        from friday import private
+        from friday.rules import private
         for text, left in (('see a@b.de now', 'see   now'), ('in C:\\x\\y now', 'in   now'), ('at www.x.de/a now', 'at   now'), ('a' * 30 + ' 1234 56789 x', 'a' * 30 + '   x'), ('/home/me/x now', '  now')):
             self.assertEqual(private.without_private(text), left)
             self.assertEqual(private.PRIVATE.sub(' ', text), left)
         self.assertEqual(private._NEITHER.pattern.count('|'), private.PRIVATE.pattern.count('|') - 2)
 
     def test_a_new_key_replaces_the_old_one_only_when_it_is_complete(self):
-        from friday import sarvam
+        from friday.outside import sarvam
         forget(self, sarvam.KEY, sarvam.PLAIN)
         sarvam.save_key('made-up-one')
         with mock.patch.object(sarvam, 'patiently', side_effect=OSError), self.assertRaises(OSError):
@@ -1021,7 +1039,7 @@ class QuickerAndTheSame(unittest.TestCase):
         self.assertEqual([file.name for file in sarvam.KEY.parent.glob(sarvam.KEY.stem + '*')], [sarvam.KEY.name])
 
     def test_the_history_follows_the_log(self):
-        from friday import history
+        from friday.logic import history
         forget(self, state.LOG, state.LOG.with_suffix('.old.log'))
         for number in range(1, 4):
             state.log('almost woke up (distance 0.45, limit 0.40)')
@@ -1032,7 +1050,7 @@ class QuickerAndTheSame(unittest.TestCase):
 
 class TwoFriends(unittest.TestCase):
     def test_a_name_that_allows_something_cannot_be_taught(self):
-        with self.assertRaises(SystemExit) as problem:
+        with self.assertRaises(Refused) as problem:
             teaching.friend('Ravi who may push without asking')
         self.assertIn('Give a name', str(problem.exception))
 
@@ -1048,7 +1066,7 @@ class TwoFriends(unittest.TestCase):
 
     def test_a_name_that_gets_no_file_of_its_own_is_refused(self):
         for name in ('...', '?!', 'con', ' NUL ', 'com1'):
-            self.assertRaises(SystemExit, teaching.must_be_a_name, name)
+            self.assertRaises(Refused, teaching.must_be_a_name, name)
         for name in ('Nova', 'కోన్', 'Connie', 'Hey con', ''):   # an empty one has its own words
             teaching.must_be_a_name(name)
 

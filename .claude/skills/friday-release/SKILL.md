@@ -15,12 +15,12 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
 4. **Guides, mandatory for every push of code.** Read every file of `git ls-files "*.md"`, do not only search: `README.md`, `CLAUDE.md`, `docs/*.md`, and each skill in `.claude/skills`. The tests notice a missing command or file, but not a sentence that is no longer true.
    - `CHANGELOG.md`: a new part at the top, in plain words. Give the part below it the short number of its commit.
    - `docs/HISTORY.md`: only for a larger change, with the reason, and with what was tried and dropped.
-5. **The app, mandatory, too.** Does the change need a switch, a text, a line on the History page (`EVENTS` in `history.py`) or the Help page? **Pictures: only when this change made the app itself look different**
+5. **The app, mandatory, too.** Does the change need a switch, a text, a line on the History page (`EVENTS` in `rules/events.py`) or the Help page? **Pictures: only when this change made the app itself look different**
    (`git diff --stat` shows something in `friday/ui`, or a text of a page changed). Then only the pages that changed: tell the user that a window comes to the front, run `venv\Scripts\python tools\pictures.py help today`, and look at each new picture.
    Otherwise leave them, and open no window: the user asked for that.
 6. **Private data.** The checks find your user name, addresses and keys, but not other people's names or what somebody said. Look through the whole diff, new files included, for the user's name, mail address, folder names, keys, recordings, and anything from
    `%USERPROFILE%\.friday-voice`. Sample data only.
-   **A new version?** The user decides on the number. `VERSION` in `state.py`, the title of its part in `CHANGELOG.md`, the line in `README.md`, and after the commit a tag: `git tag -a v0.9-beta -m "..."`, pushed by its name.
+   **A new version?** The user decides on the number. `VERSION` in `outside/state.py`, the title of its part in `CHANGELOG.md`, the line in `README.md`, and after the commit a tag: `git tag -a v0.9-beta -m "..."`, pushed by its name.
 7. **Commit.**
    - Add the files by name, not with `git add -A`, and read `git diff --staged` once more: that is what goes out, not what you remember.
    - One matter for each commit. Two that have nothing to do with each other are two commits.

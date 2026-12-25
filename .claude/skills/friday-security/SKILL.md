@@ -43,12 +43,12 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 
 | Door | File | What must hold |
 |---|---|---|
-| A prompt, an answer, a question from Claude Code | `hook.py` | Who spoke comes from the assistant's own marks, never from the text. A mark that is missing, damaged or late means "not known" |
+| A prompt, an answer, a question from Claude Code | `prompts.py`, `whose.py` | Who spoke comes from the assistant's own marks, never from the text. A mark that is missing, damaged or late means "not known" |
 | The conversation file | `notes.py` | Only what is certainly typed or said by the user counts as theirs. Everything that is not understood counts as read: Claude Code adds new kinds of entries without telling, so never a list of the kinds that are foreign |
 | 📝 lines | `notes.py`, `memory.py`, `style.py`, `heard.py` | Cleaned, short, no commands, addresses, secrets or permissions, checked in the form in which they are kept |
 | The small Claude's answer | `small_talk.py` | Only `COMMANDS`, `WISHES` and reminders. Nothing personal beside another voice, no notes after `LOOK` |
-| What the page asks | `app.py` (`Asked`) | A fixed list of methods; type, choice, limit and length of every value |
-| Names of projects, friends, wake names | `words.py`, `private.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; a project's name allows nothing (`project_name`); no friend becomes "me", and no two become one; Claude reads a friend's name through `hook.person` |
+| What the page asks | `desk.py`, `app.py` (`Asked`) | A fixed list of methods; type, choice, limit and length of every value |
+| Names of projects, friends, wake names | `words.py`, `private.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; a project's name allows nothing (`project_name`); no friend becomes "me", and no two become one; Claude reads a friend's name through `whose.person` |
 | Reminders | `reminders.py`, `small_talk.py`, `cli.py` | Anybody in the room can set one. A Claude reads its words only through `reminders.for_claude`; saved and spoken as they are |
 | A backup, a download | `backup.py`, `fetch.py` | Everything checked before anything is written; no path from inside the file is used |
 | A newer version | `updating.py`, `swap.py` | Only with a signature that fits the public key in the program folder (`KEY`), checked before anything in it is used; only a higher number; each file by its fingerprint; no name that leads out of the folder or into what is yours; nothing changed before all is here; it turns on only what was on |
@@ -58,16 +58,16 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 
 | What | Files | What must hold |
 |---|---|---|
-| Starts a program | `app.py`, `box.py`, `claude_settings.py`, `cli.py`, `hook.py`, `identity.py`, `listener.py`, `notes.py`, `projects.py`, `run.py`, `small_talk.py`, `speaking.py`, `swap.py`, `updating.py`, `upkeep.py` | A list, never a shell. Its own parts through `state.python` (`run.py`, `-I`, `cwd` is the program's folder), Windows' own by `system_program`. Foreign words only after `--`, in the environment or through stdin |
+| Starts a program | `box.py`, `claude_settings.py`, `identity.py`, `programs.py`, `run.py`, `small_claude.py`, `swap.py` | A list, never a shell. Everybody else starts something only through `programs.py`: its own parts through `run.py` with `-I` and the program's folder as `cwd`, Windows' own by `system_program`. So look at who calls it, and with what (`Grep` for `programs.`). Foreign words only after `--`, in the environment or through stdin |
 | Loads code by a name | `extras.py`, `run.py`, `shim.py`, `updating.py` | The name comes from a fixed list or the program itself |
-| Goes online | `voice.py`, `sarvam.py`, `fetch.py`, `checkup.py` | `https`, a fixed address, nothing that is said with `local_voice` on; a look for a newer version only when it was asked for or `update_check` is on, with nothing about the user in it; a model only with its fingerprint; words only through `telling.for_voice` or fixed sentences |
+| Goes online | `fetch.py`, `sarvam.py`, `voice.py` | `https`, a fixed address, nothing that is said with `local_voice` on; a look for a newer version only when it was asked for or `update_check` is on, with nothing about the user in it; a model only with its fingerprint; words only through `spoken.for_voice` or fixed sentences |
 | Asks for a key | `talk_key.py` | One key that you chose, by `RegisterHotKey`, so nothing else that you type is seen; never one that answers a question. It says nothing about who speaks |
 | Presses keys | `window.py`, `box.py` | Asked just before: right window, no open question, a real recording. Text only in private mode, one sign and Ctrl+U for your own waiting words, and into the window of a project that you named: only into an empty box, sent only when all of it was read there |
-| Opens the microphone | `listener.py` | Not while off or paused, and closed again on every way out |
+| Opens the microphone | `microphone.py` | Not while off or paused, and closed again on every way out |
 | Reads arrays | `backup.py`, `speaker.py`, `voice.py`, `wake.py` | `allow_pickle` stays off, else a file is a program |
 | Changes Windows' settings | `shim.py`, `startup.py` | Only its own entries, and a trial only in its own place |
 
-**The three that decide:** `permission.py` (what a yes may do), `speaker.py` with `group.py` (whose voice), `private.py` (what may be spoken or kept). Any change there is the full review, however small.
+**The three that decide:** `permission.py` with `disk.py` (what a yes may do), `voices.py`, `together.py` and `whose.py` (whose voice, whose word), `private.py` (what may be spoken or kept). Any change there is the full review, however small.
 
 ## 4. Try to break it
 
@@ -108,6 +108,8 @@ with at least five other ways to the same end; only the old example failing now 
 - **Failing:** each `except`, `suppress`, `or` and usual value on the way. For who, allowed, private and off it must end in "no".
   Also a full disk (`write_atomic` raises) and a file that is gone in the middle of a change: "gone" must not look like "nothing chosen".
 - **What Claude Code really writes:** count the kinds of entries in a conversation file of today, only the kinds and never the words. A planted line in each of them, near the end and far back.
+- **What is passed on:** a mark in the environment goes to every program that is started from there, and from there to the next. One for the window (`FRIDAY_STEPS`) would have reached the background program and Claude Code's own windows. Take it out where it is read.
+- **After moving code:** compare each function with the one before (`ast.unparse`), read all that differ, and look at every `except Exception` above a changed kind of error. A stand-in in a test that still stands at the old place replaces nothing.
 - **Leaks:** put a word such as `SECRETWORD` into every input, and as the name of a friend, then look for it in `friday.log`, printed text, what goes to a voice service, and every file of `FRIDAY_HOME` where it does not belong.
 
 A rule in `permission.py` or `private.py` is tried from both sides: ten things that must be refused, ten harmless ones that must pass. After rewriting one without wanting to change it, send some ten thousand questions through the old and

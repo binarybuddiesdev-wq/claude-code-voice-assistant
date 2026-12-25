@@ -18,8 +18,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_friday   # it also sets the temporary folder before the assistant's code is loaded
-from friday import backup, checkup, cli, diary, feeling, fetch, heard, hook, lively, memory, notes, private, reminders, small_talk, state, style, telling, voice
-from friday.languages import LANGUAGES
+from friday.rules import settings
+from friday.logic import prompts
+from friday.logic import backup, checkup, diary, heard, memory, notes, reminders, small_talk, style, telling
+from friday.outside import fetch, lively, state, voice
+from friday.rules import feeling, private
+from friday.ui import cli
+from friday.logic.channel import Refused
+from friday.rules.languages import LANGUAGES
 
 DAY = 86400
 
@@ -40,7 +46,7 @@ def ask(said, who='me', window='one', project='C:/x/shop'):
     if who is not None:
         state.write_atomic(state.VOICE_TURN, who)
     with mock.patch('builtins.print') as out:
-        hook.on_prompt({'prompt': said, 'session_id': window, 'cwd': project})
+        prompts.on_prompt({'prompt': said, 'session_id': window, 'cwd': project})
     return ' '.join(str(call.args[0]) for call in out.call_args_list)
 
 
@@ -48,7 +54,7 @@ def answer(text, window='one', project='C:/x/shop', transcript=None):
     if transcript is None:   # a conversation in which Claude read nothing
         transcript = str(state.HOME / 'empty.jsonl')
         Path(transcript).write_text('', encoding='utf-8')
-    hook.on_stop({'session_id': window, 'cwd': project, 'last_assistant_message': text, 'transcript_path': transcript})
+    prompts.on_stop({'session_id': window, 'cwd': project, 'last_assistant_message': text, 'transcript_path': transcript})
 
 
 class Remembering(unittest.TestCase):
@@ -153,7 +159,7 @@ class Remembering(unittest.TestCase):
         self.assertEqual((memory.facts(), memory.lately(9), list(state.TALKS.glob('*'))), ([], [], []))
 
     def test_what_you_cancelled_leaves_nothing_behind(self):
-        for end in (hook.finish, hook.on_failed):
+        for end in (prompts.finish, prompts.on_failed):
             ask('hello there')
             end({'session_id': 'one'})
             self.assertEqual(list(state.TALKS.glob('*')), [])
@@ -240,7 +246,7 @@ class Remembering(unittest.TestCase):
         self.assertIn('likes trains', ask('hello there'))
         for left in ('{"group": false, "message": 3}', '{"group": fal'):   # the result is late; the file is damaged
             state.write_atomic(state.WHO_SAID, left)
-            with mock.patch.object(hook.who_said_what, '__defaults__', (0,)):
+            with mock.patch.object(prompts.who_said_what, '__defaults__', (0,)):
                 told = ask('hello there')
             self.assertNotIn('likes trains', told, left)
             self.assertIn('it is not known who said it', told, left)
@@ -294,6 +300,7 @@ class Remembering(unittest.TestCase):
 
     def test_a_day_from_before_the_memory_is_found_in_what_was_finished(self):
         yesterday = time.localtime(time.time() - 86400)
+        self.enterContext(mock.patch.object(memory, 'NIGHT', 0))   # until four in the morning the evening before counts as today, too
         diary.note('Group mode is ready', 'C:/x/shop', yesterday)
         self.addCleanup(diary.forget)
         for asks in ('what did we do yesterday', 'what do you remember from yesterday', 'నిన్న ఏం జరిగింది గుర్తుందా'):
@@ -414,7 +421,7 @@ class Secrets(unittest.TestCase):
     def test_long_lines_take_no_time(self):
         began = time.monotonic()
         for text in ('a.' * 50000, 'a-' * 50000, 'password ' * 10000, ' ' * 50000 + 'b'):
-            hook.spoken_line('🔊 x' + text)
+            prompts.spoken_line('🔊 x' + text)
             notes.in_answer('📝 word: a' + text)
             private.for_memory(text[:4 * memory.SAID])
         notes.in_answer('\n' * 50000 + 'x')
@@ -565,7 +572,7 @@ class Finding(unittest.TestCase):
         self.assertEqual((run('--forget', 'trains'), run('--forget', 'trains')), ('Forgotten: 2.', 'I do not remember anything with these words.'))
 
     def test_it_is_in_the_backup_and_the_page_can_forget_a_fact(self):
-        from friday import app
+        from friday.ui import app
         memory.note('likes trains')
         self.said((0, 'hello'))
         self.assertLessEqual({'memory/facts.json', f'memory/{str(date.today())[:7]}.jsonl'}, set(backup._files()))
@@ -575,12 +582,12 @@ class Finding(unittest.TestCase):
 
 class Sounding(unittest.TestCase):
     def setUp(self):
-        self.config = {**state.DEFAULTS, 'language': 'english', 'voice': 'lively-3'}
+        self.config = {**settings.DEFAULTS, 'language': 'english', 'voice': 'lively-3'}
 
     def test_the_sign_is_never_read_out(self):
         self.assertEqual(feeling.split('😄 It works!'), (feeling.SIGNS['😄'], 'It works!'))
         self.assertEqual(feeling.split('Done 🎉 <laugh> now'), (feeling.PLAIN, 'Done now'))
-        self.assertEqual(hook.spoken_line('🔊 😂 That was me.'), '😂 That was me.')
+        self.assertEqual(prompts.spoken_line('🔊 😂 That was me.'), '😂 That was me.')
         self.assertEqual(list(voice.synthesize('😄', self.config)), [])
 
     def test_the_language_of_a_line(self):
@@ -613,7 +620,7 @@ class Sounding(unittest.TestCase):
 
     def test_the_chosen_language_stays_until_you_ask_for_another(self):
         for text in ('tell me what an index is', 'ఆ page ఏంటి చెప్పు', 'yes'):
-            told = telling.texts_for(telling.Moment(text, 'x', {**state.DEFAULTS, 'language': 'telugu'}, 'me'))
+            told = telling.texts_for(telling.Moment(text, 'x', {**settings.DEFAULTS, 'language': 'telugu'}, 'me'))
             self.assertIn('mixing Telugu', told)
             self.assertIn('Keep to that language also when this message is wholly in another one, English included', told)
             self.assertNotIn('in English this time', told)
@@ -710,7 +717,7 @@ class Sounding(unittest.TestCase):
             cli.set_voice('luna')
         download.assert_called_once()
         self.assertEqual(state.load_config()['voice'], lively.WOMAN)
-        with mock.patch('builtins.print'), mock.patch.object(lively, 'ready', return_value=False), mock.patch.object(lively, 'download'), self.assertRaises(SystemExit):
+        with mock.patch('builtins.print'), mock.patch.object(lively, 'ready', return_value=False), mock.patch.object(lively, 'download'), self.assertRaises(Refused):
             cli.set_voice('leo')
         self.assertEqual(state.load_config()['voice'], lively.WOMAN)
 

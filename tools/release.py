@@ -1,4 +1,4 @@
-"""Makes a finished version that the assistant of other people can get, see friday/updating.py.
+"""Makes a finished version that the assistant of other people can get, see friday/logic/updating.py.
 
     venv\\Scripts\\python tools\\release.py key     once: the key that signs. You type a password, in your own terminal
     venv\\Scripts\\python tools\\release.py make    the four files of the version that is committed now, in the folder releases
@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
-from friday import updating  # noqa: E402
+from friday.logic import updating  # noqa: E402
 
 SECRET = Path.home() / '.friday-voice-release' / 'key.pem'
 OLDEST_PYTHON = 3, 12
@@ -78,7 +78,7 @@ def packed(files):
 
 def build(files, sign):
     """The four files: {name: content}."""
-    version = re.search(r"^VERSION = '([^']+)'", files['friday/state.py'].decode('utf-8'), re.MULTILINE)[1]
+    version = re.search(r"^VERSION = '([^']+)'", files['friday/outside/state.py'].decode('utf-8'), re.MULTILINE)[1]
     archives = {name: packed({file: content for file, content in files.items() if file.startswith('models/') == (name == 'models')}) for name in ('program', 'models')}
     offer = {'version': version, 'python': OLDEST_PYTHON, 'news': news(files['CHANGELOG.md'].decode('utf-8'), version), 'files': {name: hashlib.sha256(content).hexdigest() for name, content in sorted(files.items())},
              'archives': {name: {'sha256': hashlib.sha256(content).hexdigest(), 'size': len(content)} for name, content in archives.items()}}

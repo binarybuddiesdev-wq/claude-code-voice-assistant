@@ -99,6 +99,9 @@
     which had left Telugu messages in the box after small talk, too. The microphone together with a real key press was not tried.
     GitHub's run had been red for nine pushes, unseen: a test took the short name of a folder there for a real one, and a mark that one test left upset another. Both now fail or cannot happen on the own computer, too. The third was first explained by a guess (a window that draws late), and the run stayed red. Measured, it was another: the test's window never emptied, so the helper pressed 60 keys in 5.1 seconds, and the listener gives up after 6. Now it ends after 3 and says so. With 32 busy programs beside them the tests with a real window showed two more weak places, a fixed second of waiting and the program's own short limits; both are repaired, and a rule refuses the first.
     Red runs had stayed unseen twice, for eleven and for nine pushes, though a guide asked to look. So now git refuses a push until the end of the last run is noted (`tools/reviewed.py`). A red run is repeated here first, with the same message, before it is repaired.
+39. **Four layers.** The window knew files, limits and other parts, so a new look would have meant changes everywhere. Now `ui`, `logic`, `rules` and `outside` are folders that load one way only, and a test refuses every line that goes back.
+    The rules can be tried without a file or a microphone. 1,216 functions stayed word for word the same, the other 259 were read one by one. 66,320 permission questions got the same answer from the old and the new program, and the hook is as fast as before. Two faults came up on the way. "Listen only to me" by voice was answered
+    with "okay" also before a voice had been learned, while everybody still counted. And a stand-in at a function's old place replaced nothing, so one test opened the real microphone (nothing was kept); now no test can.
 
 ## Tried and dropped
 

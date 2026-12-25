@@ -13,8 +13,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_friday import BLOCK, Anyone, patient, text_window  # it also gives every test an empty FRIDAY_HOME, before the assistant is loaded
 
-from friday import app, box, checkup, cli, listener, sending, state, talk_key, window
-from friday.wake import REST_OF_THE_NAME, Conversation
+from friday.rules import settings
+from friday.logic import checkup, listener, sending
+from friday.logic.channel import Refused
+from friday.outside import box, state, talk_key, window
+from friday.ui import app, cli
+from friday.rules.conversation import REST_OF_THE_NAME, Conversation
 
 
 def tidy(test):
@@ -85,7 +89,7 @@ class Choosing(unittest.TestCase):
             state.save_config(talk_key='', by_key=False)
             cli.key('on')                       # none yet: the suggested one
             self.assertEqual(state.load_config()['talk_key'], talk_key.SUGGESTED)
-            with self.assertRaises(SystemExit):
+            with self.assertRaises(Refused):
                 cli.key('T')
         self.assertIsNone(asked.change('by_key', False))
         self.assertTrue(asked.change('talk_key', 'F9'))   # only `choose_key`, which looks whether it can be used
@@ -168,8 +172,8 @@ class Pressed(unittest.TestCase):
     def setUp(self):
         tidy(self)
         self.window = mock.MagicMock(TYPING_KEYS=(), ANSWER_KEYS=())
-        for patch in (mock.patch('friday.listener.window', self.window), mock.patch('friday.sending.window', self.window), mock.patch('friday.listener.voice'), mock.patch('friday.sending.voice'),
-                      mock.patch('friday.listener.in_background'), mock.patch('friday.sending.in_background'), mock.patch('friday.sending.recording.programs', return_value={1})):
+        for patch in (mock.patch('friday.logic.listener.window', self.window), mock.patch('friday.logic.sending.window', self.window), mock.patch('friday.logic.listener.voice'), mock.patch('friday.logic.sending.voice'),
+                      mock.patch('friday.logic.listener.in_background'), mock.patch('friday.logic.sending.in_background'), mock.patch('friday.logic.sending.recording.programs', return_value={1})):
             patch.start()
             self.addCleanup(patch.stop)
         self.window.claude_window.return_value, self.window.press.return_value = 7, True
@@ -220,7 +224,7 @@ class Pressed(unittest.TestCase):
             self.press()
         self.assertFalse(self.chat.capturing)
         self.it.question = None
-        with mock.patch('friday.listener.open_questions', return_value=['one']):
+        with mock.patch('friday.logic.listener.open_questions', return_value=['one']):
             self.press()
         self.assertFalse(self.chat.capturing or self.chat.called)
         self.window.press.assert_not_called()
@@ -237,7 +241,7 @@ class WhoseVoice(unittest.TestCase):
         decided, ended = [], []
         owner = type('Owner', (Anyone,), {'heard': False, 'knows_voices': True, 'decide': lambda _, sound, call: decided.append((len(sound), call))})()
         talk = iter([True] * 5)
-        chat = Conversation(mock.Mock(near_miss=None), mock.Mock(active=lambda _: next(talk, False)), owner, lambda: True, lambda spoke, mine: ended.append((spoke, mine)), state.DEFAULTS)
+        chat = Conversation(mock.Mock(near_miss=None), mock.Mock(active=lambda _: next(talk, False)), owner, lambda: True, lambda spoke, mine: ended.append((spoke, mine)), settings.DEFAULTS)
         chat.call_by_key()
         self.assertTrue(chat.yours)                                        # so you are told what went wrong
         while chat.capturing:
@@ -247,7 +251,7 @@ class WhoseVoice(unittest.TestCase):
         self.assertEqual(chat.by_key, True)
 
     def test_your_first_words_are_not_taken_for_the_rest_of_a_name(self):
-        chat = Conversation(mock.Mock(near_miss=None), mock.Mock(), Anyone(), lambda: True, None, state.DEFAULTS)
+        chat = Conversation(mock.Mock(near_miss=None), mock.Mock(), Anyone(), lambda: True, None, settings.DEFAULTS)
         chat.call_by_key()
         chat.talked_until = REST_OF_THE_NAME / 2
         self.assertFalse(chat.only_the_name)
@@ -260,9 +264,9 @@ class WhoseVoice(unittest.TestCase):
 
     def test_no_call_is_learned_from_it(self):
         it = listener.Listener.__new__(listener.Listener)
-        it.config, it.learned_at = {**state.DEFAULTS, 'learn': True}, time.monotonic()
+        it.config, it.learned_at = {**settings.DEFAULTS, 'learn': True}, time.monotonic()
         chat = mock.Mock(called=True, by_key=True, owner=mock.Mock(who='me', best=0.9, seconds=1))
-        with mock.patch('friday.learning.in_background') as learn:
+        with mock.patch('friday.logic.learning.in_background') as learn:
             it.learn(chat)
             learn.assert_not_called()
             chat.by_key, chat.call_voice = False, None
@@ -416,7 +420,7 @@ class NotCertain(unittest.TestCase):
         about = {'called': True, 'yours': True, 'by_key': False, 'call_voice': 0.5, 'only_the_name': False, **more}
         chat = mock.Mock(owner=mock.Mock(best=0.4, seconds=6.0), said=np.zeros(9), **{name: about[name] for name in ('called', 'yours', 'by_key', 'call_voice', 'only_the_name')})
         chat.called_again.return_value = False
-        it.conversation, it.private, it.missed, it.recorded, it.config, it.kept = chat, more.get('private', False), [], True, {**state.DEFAULTS, 'group': more.get('group', False)}, None
+        it.conversation, it.private, it.missed, it.recorded, it.config, it.kept = chat, more.get('private', False), [], True, {**settings.DEFAULTS, 'group': more.get('group', False)}, None
         looks = iter([True, goes_on])
         it.records_by_now, it.records_now, it.details, it.asked_meanwhile = lambda: next(looks, goes_on), lambda: next(looks, goes_on), lambda: '', lambda: bool(self.asked)
         it.target, it.refused = self.window.claude_window.return_value, mock.Mock()

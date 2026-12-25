@@ -195,4 +195,4 @@ Sarvam. When it does not answer or the credit is used up, the free voice speaks.
 
 ## Adding a language
 
-Add one entry to `friday/languages.py`; the tests check that it is complete.
+Add one entry to `friday/rules/languages.py`; the tests check that it is complete.

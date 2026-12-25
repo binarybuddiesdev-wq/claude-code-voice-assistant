@@ -21,8 +21,10 @@ from ctypes import wintypes  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from friday import app, diary, live, memory, reminders, state, updating  # noqa: E402
-from friday.window import system_program  # noqa: E402
+from friday.logic import diary, memory, reminders, updating  # noqa: E402
+from friday.outside import live, state  # noqa: E402
+from friday.ui import app  # noqa: E402
+from friday.outside.window import system_program  # noqa: E402
 
 PAGES = 'home', 'listening', 'speaking', 'today', 'names', 'voice', 'permissions', 'privacy', 'help', 'ultramarine', 'paper'
 CHOSEN = [word for word in sys.argv[1:] if word in PAGES]

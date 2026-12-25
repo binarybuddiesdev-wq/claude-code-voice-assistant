@@ -39,7 +39,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
   1. **Every `.md` file in the project:** read each one thoroughly against the change (`git ls-files "*.md"`), `README.md`, `CLAUDE.md`, `CHANGELOG.md` and all of `docs/` included, and update what is no longer true
      or missing. Do not only run the tests. The updated files go along in the same push.
   2. **Every skill in `.claude/skills`:** does it still say the right thing, and did this work teach something that belongs in it? Update it.
-  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `history.py`) or the Help page? Change it.
+  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `rules/events.py`) or the Help page? Change it.
      **Pictures only when this change made the app itself look different:** then take only those pages again (`tools\pictures.py help today`, with sample data). Otherwise do not run it, and open no window or browser.
 
   **Security review, strictly, for every commit and push of code:**
@@ -61,7 +61,9 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside the assistant.
 - Foreign words are checked only through `words.bare`, `private.says` and `private.permits`, and each such check stands in `GUARDS` in `tests/test_disguises.py`.
 - A new place that starts a program, goes online, presses keys or opens the microphone goes into `DOORS` in `tests/test_rules.py`, after `friday-security`.
-- `state.py`, `languages.py`, `heard.py`, `style.py`, `memory.py`, `notes.py`, `private.py`, `feeling.py`, `diary.py`, `words.py`, `extras.py`, `telling.py`, `sorting.py`, `small_talk.py`, `own_commands.py`, `how_far.py`, `morning.py`, `projects.py`, `box.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
+- **Four layers, one way only:** `ui` loads only `logic`; `logic` loads `rules` and `outside`; `outside` loads only `rules`; `rules` loads nothing else and touches no file, window or program. Nobody loads from above. `docs/HOW-IT-WORKS.md`
+  ("Four layers") says what belongs where, `Layers` in `tests/test_rules.py` checks it. A new exception there is not a repair: move the code.
+- `prompts.py`, `state.py`, `languages.py`, `heard.py`, `style.py`, `memory.py`, `notes.py`, `private.py`, `feeling.py`, `diary.py`, `words.py`, `extras.py`, `telling.py`, `sorting.py`, `small_talk.py`, `own_commands.py`, `how_far.py`, `morning.py`, `projects.py`, `box.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
 - Off must mean off. Nothing but the user turns the assistant on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
 - For everything about safety (who spoke, what is allowed, private or not, on or off) an error means **no** or "not known", never yes. The other kinds of errors are in `friday-change`.
@@ -84,6 +86,6 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - When a rule stops you, change the code. An exception needs its reason beside it (`# noqa: S310  the address is fixed`). Never loosen a limit to get through, `LEAST` in `tools/run_tests.py` included.
 - Mocked tests cannot show that a microphone, a window or a key press really works. Say what you could not check.
 - `friday off` and `friday on` load a change. It interrupts the user, so tell them.
-- A new setting goes into `DEFAULTS` in `state.py`, `SWITCHES` or a command in `cli.py`, the list in `app.py`, and the page in `ui/window.js`.
+- A new setting goes into `DEFAULTS` in `rules/settings.py`, `SWITCHES` or a function in `logic/choices.py`, its word in `ui/cli.py`, and the page in `ui/window.js`.
 - Keep the guides in step with the code, and add a line to `docs/HISTORY.md` for a larger change. Tests check that every command, setting,
   program file and link is right in the guides.

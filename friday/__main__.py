@@ -1,3 +1,3 @@
-from friday.cli import main
+from friday.ui.cli import main
 
 main()

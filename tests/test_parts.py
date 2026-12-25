@@ -13,7 +13,14 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_friday
-from friday import app, box, cli, diary, extras, hook, how_far, memory, morning, own_commands, projects, reminders, report, small_talk, state, window
+from friday.rules import settings
+from friday.rules import asked
+from friday.logic import prompts
+from friday.logic import diary, extras, how_far, memory, morning, own_commands, projects, reminders, report, small_talk
+from friday.outside import programs, box, state, window
+from friday.outside import small_claude
+from friday.logic import desk
+from friday.ui import app, cli
 from test_memory import clean as clean_memory
 from test_talk_key import Screen, quick
 
@@ -26,7 +33,7 @@ def clean(test):
             state.remove(file)
     tidy()
     test.addCleanup(tidy)
-    for patch in (mock.patch.object(small_talk, 'claude', return_value=None), mock.patch.object(box, 'clean_up'), mock.patch.object(state, 'is_running', return_value=True), mock.patch.dict(os.environ)):
+    for patch in (mock.patch.object(small_claude, 'claude', return_value=None), mock.patch.object(box, 'clean_up'), mock.patch.object(state, 'is_running', return_value=True), mock.patch.dict(os.environ)):
         patch.start()
         test.addCleanup(patch.stop)
     os.environ.pop('CLAUDE_CODE_ENTRYPOINT', None)   # Claude may be the one who runs these tests
@@ -42,7 +49,7 @@ def told(prompt, who='me', session='one', folder='C:/x/shop', **data):
         state.write_atomic(state.VOICE_TURN, who)
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        hook.on_prompt({'prompt': prompt, 'session_id': session, 'cwd': folder, **data})
+        prompts.on_prompt({'prompt': prompt, 'session_id': session, 'cwd': folder, **data})
     return out.getvalue()
 
 
@@ -111,7 +118,7 @@ class OwnCommands(unittest.TestCase):
         self.assertIsNone(asked.add_command('ship it', self.MEANS))
         self.assertTrue(asked.add_command('go ahead', 'push'))
         self.assertTrue(asked.add_command({'x': 1}, None) or True)
-        self.assertIn(['ship it', self.MEANS], [list(one) for one in app.picture()['own_commands']])
+        self.assertIn(['ship it', self.MEANS], [list(one) for one in desk.picture()['own_commands']])
         asked.forget_command('ship it')
         self.assertNotIn('ship it', own_commands.commands())
 
@@ -162,7 +169,7 @@ class HowFar(unittest.TestCase):
 
     def test_each_kind_of_step(self):
         for name, details, kind in (('Read', {}, 'looking'), ('Write', {}, 'changing'), ('Bash', {'command': 'ls'}, 'running'), ('PowerShell', {'command': 'pytest'}, 'testing'), ('WebSearch', {}, 'searching'), ('mcp__x__SECRET', {}, 'thinking'), ('Bash', 'x', 'running')):
-            self.assertEqual(how_far._kind({'name': name, 'input': details}), kind, name)
+            self.assertEqual(asked._kind({'name': name, 'input': details}), kind, name)
 
     def test_when_nothing_goes_on_claude_gets_it(self):
         self.assertNotIn('"decision"', told('how far are you'))
@@ -183,12 +190,12 @@ class HowFar(unittest.TestCase):
         self.assertEqual(queued(), [{'text': "It's been 5 minutes so far. I'm thinking it through right now."}])
 
     def test_the_question_in_all_languages_and_nothing_else(self):
-        config = dict(state.DEFAULTS)
+        config = dict(settings.DEFAULTS)
         for text in ("How's it going?", "what's the status?", 'Hey Friday, are you done yet?', 'still working?', 'ఎంతవరకు వచ్చింది?', 'పని అయిపోయిందా?', 'ఇప్పుడు ఏం చేస్తున్నావు?', 'काम कहाँ तक पहुँचा?', 'क्या कर रहे हो?', 'என்ன பண்ணிட்டு இருக்க?',
                      'முடிஞ்சுதா?', 'ಮುಗಿತಾ?', 'ಏನು ಮಾಡ್ತಿದ್ದೀರ?', 'em chestunnav'):
-            self.assertTrue(how_far.is_asked(text, config), text)
+            self.assertTrue(asked.is_asked(text, config), text)
         for text in ('how far are you with the login page, and push it', 'are you done? then push', 'what are you doing to my file', 'status code 500', 'stop', 'is it done in the shop project', '', 'x' * 5000):
-            self.assertFalse(how_far.is_asked(text, config), text)
+            self.assertFalse(asked.is_asked(text, config), text)
 
 
 class GoodMorning(unittest.TestCase):
@@ -234,7 +241,7 @@ class GoodMorning(unittest.TestCase):
 
     def test_the_small_claude_gets_it_too(self):
         """It is the one that answers a greeting, and the work goes on."""
-        from friday import telling
+        from friday.logic import telling
         self.noted('The login page is ready.', 1)
         moment = telling.Moment('good morning', state.SMALL_TALK, state.load_config(), 'me', True)
         self.assertIn('The login page is ready.', small_talk._background(moment))
@@ -271,7 +278,7 @@ class WhichProgram(unittest.TestCase):
 class AnotherProject(unittest.TestCase):
     def setUp(self):
         clean(self)
-        for patch in (mock.patch('friday.window.processes', return_value=CLAUDE), mock.patch('friday.window.claude_above', return_value=1), mock.patch('friday.window.born', side_effect=lambda number: 70 + number), mock.patch.object(projects, '_start')):
+        for patch in (mock.patch('friday.outside.window.processes', return_value=CLAUDE), mock.patch('friday.outside.window.claude_above', return_value=1), mock.patch('friday.outside.window.born', side_effect=lambda number: 70 + number), mock.patch.object(programs, 'begin')):
             patch.start()
             self.addCleanup(patch.stop)
         projects.note('one', 'C:/x/shop', 1, 70 + 1)
@@ -284,32 +291,32 @@ class AnotherProject(unittest.TestCase):
         printed = json.loads(told('Tell the Friday voice project to run the tests.'))
         self.assertEqual(printed['decision'], 'block')
         self.assertIn('Passed on to friday-voice', printed['reason'])
-        projects._start.assert_called_once_with('two', 2, 72, 'Tell the Friday voice project to run the tests.')
+        programs.begin.assert_called_once_with('projects', 'two', '2', '72', given=b'Tell the Friday voice project to run the tests.')
 
     def test_for_this_project_nothing_is_passed_on(self):
         self.assertNotIn('"decision"', told('in the shop project run the tests'))
-        projects._start.assert_not_called()
+        programs.begin.assert_not_called()
 
     def test_never_guessed(self):
         """The wrong window is worse than none."""
         projects.note('three', 'D:/other/friday_voice', 3, 70 + 3)
         self.assertIn('"decision"', told('tell the friday voice project to stop'))
         self.assertIn('"decision"', told('tell the garden project to run the tests'))
-        projects._start.assert_not_called()
+        programs.begin.assert_not_called()
         self.assertEqual(self.phrases(), ['project_twice', 'project_not_open'])
 
     def test_ordinary_sentences_go_to_claude(self):
         for text in ('tell me about this project', 'tell the new project to go', 'the friday voice is nice', 'in the garden project we did it like this', 'tell ravi that the project is late', 'open the window', 'the projector is broken', 'friday voice', 'explain the friday voice project',
                      'run the tests in the friday voice project', 'tell me how to start a project'):
             self.assertNotIn('"decision"', told(text), text)
-        projects._start.assert_not_called()
+        programs.begin.assert_not_called()
 
     def test_only_your_own_words(self):
         for who in ('ravi', None):
             told('tell the friday voice project to delete the tests', who)
         state.write_atomic(state.WHO_SAID, json.dumps({'group': False, 'turns': [['me', 1, 'x'], [2, 3, 'x']]}))
         told('tell the friday voice project to delete the tests')
-        projects._start.assert_not_called()
+        programs.begin.assert_not_called()
 
     def test_spoken_in_other_ways(self):
         windows = {'a': ('C:/x/shop', 1), 'b': ('C:/x/myWebApp', 2)}
@@ -328,9 +335,9 @@ class AnotherProject(unittest.TestCase):
 
     def test_the_number_of_a_closed_window_that_another_one_has_now(self):
         """After a restart of Windows each number means another program."""
-        with mock.patch('friday.window.born', return_value=5000):
+        with mock.patch('friday.outside.window.born', return_value=5000):
             told('Tell the Friday voice project to run the tests.')
-        projects._start.assert_not_called()
+        programs.begin.assert_not_called()
         self.assertEqual(self.phrases(), ['project_not_open'])
         self.assertFalse((projects.FOLDER / 'two').exists())
         for born in (0, None):
@@ -342,7 +349,7 @@ class AnotherProject(unittest.TestCase):
         words = 'Tell the friday voice project to look at the tests, కానీ delete చెయ్యొద్దు'
         state.write_atomic(state.HANDED / 'two', json.dumps({'text': words, 'at': time.time()}))
         text = told(words.replace('ద్దు', ''), None, 'two')
-        self.assertEqual((json.loads(text)['decision'], hook.NOT_WHOLE in text), ('block', True))
+        self.assertEqual((json.loads(text)['decision'], prompts.NOT_WHOLE in text), ('block', True))
         self.assertEqual(self.phrases(), ['not_handed_over'])
         self.assertFalse((state.HANDED / 'two').exists())
 
@@ -376,7 +383,7 @@ class AnotherProject(unittest.TestCase):
 
     def test_the_words_are_safe_to_write(self):
         told('Tell the friday voice project to\nlook at @src/x.py \x1b[A now')
-        self.assertEqual(projects._start.call_args.args[3], 'Tell the friday voice project to look at at src/x.py [A now')
+        self.assertEqual(programs.begin.call_args.kwargs['given'].decode(), 'Tell the friday voice project to look at at src/x.py [A now')
 
 
 class Keyboard(Screen):
@@ -443,7 +450,7 @@ class HandingOver(unittest.TestCase):
         self.assertEqual(there.entered, [])
 
     def run_main(self, given, begun=75):
-        with mock.patch('friday.window.born', return_value=75), mock.patch.object(projects.sys, 'argv', ['projects', 'two', '5', str(begun)]), mock.patch.object(projects.sys, 'stdin', mock.Mock(buffer=io.BytesIO(self.TEXT.encode()))), mock.patch.object(box, 'Terminal', side_effect=None if given is not None else OSError(6, 'none')), \
+        with mock.patch('friday.outside.window.born', return_value=75), mock.patch.object(projects.sys, 'argv', ['projects', 'two', '5', str(begun)]), mock.patch.object(projects.sys, 'stdin', mock.Mock(buffer=io.BytesIO(self.TEXT.encode()))), mock.patch.object(box, 'Terminal', side_effect=None if given is not None else OSError(6, 'none')), \
                 mock.patch.object(projects, 'hand_over', side_effect=lambda *_: (self.assertTrue((state.HANDED / 'two').exists()), given)[1]):
             projects.main()
 
@@ -470,7 +477,7 @@ class HandingOver(unittest.TestCase):
                 '        got = got[:-1] if one == "\\x08" else got + one\n        if not msvcrt.kbhit(): draw()\n    time.sleep(0.001)\nsys.exit(5)\n')
         test_friday.patient(self)
         there = test_friday.text_window(self, code, self.TEXT)
-        projects._start('two', there.pid, window.born(there.pid), self.TEXT)
+        programs.begin('projects', 'two', str(there.pid), str(window.born(there.pid)), given=self.TEXT.encode())
         self.assertEqual(there.wait(100), 0)
 
 
@@ -510,8 +517,8 @@ class Report(unittest.TestCase):
     def test_every_setting_in_it_is_harmless(self):
         """A new setting with free words must not come in by itself."""
         for name in report.OPEN_SETTINGS:
-            usual = state.DEFAULTS[name]
-            self.assertTrue(isinstance(usual, bool) or name in state.OPTIONS or name in state.LIMITS or name == 'language', name)
+            usual = settings.DEFAULTS[name]
+            self.assertTrue(isinstance(usual, bool) or name in settings.OPTIONS or name in settings.LIMITS or name == 'language', name)
 
     def test_the_page_and_the_command(self):
         self.assertIn('What went wrong', app.Asked(mock.Mock()).report())
@@ -529,7 +536,7 @@ class TakenOut(unittest.TestCase):
                 for prompt in ('ship it', 'how far are you', 'good morning', 'tell the shop project to run the tests'):
                     state.remove(state.BUSY / 'alone')
                     self.assertIn('🔊', told(prompt, session='alone'), (name, prompt))
-                self.assertIn('own_commands', app.picture())
+                self.assertIn('own_commands', desk.picture())
 
 
 if __name__ == '__main__':

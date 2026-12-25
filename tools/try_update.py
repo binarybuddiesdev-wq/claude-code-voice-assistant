@@ -23,7 +23,7 @@ from cryptography import x509  # noqa: E402
 from cryptography.hazmat.primitives import hashes, serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
 
-from friday import updating  # noqa: E402
+from friday.logic import updating  # noqa: E402
 
 LONGEST = 240   # seconds until an update has to be over
 
@@ -50,8 +50,8 @@ def server(folder, place):
 
 def changed(files, version, **more):
     """These files as a later version."""
-    text = files['friday/state.py'].decode('utf-8')
-    later = {**files, 'friday/state.py': re.sub(r"^VERSION = '[^']+'", f"VERSION = '{version}'", text, flags=re.MULTILINE).encode('utf-8'),
+    text = files['friday/outside/state.py'].decode('utf-8')
+    later = {**files, 'friday/outside/state.py': re.sub(r"^VERSION = '[^']+'", f"VERSION = '{version}'", text, flags=re.MULTILINE).encode('utf-8'),
              'CHANGELOG.md': f'# Changes\n\n## {version}, today\n\n- **Something new.** Words.\n'.encode()}
     return {name: content for name, content in {**later, **more}.items() if content is not None}
 
@@ -67,7 +67,7 @@ class Copy:
         names = release.git('ls-files', '--cached', '--others', '--exclude-standard').splitlines()
         self.files = {name: (ROOT / name).read_bytes() for name in names if (ROOT / name).is_file()} | {'friday/update.pub': public.encode()}
         here = f'https://localhost:{self.server.server_port}/'
-        self.files['friday/updating.py'] = self.files['friday/updating.py'].replace(updating.PLACE.encode(), here.encode())
+        self.files['friday/logic/updating.py'] = self.files['friday/logic/updating.py'].replace(updating.PLACE.encode(), here.encode())
         self.environment = {**os.environ, 'FRIDAY_HOME': str(self.home), 'SSL_CERT_FILE': str(card)}
         self.write(self.files)
         shutil.copytree(ROOT / 'venv', self.program / 'venv')
@@ -111,7 +111,7 @@ def expect(what, good, seen=''):
 def same(copy, files):
     """Whether exactly these files are there."""
     wrong = [name for name, content in files.items() if not (copy.program / name).exists() or (copy.program / name).read_bytes() != content]
-    return not wrong and copy.friday('--version') == re.search(r"^VERSION = '([^']+)'", files['friday/state.py'].decode('utf-8'), re.MULTILINE)[1]
+    return not wrong and copy.friday('--version') == re.search(r"^VERSION = '([^']+)'", files['friday/outside/state.py'].decode('utf-8'), re.MULTILINE)[1]
 
 
 def exchanges(copy):
@@ -123,7 +123,7 @@ def exchanges(copy):
     said, end = copy.update()
     good.append(expect('a changed download is refused', 'not the original' in said and same(copy, first), said + end))
 
-    broken = changed(first, '99.1', **{'friday/wake.py': b'this is no program\n', 'friday/added.py': b'', 'docs/USAGE.md': None})
+    broken = changed(first, '99.1', **{'friday/outside/wake.py': b'this is no program\n', 'friday/added.py': b'', 'docs/USAGE.md': None})
     copy.offer(broken)
     said, end = copy.update()
     good.append(expect(f'a version that does not start: the old one is back ({end})', 'failed' in end and same(copy, first) and not (copy.program / 'friday/added.py').exists(), said + end))

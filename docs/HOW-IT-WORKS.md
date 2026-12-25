@@ -12,7 +12,7 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
    The red REC appears. Two tones tell you to speak. **recording.py** asks Windows' sound system whether Claude Code really has the microphone open. It has not when there are
    words in its box already, because Space then types a space: the assistant says so and presses nothing more.
    Did you switch on a key, **talk_key.py** has Windows tell it when that one is pressed, and it stands for the name from here on; it says nothing about whose voice it is.
-4. **speaker.py** checks all the time whether it is your voice, in any of the tones it knows. A message of 2 to 12 seconds is judged once more as a whole, a longer one more strictly. A word or two is judged
+4. **speaker.py** and the limits in **voices.py** check all the time whether it is your voice, in any of the tones it knows. A message of 2 to 12 seconds is judged once more as a whole, a longer one more strictly. A word or two is judged
    without the silence around it, together with the call just before it. **turn.py** judges whether your sentence sounds finished.
    How long it then waits is 0.8 seconds (sure), 1.5 (likely) or your own limit, after the 0.4 seconds in which silence is noticed. When you go on talking after
    a message was sent, tuning.py makes these longer.
@@ -55,7 +55,7 @@ Friends, groups, unknown voices and typed messages always go to Claude Code. Whe
 - **Take a part out:** take its name out of `EXTRAS`, or delete its file. The rest goes on; a test really deletes each file in turn and tries it. Its own `friday` command then says that it is missing.
 - **Add one:** a file with one or more functions called `plug_...`, and its name in `EXTRAS`. The top of `extras.py` says what each function gets and gives back.
 - A fault in one part is written into the log, and the others still get their turn.
-- No other file may import one of them at its top; a test checks it. What several parts need is in files without a will of their own: `words.py`, `private.py`, `state.py`.
+- No other file may import one of them at its top; a test checks it. What several parts need is in `rules` and `outside`.
 
 The listener's own parts (microphone, wake name, voice check, sending, speaking) are not on the board: each needs the one before it. What can be left out or exchanged there, such as a voice, already falls back to another.
 
@@ -82,80 +82,97 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 3. Then it turns the assistant off, asks the window to close and starts a copy of **swap.py** with the Python outside of `venv`, because no program can move the folder it runs from.
 4. **swap.py** waits until both have ended, keeps a copy of the old files, and puts each new one in the place of the old one in a single step. While they are mixed there is the file `swapping`; `run.py` looks for it at each start. The new version is asked to load all its parts (`run.py updating try`), and turned on if it was on before. When one of these fails, everything goes back.
 
-## Files
-
-| File in `friday/` | What it does |
-|---|---|
-| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box`, `projects`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
-| `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
-| `talk_key.py` | The key that makes it listen: which ones are possible, and Windows' word that it was pressed |
-| `group.py` | Several people in one message: who said what, with their words, while you still talk |
-| `recording.py` | Which programs have a microphone open now, from Windows' sound system |
-| `wake.py` | The wake name, saved names, speech detection, the class `Conversation` |
-| `speaker.py` | Voiceprints: you, friends, everybody else |
-| `turn.py` | Did the sentence end? |
-| `voice.py`, `offline.py`, `lively.py`, `sarvam.py` | Speaking: Microsoft online, plain on this computer, lively on this computer, Sarvam |
-| `feeling.py` | How a line should sound, and in which language it is |
-| `fetch.py` | Gets a model from its makers and uses only the original; also the files of a newer version |
-| `updating.py`, `swap.py` | Looks for a newer version, gets and checks it; puts it in the place of the old one, or the old one back |
-| `stt.py` | Speech to text on this computer: private mode, the words of each person in group mode, and a short "turn off" that the voice check was not certain of |
-| `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question |
-| `telling.py` | What Claude is told together with your message |
-| `extras.py` | The plug board: which parts add something, and what they may do |
-| `small_talk.py`, `sorting.py` | The second conversation, for all that is not about the project; what it learned about what belongs where |
-| `box.py` | Claude Code's input box: empties it after a message that was not passed on; leaves words there that wait for your Enter; reads whether it is empty |
-| `own_commands.py`, `how_far.py`, `morning.py` | Your own short commands; the answer to "how far are you?", read from Claude Code's file of the conversation; what "good morning" brings along |
-| `projects.py` | Which project is open in which window, and a message for another one of them. The program `projects` writes it there: one letter first to see that the box is empty, Enter only when all the words are seen. Its mark in `handed` tells the hook there that they are yours, and lets it refuse them when letters were lost on the way |
-| `report.py` | The report of a problem: names from fixed lists and numbers, never a line of the log |
-| `words.py` | Short texts: cleaned, read without disguises (`bare`), and compared by their words, also in another form or another script |
-| `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |
-| `progress.py` | Short news during long work |
-| `window.py` | Windows, keys, processes |
-| `app.py`, `history.py`, `live.py`, `ui/` | The app window and the optional widget; what its History page reads out of the log; its live picture of the sound |
-| `cli.py`, `teaching.py`, `upkeep.py` | The `friday` command: its small settings; names, voices, yes and no; setup, on, off, backup, removal |
-| `shim.py` | Makes `friday.exe`, the command itself, with the same tool that pip uses |
-| `checkup.py`, `missed.py` | `friday check`; calls that just failed, and messages in a voice that was not certain, for "That was me" |
-| `claude_settings.py` | Adds the assistant to Claude Code's settings (`~/.claude/settings.json`, or where `CLAUDE_CONFIG_DIR` leads) and takes it out again; sees whether Claude Code is signed in. Claude Code reads a change there while it runs |
-| `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
-| `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |
-| `private.py` | Takes addresses, keys and told secrets out of what is spoken or kept, and sentences that allow something out of kept answers |
-| `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
-| `backup.py` | Everything personal in one locked file, and back |
-| `identity.py` | The name you gave: icon, title, task bar, Start menu |
-| `startup.py`, `secret.py` | Start with Windows; encryption of the Sarvam key |
-| `state.py` | Settings with their defaults, and the small files the parts use to talk to each other |
-| `languages.py` | Everything that differs per language |
-
-`models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB speech-to-text model (`stt.py`) and the 123 MB of the lively voice (`lively.py`), each when it is first used.
-
-## Who may use whom
+## Four layers
 
 ```mermaid
 flowchart TD
-  hook["hook.py: called by Claude Code"] --> small
-  app["app.py: the window"] --> small
-  cli["cli.py: the friday command"] --> small
-  listener["listener.py: the background program"] --> sound
-  app -. only when needed .-> sound
-  cli -. only when needed .-> sound
-  sound["sound and models: wake, speaker, group, turn, voice, stt"] --> small
-  hook --> board["extras.py: the plug board"]
-  app --> board
-  cli --> board
-  board -. looks them up by name .-> parts["memory, notes, heard, style, diary, morning, sorting, own_commands, how_far, projects, small_talk"]
-  parts --> small
-  parts --> board
-  small["small parts: settings, languages, words, permission, window"] --> state["state.py"]
+  ui["ui: what you see, click and type"] --> logic["logic: the steps, one after the other"]
+  logic --> rules["rules: decisions only"]
+  logic --> outside["outside: files, keys, sound, windows, internet, models"]
+  outside --> rules
 ```
 
-`tests/test_rules.py` checks the first three and the last of these, so they cannot slip:
+Everything points one way, and nobody knows who is above them:
 
-- The hook runs on every prompt, so all that it loads is Python's own library. While the assistant is off it loads only `state.py`, and what only some events need is loaded there.
+| Folder in `friday/` | What belongs there | It may load |
+|---|---|---|
+| `ui/` | How something looks: the window, the typed command, what is asked in a text window. No decision and no file of yours | `logic` |
+| `logic/` | What happens in which order: a call, a message, an answer, a changed setting | `rules`, `outside` |
+| `rules/` | What is right: may this be allowed by voice, is it your voice, is the sentence over, is that a secret. It gets everything it has to know, and touches no file, window, clock that waits, or program | nothing else |
+| `outside/` | The computer and the world: it does what it is told, and decides nothing about you | `rules` |
+
+- **Only the look changes:** only `ui` changes. The window asks `logic/desk.py` for one picture of everything, and sends back what was clicked. Nothing else needs to know that there is a window.
+- **A decision changes:** only `rules` changes, and it can be tried without a microphone.
+- **A step tells something while it goes on:** `channel.tell(...)`. Whoever is above listens: the command prints it, the window draws it, the hook hands it to Claude. What cannot be done is `Refused`, with the sentence for you.
+- **A setting changes:** always through `logic/choices.py`, whether it was said, typed or clicked, so the same conditions hold for all three.
+- `run.py`, `hook.py` and `__main__.py` stand beside the layers. They are only doors: Windows and Claude Code know their places.
+
+`Layers` in `tests/test_rules.py` checks this for every line that loads something, also inside a function. It also checks that a rule touches nothing, that only `outside` uses Windows, sound and the internet, and that only `ui` prints.
+These hold, too:
+
+- The hook runs on every prompt, so all that it loads is Python's own library. While the assistant is off it loads only what tells it that, and what only some events need is loaded there.
 - The window and the command load sound and models only inside the function that needs them. Otherwise they would start slowly.
-- No two files load each other, and nobody uses `app.py`, `cli.py` or `run.py` as a library.
+- No two files load each other, and no two have the same name.
 - The programs talk to each other through small files in your data folder (`state.py`), and the window sees the sound of the moment in shared memory (`live.py`); never directly. So one can stop or crash
   without the others. No test checks this one.
 - No program file is longer than 600 lines.
+
+## Files
+
+| Doors, in `friday/` | What it does |
+|---|---|
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box`, `projects`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
+| `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question. The work is in `prompts.py` |
+
+| `ui/` | What it does |
+|---|---|
+| `app.py` and the page (`window.html`, `window.js`, `scene.js`, `style.css`) | The app window and the optional widget |
+| `cli.py`, `terminal.py` | The `friday` command: its words and how its answers look; the first setup, and everything that is typed unseen |
+
+| `logic/` | What it does |
+|---|---|
+| `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
+| `awake.py`, `prompts.py`, `telling.py` | The hook: is the assistant on at all; what happens with a prompt, an answer, a question; what Claude is told together with your message |
+| `desk.py`, `history.py`, `missed.py`, `checkup.py` | What a window can show and ask for; what the History page reads out of the log; calls and messages for "That was me"; `friday check` |
+| `choices.py`, `teaching.py`, `upkeep.py`, `backup.py` | Changing a setting; names, voices, yes and no; setup, on, off, removal; everything personal in one locked file, and back |
+| `channel.py` | How a step tells what it does, without knowing who listens |
+| `group.py`, `answers.py`, `progress.py` | Several people in one message, while you still talk; your yes and no; short news during long work |
+| `extras.py` | The plug board: which parts add something, and what they may do |
+| `small_talk.py`, `sorting.py` | The second conversation, for all that is not about the project; what it learned about what belongs where |
+| `own_commands.py`, `how_far.py`, `morning.py` | Your own short commands; the answer to "how far are you?", read from Claude Code's file of the conversation; what "good morning" brings along |
+| `projects.py` | Which project is open in which window, and a message for another one of them. The program `projects` writes it there: one letter first to see that the box is empty, Enter only when all the words are seen. Its mark in `handed` tells the hook there that they are yours, and lets it refuse them when letters were lost on the way |
+| `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |
+| `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
+| `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
+| `report.py` | The report of a problem: names from fixed lists and numbers, never a line of the log |
+| `updating.py` | Looks for a newer version, gets and checks it |
+
+| `rules/` | What it decides |
+|---|---|
+| `permission.py` | Which permission questions may be answered by voice |
+| `voices.py`, `together.py`, `whose.py` | Whose voice it is; who said what among several people; whose word a message is, and what follows from that |
+| `private.py`, `words.py` | What must not be spoken or kept: addresses, keys, told secrets, sentences that allow something; short texts cleaned, read without disguises (`bare`) and compared |
+| `conversation.py`, `matching.py`, `sound.py` | From your call to the end of your message; whether two sounds are the same word; how sound is counted |
+| `settings.py` | Which settings there are, what each can be, and what follows from them |
+| `languages.py`, `feeling.py`, `spoken.py` | Everything that differs per language, the voices included; how a line should sound; which line is spoken, and what must not be in it |
+| `asked.py`, `manner.py`, `when.py` | Whether you only ask how far it is; what is special about the way you talk just now; when a reminder is due |
+| `texts.py`, `events.py`, `refusal.py`, `versions.py` | The fixed texts for Claude; what a line of the log means; something that cannot be done; which version is newer |
+
+| `outside/` | What it does |
+|---|---|
+| `state.py` | Reads and writes your settings, and the small files the parts use to talk to each other |
+| `disk.py`, `programs.py` | Where a path really leads; starts other programs, the assistant's own parts included |
+| `window.py`, `box.py`, `talk_key.py` | Windows and keys; Claude Code's input box: empties it, leaves words there that wait for your Enter, reads whether it is empty; the key that makes it listen |
+| `microphone.py`, `recording.py`, `live.py` | The microphone; which programs have one open now, from Windows' sound system; the live picture of the sound |
+| `wake.py`, `speaker.py`, `turn.py`, `stt.py` | The models for the wake name and speech, for voices, for the end of a sentence, and speech to text on this computer: private mode, group mode, and a short "turn off" that the voice check was not certain of |
+| `voice.py`, `offline.py`, `lively.py`, `sarvam.py` | Speaking: Microsoft online, plain on this computer, lively on this computer, Sarvam |
+| `small_claude.py` | Asks a small, quick Claude once |
+| `fetch.py`, `swap.py` | Gets a model from its makers and uses only the original, also the files of a newer version; puts that in the place of the old one, or the old one back |
+| `claude_settings.py` | Adds the assistant to Claude Code's settings (`~/.claude/settings.json`, or where `CLAUDE_CONFIG_DIR` leads) and takes it out again; sees whether Claude Code is signed in. Claude Code reads a change there while it runs |
+| `identity.py`, `startup.py`, `shim.py` | The name you gave: icon, title, task bar, Start menu; start with Windows; makes `friday.exe`, the command itself, with the same tool that pip uses |
+| `secret.py` | Encryption of the Sarvam key |
+
+`models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB speech-to-text model (`stt.py`) and the 123 MB of the lively voice (`lively.py`), each when it is first used.
 
 ## What the installer changes outside this folder
 

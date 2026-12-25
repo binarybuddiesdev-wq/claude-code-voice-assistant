@@ -21,7 +21,8 @@ Open an issue; the form asks for what is needed. A security problem goes another
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains the parts. [CLAUDE.md](CLAUDE.md) has the rules; they hold for people as well as for an AI assistant. The most important ones:
 
 - For everything about safety, an error means "no" or "not known", never "yes".
-- The voice check and `friday/permission.py` are never made weaker to get something to work.
+- The voice check and `friday/rules/permission.py` are never made weaker to get something to work.
+- The four layers load one way only, see "Four layers" in that guide. A test checks it.
 - Off means off: only the user turns it on again.
 - What people have saved must still open after every change.
 - No real voices, names, addresses or keys, also not in tests.

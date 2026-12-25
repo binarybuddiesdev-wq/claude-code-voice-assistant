@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import run_tests
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = {file.stem: file for file in (ROOT / 'friday').glob('*.py')}
+FILES = {file.stem: file for file in (ROOT / 'friday').rglob('*.py') if file.stem != '__init__'}
+PACKAGES = {'friday', 'friday.ui', 'friday.logic', 'friday.rules', 'friday.outside'}
 HEAVY = {'wake', 'speaker', 'voice', 'stt', 'turn', 'listener', 'speaking'}   # sound and models: seconds to load
 MOST_LINES = 600   # of one program file. Split a file rather than raise this
 # x.com, example.com and ravi are made up for the tests
@@ -29,12 +30,12 @@ def loaded_at_once(name):
         if isinstance(node, ast.Import):
             found = [each.name for each in node.names]
         elif isinstance(node, ast.ImportFrom):
-            found = [f'friday.{each.name}' for each in node.names] if node.module == 'friday' else [node.module]
+            found = [f'{node.module}.{each.name}' for each in node.names] if node.module in PACKAGES else [node.module]
         else:
             continue
         for each in found:
             top, _, rest = each.partition('.')
-            (ours if top == 'friday' else others).add(rest if top == 'friday' else top)
+            (ours if top == 'friday' else others).add(rest.rpartition('.')[2] if top == 'friday' else top)
     return ours, others
 
 
@@ -49,6 +50,70 @@ def everything_behind(name):
             waiting += ours
             others |= more
     return seen, others
+
+
+# The layers. Each folder may load only from those beside it, and nobody from above: a new screen changes `ui` alone, a new rule `rules` alone. docs/HOW-IT-WORKS.md says what belongs where.
+LAYERS = {'ui': {'ui', 'logic'}, 'logic': {'logic', 'rules', 'outside'}, 'outside': {'outside', 'rules'}, 'rules': {'rules'}}
+DOORS_IN = {'run': set(), 'hook': {'logic'}, '__main__': {'ui'}}   # what Windows and Claude Code start, in the folder itself
+# A rule only decides. It gets everything it has to know, so it can be tried without a file, a window or a microphone.
+ONLY_THINKING = {'collections', 'datetime', 'functools', 'itertools', 'json', 'math', 'numpy', 're', 'time', 'unicodedata'}
+TOUCHES = r'\bopen\(|\.(read|write)_(text|bytes)\(|\.(unlink|mkdir|exists|stat|glob|rglob|resolve)\(|time\.sleep\(|np\.(load|save)'
+# Windows, sound, models and the internet belong to `outside`; only a window of its own is a matter of `ui`.
+MACHINERY = {'ctypes', 'winreg', 'msvcrt', 'mmap', 'subprocess', 'urllib', 'http', 'socket', 'sounddevice', 'onnxruntime', 'sherpa_onnx', 'edge_tts', 'piper', 'webview'}
+
+
+def layer(name):
+    return FILES[name].parent.name
+
+
+def everything_loaded(name):
+    """[(module, line)] of all that a file loads anywhere, also inside its functions."""
+    found = []
+    for node in ast.walk(ast.parse(FILES[name].read_text(encoding='utf-8'))):
+        if isinstance(node, ast.Import):
+            found += [(each.name, node.lineno) for each in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            found += [(f"{'friday.' if node.level else ''}{node.module}.{each.name}", node.lineno) for each in node.names]   # a dot in front would hide the layer: it counts as unknown
+    return found
+
+
+class Layers(unittest.TestCase):
+    def test_every_file_has_its_layer(self):
+        self.assertEqual({name for name in FILES if layer(name) == 'friday'}, set(DOORS_IN))
+        self.assertEqual({layer(name) for name in FILES} - {'friday'}, set(LAYERS))
+        self.assertEqual(len(FILES), sum(file.stem != '__init__' for file in (ROOT / 'friday').rglob('*.py')), 'two files have the same name')
+
+    def test_nobody_loads_from_a_layer_above(self):
+        wrong = []
+        for name in FILES:
+            allowed = DOORS_IN[name] if layer(name) == 'friday' else LAYERS[layer(name)]
+            wrong += [f'{layer(name)}/{name}.py:{line} loads {module}' for module, line in everything_loaded(name) if module.partition('.')[0] == 'friday' and module.split('.')[1] not in allowed]
+        self.assertEqual(wrong, [])
+
+    def test_no_way_round_by_a_name_in_a_text(self):
+        """Only the starter and the plug board load something by its name; Python's own way for that would not be seen above."""
+        for name, file in FILES.items():
+            if name not in ('run', 'extras', 'updating', 'versions'):
+                self.assertNotRegex(file.read_text(encoding='utf-8'), r"""['"]friday[./](ui|logic|rules|outside)\b|sys\.modules""", name)
+
+    def test_a_rule_only_decides(self):
+        wrong = []
+        for name in FILES:
+            if layer(name) == 'rules':
+                wrong += [f'{name}.py:{line} loads {module}' for module, line in everything_loaded(name) if module.partition('.')[0] not in ONLY_THINKING | {'friday'} and module != 'pathlib.PureWindowsPath']
+                wrong += [f'{name}.py:{number} touches the computer' for number, line in enumerate(FILES[name].read_text(encoding='utf-8').splitlines(), 1) if re.search(TOUCHES, line)]
+        self.assertEqual(wrong, [])
+
+    def test_only_the_outside_knows_the_machinery(self):
+        self.assertEqual([f'{name}.py:{line} loads {module}' for name in FILES if layer(name) in ('logic', 'rules') for module, line in everything_loaded(name) if module.partition('.')[0] in MACHINERY], [])
+
+    def test_only_a_screen_speaks_to_the_screen(self):
+        """The steps say what happened through `channel`; how that looks is a matter of `ui`."""
+        wrong = []
+        for name, file in FILES.items():
+            if layer(name) in ('logic', 'rules', 'outside') and name not in ('box', 'swap', 'updating'):   # programs of their own: what they print is their answer
+                wrong += [f'{name}.py:{number}' for number, line in enumerate(file.read_text(encoding='utf-8').splitlines(), 1) if re.search(r'(?<![\w.])(print|input)\(|sys\.exit\(|SystemExit', line)]
+        self.assertEqual(wrong, [])
 
 
 class Parts(unittest.TestCase):
@@ -69,7 +134,7 @@ class Parts(unittest.TestCase):
     def test_the_ways_in_are_not_used_as_a_library(self):
         for name in set(FILES) - {'run', '__main__'}:
             for part in ('app', 'cli', 'run'):
-                self.assertNotRegex(FILES[name].read_text(encoding='utf-8'), rf'from friday import .*\b{part}\b|from friday\.{part} import', f'{name}.py')
+                self.assertNotRegex(FILES[name].read_text(encoding='utf-8'), rf'from friday(\.ui)? import .*\b{part}\b|from friday\.(ui\.)?{part} import', f'{name}.py')
 
     def test_no_program_file_grows_too_large(self):
         for name, file in FILES.items():
@@ -92,12 +157,12 @@ class Errors(unittest.TestCase):
 
 # Every place where a mistake can do harm. A new file here needs the review of friday-security first; that skill lists them, too.
 DOORS = {
-    'starts a program': (r'subprocess\.(Popen|run|call|check_\w+|get\w+)\(|os\.(startfile|system|popen|exec\w*|spawn\w*)\(|ShellExecute|CreateProcess', 'app box claude_settings cli hook identity listener notes projects run small_talk speaking swap updating upkeep'),
+    'starts a program': (r'subprocess\.(Popen|run|call|check_\w+|get\w+)\(|os\.(startfile|system|popen|exec\w*|spawn\w*)\(|ShellExecute|CreateProcess', 'box claude_settings identity programs run small_claude swap'),
     'loads code by a name': (r'\b(import_module|run_module|run_path|exec|eval|__import__)\(', 'extras run shim updating'),
-    'goes online': (r'urllib\.request|http\.client|\bsocket\.|edge_tts\.|\brequests\.|websocket', 'checkup fetch sarvam voice'),
+    'goes online': (r'urllib\.request|http\.client|\bsocket\.|edge_tts\.|\brequests\.|websocket', 'fetch sarvam voice'),
     'presses keys': (r'\b(SendInput|keybd_event|WriteConsoleInput\w*|PostMessage\w*)\(', 'box window'),
     'asks for a key': (r'\b(RegisterHotKey|SetWindowsHook\w*|RegisterRawInputDevices)\(', 'talk_key'),
-    'opens the microphone': (r'\w*InputStream\(|sounddevice\.rec\(', 'listener'),
+    'opens the microphone': (r'\w*InputStream\(|sounddevice\.rec\(', 'microphone'),
     'reads arrays': (r'np\.load\(', 'backup speaker voice wake'),
     "changes Windows' settings": (r'winreg\.(Set|Create|Delete)\w+\(', 'shim startup'),
 }
@@ -143,7 +208,7 @@ class LinesThatTestsRun(unittest.TestCase):
                 self.assertEqual(run_tests.shares({('x', 1), ('x', 2), ('other', 4)}), {'x': 20, 'all': 20})
 
     def test_the_version_is_the_same_everywhere(self):
-        version = re.search(r"^VERSION = '([^']+)'", (ROOT / 'friday' / 'state.py').read_text(encoding='utf-8'), re.MULTILINE)[1]
+        version = re.search(r"^VERSION = '([^']+)'", (ROOT / 'friday' / 'outside' / 'state.py').read_text(encoding='utf-8'), re.MULTILINE)[1]
         newest = re.search(r'^## (\d\S*(?: beta)?),', (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), re.MULTILINE)[1]
         self.assertEqual(newest, version)
         self.assertIn(f'**Version {version}.**', (ROOT / 'README.md').read_text(encoding='utf-8'))
@@ -192,7 +257,7 @@ class Skills(unittest.TestCase):
                 path = path.replace('\\', '/')
                 self.assertTrue((ROOT / path).exists() or (ROOT / 'friday' / path).exists(), f'{name}: {path}')
             for file in re.findall(r'`(\w+\.py)`', text):
-                self.assertTrue(any((ROOT / folder / file).exists() for folder in ('friday', 'tools', 'tests')), f'{name}: {file}')
+                self.assertTrue(file[:-3] in FILES or any((ROOT / folder / file).exists() for folder in ('tools', 'tests')), f'{name}: {file}')
 
     def test_every_test_that_the_guides_name_exists(self):
         for file in [*(ROOT / 'docs').glob('*.md'), *(ROOT / '.claude' / 'skills').glob('*/SKILL.md')]:

@@ -2,7 +2,12 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: no push before the last run was seen
+## After 0.9 beta: four layers
+
+- **"Listen only to me", said before it has learned your voice,** is no longer answered with "okay": it tells you to teach it your voice first. Until then everybody would have gone on counting as you.
+- **For those who change the program:** `friday/` has four folders now, `ui`, `logic`, `rules` and `outside`, that load one way only. A new look changes only `ui`. Nothing else is different for you, and what you saved stays as it is.
+
+## After 0.9 beta: no push before the last run was seen (`3cd2b04`)
 
 - **For those who change the program:** git refuses a push until somebody has noted how the tests of the last one ended on GitHub (`tools/reviewed.py --green` or `--red`). Red ones had stayed unseen.
 

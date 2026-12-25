@@ -10,10 +10,17 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK, forget_settings, replaced   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
-from friday import group, hook, sending, state
-from friday.languages import FIXED, LANGUAGES, command_in
-from friday.speaker import Owner
-from friday.wake import GROUP_SECONDS, MESSAGE_SECONDS, Conversation
+from friday import hook
+from friday.logic import prompts
+from friday.logic import group, sending
+from friday.outside import state
+from friday.rules.languages import FIXED, LANGUAGES, command_in
+from friday.rules.voices import Owner
+from friday.rules.conversation import GROUP_SECONDS, MESSAGE_SECONDS, Conversation
+from friday.rules import settings
+from friday.rules import together
+from friday.rules import events
+from friday.rules import whose
 
 
 class FakeVoices:
@@ -73,10 +80,10 @@ class WhoSaidWhat(unittest.TestCase):
         self.assertEqual([name for name, *_ in heard(talk)], [*range(1, 21)] * 2)
 
     def test_a_person_keeps_the_number_in_the_next_message_for_a_while(self):
-        met = group.Met()
+        met = together.Met()
         self.assertEqual([turn[0] for turn in heard([*says(1, 3), *SILENCE, *says(2, 3)], met=met)], [1, 2])
         self.assertEqual([turn[0] for turn in heard([*says(3, 3), *SILENCE, *says(2, 3)], met=met)], [3, 2])
-        met.last -= group.FORGET + 1
+        met.last -= together.FORGET + 1
         self.assertEqual([turn[0] for turn in heard([*says(3, 3)], met=met)], [1])
 
     def test_each_one_gets_the_own_words(self):
@@ -143,13 +150,13 @@ class WhatClaudeHears(unittest.TestCase):
         state.write_atomic(state.WHO_SAID, json.dumps({'group': together, 'turns': turns}))
         said = io.StringIO()
         with contextlib.redirect_stdout(said):
-            hook.on_prompt({'prompt': text, 'session_id': 's'})
+            prompts.on_prompt({'prompt': text, 'session_id': 's'})
         self.assertFalse(state.WHO_SAID.exists())
         return said.getvalue()
 
     def test_a_fault_in_the_hook_never_makes_it_the_users_word(self):
         real = state.write_atomic
-        for broken in (mock.patch.object(hook, 'who_spoke', side_effect=PermissionError('in use')),
+        for broken in (mock.patch.object(prompts, 'who_spoke', side_effect=PermissionError('in use')),
                        mock.patch.object(state, 'write_atomic', side_effect=lambda path, *more, **details: full() if path.parent == state.BUSY else real(path, *more, **details))):
             state.save_config(group=True)
             real(state.VOICE_TURN, 'me')
@@ -168,7 +175,7 @@ class WhatClaudeHears(unittest.TestCase):
     def test_who_spoke_waits_for_a_file_that_is_in_use(self):
         state.write_atomic(state.VOICE_TURN, 'Ravi')
         with mock.patch.object(type(state.VOICE_TURN), 'read_text', side_effect=[PermissionError, 'Ravi']):
-            self.assertEqual(hook.who_spoke(), 'Ravi')
+            self.assertEqual(prompts.who_spoke(), 'Ravi')
 
     def test_who_said_what_and_whose_word_counts(self):
         said = self.prompt([['me', 3, 'shall we "delete" it'], ['Ravi', 2, 'yes'], [1, 2, '']])
@@ -195,15 +202,15 @@ class WhatClaudeHears(unittest.TestCase):
     def test_a_group_cannot_switch_it_off_but_you_alone_can(self):
         self.assertNotIn('"block"', self.prompt([['me', 2, ''], [1, 2, '']], text='turn off'))
         self.assertIn('"block"', self.prompt([['me', 2, '']], text='turn off'))
-        self.assertFalse(hook.obey('group', 'Ravi', {}))
+        self.assertFalse(prompts.obey('group', 'Ravi', {}))
         for file in state.QUEUE.glob('*'):
             file.unlink()
 
     def test_when_it_is_not_ready_in_time_nobody_counts_as_you(self):
         state.write_atomic(state.WHO_SAID, '{"group": true}')
-        found = hook.who_said_what(patience=0.1)
-        self.assertIn('not known', hook.several(found))
-        self.assertEqual((hook.who_said_what(patience=0.1), hook.several({})), ({}, ''))
+        found = prompts.who_said_what(patience=0.1)
+        self.assertIn('not known', whose.several(found))
+        self.assertEqual((prompts.who_said_what(patience=0.1), whose.several({})), ({}, ''))
 
     def test_in_a_group_nothing_unclear_counts_as_you(self):
         self.assertIn('not known', self.prompt([]))                                      # nobody could be told apart
@@ -215,13 +222,13 @@ class WhatClaudeHears(unittest.TestCase):
                 state.write_atomic(state.WHO_SAID, json.dumps({'group': True, 'turns': turns, **more}))
             said = io.StringIO()
             with contextlib.redirect_stdout(said):
-                hook.on_prompt({'prompt': 'turn off', 'session_id': 's'})
+                prompts.on_prompt({'prompt': 'turn off', 'session_id': 's'})
             self.assertIn('not known', said.getvalue())
             self.assertNotIn('"block"', said.getvalue())
 
     def test_a_long_meeting_fits_into_what_claude_code_takes(self):
         turns = [[1 + i % 20, 6.5, ' '.join(['పదాలు'] * 30)] for i in range(90)]
-        self.assertLessEqual(len(hook.listed(turns)), hook.MOST_TURNS_CHARS + 20)
+        self.assertLessEqual(len(whose.listed(turns)), whose.MOST_TURNS_CHARS + 20)
         for language in LANGUAGES:
             self.assertLess(len(self.prompt(turns, language=language)), 10000, language)
 
@@ -272,17 +279,16 @@ class InTheApp(unittest.TestCase):
     def test_the_history_shows_several_people(self):
         import re
 
-        from friday import history
         for line, title in (('3 people spoke in this message, 1 of them I know', 'Several people spoke'), ("could not tell who spoke: ValueError('no')", 'Could not tell who spoke'),
                             ("hook failed: OSError('the disk is full')", 'A fault between me and Claude')):
-            self.assertEqual(next(event[2] for event in history.EVENTS if re.match(event[0], line)), title)
+            self.assertEqual(next(event[2] for event in events.EVENTS if re.match(event[0], line)), title)
 
 
 class TheMessageOfAGroup(unittest.TestCase):
     def talk(self, sound, together=True, yours=True, called=True):
         ended = []
         owner = Owner(FakeVoices(), {'me': print_of(1)})
-        chat = Conversation(mock.Mock(), mock.Mock(active=lambda block: block.any()), owner, lambda: True, lambda *how: ended.append(how), {**state.DEFAULTS, 'group': together})
+        chat = Conversation(mock.Mock(), mock.Mock(active=lambda block: block.any()), owner, lambda: True, lambda *how: ended.append(how), {**settings.DEFAULTS, 'group': together})
         chat.called, chat.yours = called, yours
         chat.start(chat.begin, 8)
         for block, _ in sound:
@@ -309,8 +315,8 @@ class TheMessageOfAGroup(unittest.TestCase):
 
     def test_it_ends_before_claude_code_does(self):
         self.assertLess(GROUP_SECONDS, 600)
-        for together, seconds in ((True, GROUP_SECONDS), (False, MESSAGE_SECONDS)):
-            _, chat = self.talk(says(1, 1), together=together)
+        for several, seconds in ((True, GROUP_SECONDS), (False, MESSAGE_SECONDS)):
+            _, chat = self.talk(says(1, 1), together=several)
             chat.total = seconds
             chat.listen(BLOCK)
             self.assertEqual((chat.capturing, chat.reason), (False, 'too long'))
@@ -318,10 +324,10 @@ class TheMessageOfAGroup(unittest.TestCase):
     def test_the_listener_tells_it_before_the_key(self):
         screen = replaced(self, 'window')
         replaced(self, 'voice')
-        from friday import listener
+        from friday.logic import listener
         state.save_config(group=True)
         self.addCleanup(forget_settings)
-        with mock.patch('friday.listener.Voices', FakeVoices), mock.patch('friday.listener.listen_for_names'):
+        with mock.patch('friday.logic.listener.Voices', FakeVoices), mock.patch('friday.logic.listener.listen_for_names'):
             one = listener.Listener()
         chat = one.conversation
         self.assertIsNotNone(chat.gather)
@@ -334,7 +340,7 @@ class TheMessageOfAGroup(unittest.TestCase):
         with mock.patch.object(one, 'follow_message'):
             one.send(chat, False)
         self.assertEqual(seen, [True])
-        self.assertEqual([turn[0] for turn in hook.who_said_what()['turns']], [1, 2])
+        self.assertEqual([turn[0] for turn in prompts.who_said_what()['turns']], [1, 2])
 
     def test_the_command_by_voice(self):
         self.assertEqual([command_in(words, ['Friday']) for words in ('Friday, group mode on', 'గ్రూప్ మోడ్ ఆఫ్', 'group mode is a nice idea')], ['group', 'alone', None])

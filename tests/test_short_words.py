@@ -5,14 +5,18 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK   # it also gives every test an empty FRIDAY_HOME, before Friday is loaded
 
-from friday import listener, sending, state, voice
-from friday.speaker import WORD_AFTER_CALL, WORD_ALONE, Owner
-from friday.wake import RATE, Conversation, Speech, Spoken
+from friday.logic import listener, sending
+from friday.outside import state, voice
+from friday.rules.voices import WORD_AFTER_CALL, WORD_ALONE, Owner
+from friday.outside.wake import Speech
+from friday.rules.conversation import Conversation, Spoken
+from friday.rules.sound import RATE
+from friday.rules import settings
 
 
 def spoken(words):
     """A real voice, from the small one on this computer."""
-    sound = np.concatenate(list(voice.synthesize(words, {**state.DEFAULTS, 'language': 'english', 'local_voice': True})))
+    sound = np.concatenate(list(voice.synthesize(words, {**settings.DEFAULTS, 'language': 'english', 'local_voice': True})))
     sound = np.interp(np.arange(0, len(sound), voice.SPEECH_RATE / RATE), np.arange(len(sound)), sound).astype(np.float32)
     loud = np.flatnonzero(np.abs(sound) > 0.02 * np.abs(sound).max())
     return sound[loud[0]:loud[-1] + 1] / np.abs(sound).max() * 0.3
@@ -21,7 +25,7 @@ def spoken(words):
 class ShortWords(unittest.TestCase):
     def say(self, sound):
         ended = []
-        chat = Conversation(mock.Mock(), Speech(), Owner(mock.Mock(describe=lambda _: np.array([1.0, 0.0])), {'me': np.array([[1.0, 0.0]])}), lambda: True, lambda *how: ended.append(how), state.DEFAULTS)
+        chat = Conversation(mock.Mock(), Speech(), Owner(mock.Mock(describe=lambda _: np.array([1.0, 0.0])), {'me': np.array([[1.0, 0.0]])}), lambda: True, lambda *how: ended.append(how), settings.DEFAULTS)
         chat.start(chat.begin, 8)
         sound = np.concatenate([np.zeros(RATE), sound, np.zeros(5 * RATE)]).astype(np.float32)
         for i in range(0, len(sound) - BLOCK.size + 1, BLOCK.size):
@@ -90,7 +94,7 @@ class TurningOff(unittest.TestCase):
         it = listener.Listener.__new__(listener.Listener)
         chat = mock.Mock(called=called, yours=yours, call_voice=0.5, only_the_name=False, owner=mock.Mock(best=0.2, seconds=seconds), said=np.zeros(RATE // 2))
         chat.called_again.return_value = False
-        it.conversation, it.private, it.missed, it.recorded, it.config = chat, False, [], True, dict(state.DEFAULTS)
+        it.conversation, it.private, it.missed, it.recorded, it.config = chat, False, [], True, dict(settings.DEFAULTS)
         it.records_by_now, it.details, it.asked_meanwhile = lambda: True, lambda: '', lambda: False
         it.target, it.refused = self.window.claude_window.return_value, mock.Mock()
         it.transcriber = mock.Mock(text=mock.Mock(side_effect=text) if isinstance(text, Exception) else mock.Mock(return_value=text))

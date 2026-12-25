@@ -18,12 +18,16 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_friday
 import test_rules
-from friday import box, cli, extras, hook, memory, reminders, small_talk, sorting, state, style, telling
-from friday.languages import change_to
+from friday.rules import settings
+from friday.logic import prompts
+from friday.logic import extras, memory, reminders, small_talk, sorting, style, telling
+from friday.outside import box, small_claude, state
+from friday.ui import cli
+from friday.rules.languages import change_to
 from test_memory import answer as claude_answers
 from test_memory import clean as clean_memory
 
-PROGRAM, REAL_CLAUDE = Path(sys.executable), small_talk.claude
+PROGRAM, REAL_CLAUDE = Path(sys.executable), small_claude.claude
 
 
 def clean(test):
@@ -31,7 +35,7 @@ def clean(test):
     test.addCleanup(lambda: [state.remove(file) for file in (sorting.FILE, reminders.FILE, state.ON_IT, state.SEND_NOW, *small_talk.FOLDER.glob('*'))])
     for file in (sorting.FILE, reminders.FILE, state.ON_IT, state.SEND_NOW, *small_talk.FOLDER.glob('*')):
         state.remove(file)
-    for patch in (mock.patch.object(small_talk, 'claude', return_value=PROGRAM), mock.patch.object(small_talk, 'LINGER', 0.15), mock.patch.object(state, 'is_running', return_value=True),
+    for patch in (mock.patch.object(small_claude, 'claude', return_value=PROGRAM), mock.patch.object(small_talk, 'LINGER', 0.15), mock.patch.object(state, 'is_running', return_value=True),
                   mock.patch.object(box, 'clean_up')):
         patch.start()
         test.addCleanup(patch.stop)
@@ -45,7 +49,7 @@ def say(said, reply, who='me', window='one', delay=0.0, looked=''):
     """You say something, and the small Claude would answer `reply` (or raises it). Returns what the hook printed; the program runs in a thread instead of a process."""
     asked, running = [], []
 
-    def ask(_program, rules, text, _seconds, tools=''):
+    def ask(_program, rules, text, _seconds, _folder, tools=''):
         asked.append((rules, text, tools))
         time.sleep(delay)
         if isinstance(reply, Exception):
@@ -62,8 +66,8 @@ def say(said, reply, who='me', window='one', delay=0.0, looked=''):
     if who is not None:
         state.write_atomic(state.VOICE_TURN, who)
     out = io.StringIO()
-    with mock.patch.object(small_talk, '_ask', ask), mock.patch('subprocess.Popen', start), contextlib.redirect_stdout(out):
-        hook.on_prompt({'prompt': said, 'session_id': window, 'cwd': 'C:/x/shop'})
+    with mock.patch.object(small_claude, 'ask', ask), mock.patch('subprocess.Popen', start), contextlib.redirect_stdout(out):
+        prompts.on_prompt({'prompt': said, 'session_id': window, 'cwd': 'C:/x/shop'})
     for one in running:
         one.join(10)
     say.asked = asked
@@ -155,12 +159,12 @@ class SmallTalk(unittest.TestCase):
         state.save_config(speak_replies='never')
         say('tell me a joke', 'TALK\n🔊 Hi')
         self.assertEqual(say.asked, [])
-        with mock.patch.object(small_talk, 'claude', return_value=None):
+        with mock.patch.object(small_claude, 'claude', return_value=None):
             state.save_config(speak_replies='voice')
             self.assertIn('voice assistant', say('tell me a joke', 'TALK\n🔊 Hi'))
 
     def beside(self, said, reply, **more):
-        with mock.patch.object(hook, 'who_said_what', return_value={'group': False, 'unsure': False, 'turns': [['me', 3.0, ''], [1, 2.0, '']]}):
+        with mock.patch.object(prompts, 'who_said_what', return_value={'group': False, 'unsure': False, 'turns': [['me', 3.0, ''], [1, 2.0, '']]}):
             return say(said, reply, **more)
 
     def test_with_somebody_near_you_a_joke_is_still_answered_but_nothing_personal_comes_up_or_is_kept(self):
@@ -175,7 +179,7 @@ class SmallTalk(unittest.TestCase):
             self.assertNotIn(private, say.asked[0][1])
         self.assertEqual({file: file.read_bytes() for file in kept}, kept)
         self.assertNotIn('joke', small_talk.RECENT.read_text(encoding='utf-8'))
-        self.assertEqual(state.load_config()['language'], state.DEFAULTS['language'])
+        self.assertEqual(state.load_config()['language'], settings.DEFAULTS['language'])
 
     def test_with_somebody_near_you_harmless_wishes_and_work_go_as_always(self):
         self.beside('a bit slower', 'TALK\n🔊 Sure.\n📝 do: slower')
@@ -446,7 +450,7 @@ class TheRealProgram(unittest.TestCase):
         """`code` stands for Claude's program."""
         start = subprocess.Popen
         with mock.patch('subprocess.Popen', lambda command, **more: start([sys.executable, '-X', 'utf8', '-c', code], **more)):
-            return ''.join(small_talk._ask('claude.exe', 'rules', 'a question', seconds))
+            return ''.join(small_claude.ask('claude.exe', 'rules', 'a question', seconds, small_talk.FOLDER))
 
     def test_the_answer_comes_in_pieces(self):
         code = ('import json, sys\nassert sys.stdin.read() == "a question"\nprint("noise")\n'
@@ -462,7 +466,7 @@ class TheRealProgram(unittest.TestCase):
 
     def test_it_does_not_take_itself_for_a_part_of_your_window(self):
         with mock.patch.dict(os.environ, {'CLAUDECODE': '1', 'CLAUDE_CODE_SESSION_ID': 'x', 'CLAUDE_CODE_ENTRYPOINT': 'cli', 'CLAUDE_CONFIG_DIR': 'C:/mine', 'CLAUDE_CODE_OAUTH_TOKEN': 'k'}):
-            env = small_talk._environment()
+            env = small_claude.environment()
         self.assertLessEqual({'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN'}, set(env))
         self.assertFalse({'CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT'} & set(env))
 
@@ -475,7 +479,7 @@ class PlugBoard(unittest.TestCase):
         really = extras.importlib.import_module
         for gone in extras.EXTRAS:
             def load(name, gone=gone):
-                if name == f'friday.{gone}':
+                if name == f'friday.logic.{gone}':
                     raise ModuleNotFoundError(name=name)
                 return really(name)
             for file in state.QUEUE.glob('*'):
@@ -494,11 +498,11 @@ class PlugBoard(unittest.TestCase):
             with self.subTest(gone), tempfile.TemporaryDirectory() as folder:
                 shutil.copytree(state.ROOT / 'friday', Path(folder, 'friday'), ignore=shutil.ignore_patterns('__pycache__', '*.js', '*.css', '*.woff2'))
                 if gone:
-                    Path(folder, 'friday', f'{gone}.py').unlink()
-                code = ('import sys, json, os\nfrom unittest import mock\nfrom friday import app, hook, reminders, state\nstate.write_atomic(state.VOICE_TURN, "me")\n'
-                        'hook.on_prompt({"prompt": "let us use blue", "session_id": "a", "cwd": "C:/x/shop"})\n'
-                        'hook.on_stop({"session_id": "a", "cwd": "C:/x/shop", "last_assistant_message": "Fine.\\n📝 remember: likes blue\\n🔊 Done!"})\n'
-                        'print([file.read_text(encoding="utf-8") for file in state.QUEUE.glob("*")], len(app.picture()), app.Asked(None).finished("today"))\nprint(state.LOG.read_text(encoding="utf-8") if state.LOG.exists() else "")\n')
+                    Path(folder, 'friday', 'logic', f'{gone}.py').unlink()
+                code = ('import sys, json, os\nfrom unittest import mock\nfrom friday.logic import channel, desk, prompts, reminders\nfrom friday.ui import app\nfrom friday.outside import state\nstate.write_atomic(state.VOICE_TURN, "me")\n'
+                        'channel.told_to(print)\nprompts.on_prompt({"prompt": "let us use blue", "session_id": "a", "cwd": "C:/x/shop"})\n'
+                        'prompts.on_stop({"session_id": "a", "cwd": "C:/x/shop", "last_assistant_message": "Fine.\\n📝 remember: likes blue\\n🔊 Done!"})\n'
+                        'print([file.read_text(encoding="utf-8") for file in state.QUEUE.glob("*")], len(desk.picture()), app.Asked(None).finished("today"))\nprint(state.LOG.read_text(encoding="utf-8") if state.LOG.exists() else "")\n')
                 done = subprocess.run([sys.executable, '-X', 'utf8', '-c', code], cwd=folder, capture_output=True, encoding='utf-8', env={**os.environ, 'FRIDAY_HOME': str(Path(folder, 'home'))})
                 self.assertEqual((done.returncode, 'voice assistant' in done.stdout, 'Done!' in done.stdout, 'failed' in done.stdout), (0, True, True, False), done.stderr[-600:] + done.stdout[-600:])
 
@@ -551,7 +555,7 @@ class AskedAloud(unittest.TestCase):
             file.write_bytes(b'x') if ready else state.remove(file)
             self.addCleanup(state.remove, file)
         data = {'session_id': 'asks', 'tool_name': 'Bash', 'tool_input': {'command': 'x'}, 'cwd': 'C:/x'}
-        turn = hook.turn_file(data)
+        turn = prompts.turn_file(data)
         state.write_atomic(turn, '{}') if spoken else state.remove(turn)
         self.addCleanup(state.remove, turn)
         self.addCleanup(state.remove, state.session_file(state.ASKING, data))
@@ -561,9 +565,9 @@ class AskedAloud(unittest.TestCase):
             asked.append(said)
             if reply and 'reply' in said:
                 state.write_atomic(state.ANSWERS / said['reply'], reply)
-        with (mock.patch('friday.permission.question_for', return_value=question), mock.patch('friday.window.claude_above', return_value=1), mock.patch.object(state, 'queue_speech', queue),
-              mock.patch.object(hook, 'ANSWER_SECONDS', 0.3), contextlib.redirect_stdout(out)):
-            hook.on_ask(data)
+        with (mock.patch('friday.rules.permission.question_for', return_value=question), mock.patch('friday.outside.window.claude_above', return_value=1), mock.patch.object(state, 'queue_speech', queue),
+              mock.patch.object(prompts, 'ANSWER_SECONDS', 0.3), contextlib.redirect_stdout(out)):
+            prompts.on_ask(data)
         return out.getvalue(), asked, state.question_kind(state.session_file(state.ASKING, data))
 
     def test_yes_and_no(self):
@@ -598,7 +602,7 @@ class LateVoice(unittest.TestCase):
         state.write_atomic(state.VOICE_LOST, '')
         state.save_config(speak_replies='always')
         self.assertNotIn('likes trains', say('what do I like', 'WORK', who=None))
-        os.utime(state.VOICE_LOST, (time.time() - hook.LOST_SECONDS - 1,) * 2)
+        os.utime(state.VOICE_LOST, (time.time() - prompts.LOST_SECONDS - 1,) * 2)
         self.assertIn('likes trains', say('what do I like', 'WORK', who=None))
 
     def test_a_note_does_not_count_when_the_conversation_cannot_be_read(self):
@@ -611,7 +615,7 @@ class LateVoice(unittest.TestCase):
         self.assertEqual(memory.lately(1)[0]['answer'], 'All good. Bye!')
 
     def test_words_that_turn_a_sentence_around(self):
-        from friday import heard
+        from friday.logic import heard
         for wrong, right in (('do not push', 'push'), ('push', 'never do push'), ('a b c d e f', 'x')):
             self.assertFalse(heard.remember(wrong, right))
         self.assertTrue(heard.remember('clode code', 'Claude Code'))

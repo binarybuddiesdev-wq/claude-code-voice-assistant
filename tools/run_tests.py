@@ -16,7 +16,7 @@ FOLDER, PROGRAM = ROOT / 'tests', ROOT / 'friday'
 # The least per cent of its lines that the tests must run: for the whole program, and for the parts that decide who may do what, or keep what is yours.
 # They only say that a line ran, not that it is right. Raise a number when it has become better, never lower one to get through.
 # They stand one or two below what was measured on 24 December 2026, because GitHub's computers have no microphone.
-LEAST = {'all': 77, 'permission': 98, 'group': 96, 'backup': 96, 'recording': 93, 'state': 89, 'answers': 87, 'sending': 86, 'hook': 88, 'memory': 96, 'notes': 93, 'private': 98, 'small_talk': 96, 'sorting': 98, 'telling': 94, 'words': 98, 'extras': 95, 'box': 69, 'speaker': 83, 'listener': 81, 'learning': 85, 'teaching': 68, 'upkeep': 70, 'checkup': 85, 'window': 75, 'cli': 65, 'updating': 84, 'swap': 82, 'talk_key': 90, 'own_commands': 95, 'how_far': 95, 'morning': 95, 'projects': 85, 'report': 90}
+LEAST = {'all': 77, 'permission': 98, 'group': 96, 'backup': 96, 'recording': 93, 'state': 89, 'answers': 87, 'sending': 86, 'hook': 88, 'prompts': 95, 'voices': 90, 'whose': 98, 'together': 97, 'conversation': 94, 'matching': 94, 'disk': 95, 'spoken': 97, 'when': 95, 'settings': 95, 'versions': 97, 'choices': 80, 'small_claude': 95, 'memory': 96, 'notes': 93, 'private': 98, 'small_talk': 96, 'sorting': 98, 'telling': 94, 'words': 98, 'extras': 95, 'box': 69, 'speaker': 83, 'listener': 81, 'learning': 85, 'teaching': 68, 'upkeep': 70, 'checkup': 85, 'window': 75, 'cli': 65, 'updating': 84, 'swap': 82, 'talk_key': 90, 'own_commands': 95, 'how_far': 95, 'morning': 95, 'projects': 85, 'report': 90}
 
 
 def one_group(names, result):
@@ -42,7 +42,7 @@ class Result(unittest.TextTestResult):
     """Each test begins without the marks of a message that another one left. Which tests share a program changes with every new one, so a leftover failed only now and then, and only on GitHub."""
 
     def startTest(self, test):
-        if state := sys.modules.get('friday.state'):
+        if state := sys.modules.get('friday.outside.state'):
             for mark in (state.VOICE_LOST, state.VOICE_TURN, state.WHO_SAID, state.SEND_NOW):
                 state.remove(mark)
         super().startTest(test)
@@ -66,7 +66,7 @@ def lines_of(file):
 
 def shares(seen):
     """Per cent of the lines that ran, for each program file and for 'all'."""
-    lines = {file.stem: lines_of(file) for file in PROGRAM.glob('*.py')}
+    lines = {file.stem: lines_of(file) for file in PROGRAM.rglob('*.py') if file.stem != '__init__'}
     ran = {name: {number for part, number in seen if part == name} & every for name, every in lines.items()}
     share = {name: 100 * len(ran[name]) / len(every) for name, every in lines.items() if every}
     return {**share, 'all': 100 * sum(map(len, ran.values())) / sum(map(len, lines.values()))}

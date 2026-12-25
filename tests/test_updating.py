@@ -14,15 +14,20 @@ from unittest import mock
 from cryptography.hazmat.primitives import serialization
 from test_commands import clean, told
 
-from friday import app, cli, fetch, history, state, swap, updating, upkeep
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
+from friday.logic import history, updating, upkeep  # noqa: E402
+from friday.logic.channel import Refused  # noqa: E402
+from friday.outside import programs, fetch, state, swap  # noqa: E402
+from friday.ui import app, cli  # noqa: E402
+from friday.rules import settings  # noqa: E402
+from friday.rules import versions  # noqa: E402
 import release  # noqa: E402  it is in the folder tools
 
 SECRET, PUBLIC = release.new_key('made up')
 KEY = serialization.load_pem_private_key(SECRET, b'made up')
-FILES = {'friday/state.py': b"VERSION = '9.1 beta'\n", 'friday/run.py': b'new', 'friday/swap.py': b'new', 'friday/updating.py': b'new', 'friday/update.pub': PUBLIC.encode(), 'requirements.txt': b'one==1\n', 'models/a.onnx': b'model',
+FILES = {'friday/outside/state.py': b"VERSION = '9.1 beta'\n", 'friday/run.py': b'new', 'friday/outside/swap.py': b'new', 'friday/logic/updating.py': b'new', 'friday/update.pub': PUBLIC.encode(), 'requirements.txt': b'one==1\n', 'models/a.onnx': b'model',
          'CHANGELOG.md': b'# Changes\n\n## After it\n\n- **Not this.** x\n\n## 9.1 beta, today: words\n\n- **Quicker.** More words.\n- **Safer:** words\n- no\n\n## 9.0 beta, before\n\n- **Old.** x\n'}
 
 
@@ -42,7 +47,7 @@ class Folder(unittest.TestCase):
             patch = mock.patch.object(where, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        self.write({'friday/state.py': b'old', 'friday/run.py': b'old', 'friday/left.py': b'old', 'friday/update.pub': PUBLIC.encode(), 'requirements.txt': b'one==1\r\n', 'models/a.onnx': b'model', 'mine.txt': b'mine', '.env': b'mine'})
+        self.write({'friday/outside/state.py': b'old', 'friday/run.py': b'old', 'friday/left.py': b'old', 'friday/update.pub': PUBLIC.encode(), 'requirements.txt': b'one==1\r\n', 'models/a.onnx': b'model', 'mine.txt': b'mine', '.env': b'mine'})
         self.before = self.all()
 
     def found(self, place):
@@ -82,9 +87,9 @@ class OnlyTheOriginal(unittest.TestCase):
 
     def test_versions_are_compared_by_their_numbers(self):
         rising = ['0.9 beta', '0.9.1 beta', '0.9.10 beta', '0.10 beta', '1.0 beta', '1.0', '1.0.1']
-        self.assertEqual(sorted(rising, key=updating.number), rising)
+        self.assertEqual(sorted(rising, key=versions.number), rising)
         for wrong in ('', '1', '1.0 gamma', '1.0\n', '٣.0', '1.0 beta beta', '1.1111', None, 1.0, ['1.0'], '../1.0'):
-            self.assertFalse(updating.number(wrong), wrong)
+            self.assertFalse(versions.number(wrong), wrong)
             self.assertFalse(updating.is_newer(wrong), wrong)
 
     def test_a_list_that_is_not_signed_by_the_makers_is_refused(self):
@@ -102,7 +107,7 @@ class OnlyTheOriginal(unittest.TestCase):
 
     def test_an_older_or_equal_version_is_never_taken(self):
         for version in ('0.1', state.VERSION):
-            self.online = offer(**{'friday/state.py': f"VERSION = '{version}'\n".encode(), 'CHANGELOG.md': f'## {version}, x\n'.encode()})
+            self.online = offer(**{'friday/outside/state.py': f"VERSION = '{version}'\n".encode(), 'CHANGELOG.md': f'## {version}, x\n'.encode()})
             self.assertIn('newest version', told(updating.update))
             self.assertEqual(self.all(), self.before)
             self.assertNotIn('news', updating.known())
@@ -116,9 +121,9 @@ class OnlyTheOriginal(unittest.TestCase):
 
     def test_a_place_outside_of_the_program_is_refused(self):
         for name in ('../x', '/x', 'C:/x', 'C:x', 'a\\b', 'friday/../../x', 'x.', 'x ', 'friday/con', 'NUL.txt', 'a//b', '', 'venv/x', 'VENV/x', '.git/config', '.update/swap.py', '.claude/settings.json', '.claude/settings.local.json', 'x:y', 'x\n', 'é'):
-            self.assertFalse(updating.inside(name), name)
+            self.assertFalse(versions.inside(name), name)
         for name in subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True, encoding='utf-8').stdout.splitlines():   # noqa: S607  git has no fixed place
-            self.assertTrue(updating.inside(name), name)
+            self.assertTrue(versions.inside(name), name)
         self.online = offer(**{'../x': b'x'})
         self.refused('do not understand')
 
@@ -272,7 +277,7 @@ class TheExchange(unittest.TestCase):
 
     def test_an_exchange_that_was_cut_off_is_put_right_by_the_next_start(self):
         """The real run.py starts the real swap.py, as after a power cut."""
-        run, program = (ROOT / 'friday' / 'run.py').read_bytes(), (ROOT / 'friday' / 'swap.py').read_bytes()
+        run, program = (ROOT / 'friday' / 'run.py').read_bytes(), (ROOT / 'friday' / 'outside' / 'swap.py').read_bytes()
         self.write({'friday/run.py': run})
         self.before = self.all()
         self.online = offer(**{'friday/run.py': run})
@@ -299,12 +304,12 @@ class TheExchange(unittest.TestCase):
 
     def test_newer_libraries_are_checked_by_their_fingerprints_and_a_failure_changes_nothing(self):
         self.online = offer(**{'requirements.txt': b'two==2\n'})
-        with mock.patch.object(updating.subprocess, 'run', return_value=mock.Mock(returncode=0)) as run:
+        with mock.patch.object(programs.subprocess, 'run', return_value=mock.Mock(returncode=0)) as run:
             self.job()
         venv, pip = (call.args[0] for call in run.call_args_list)
         self.assertEqual(Path(venv[0]).parent, Path(sys._base_executable).parent)
         self.assertIn('--require-hashes', pip)
-        with mock.patch.object(updating.subprocess, 'run', return_value=mock.Mock(returncode=1)), self.assertRaisesRegex(updating.Wrong, 'libraries'):
+        with mock.patch.object(programs.subprocess, 'run', return_value=mock.Mock(returncode=1)), self.assertRaisesRegex(updating.Wrong, 'libraries'):
             self.job()
         self.assertEqual(self.all(), self.before)
 
@@ -324,8 +329,8 @@ class TheLastStep(unittest.TestCase):
     setUp, found, load, write, all, refused = Folder.setUp, Folder.found, Folder.load, Folder.write, Folder.all, Folder.refused
 
     def begun(self, **more):
-        self.write({'friday/swap.py': b'swap'})
-        with mock.patch.object(updating.subprocess, 'Popen') as begins, mock.patch('friday.upkeep.off', **more) as off:
+        self.write({'friday/outside/swap.py': b'swap'})
+        with mock.patch.object(programs.subprocess, 'Popen') as begins, mock.patch('friday.logic.upkeep.off', **more) as off:
             said = told(updating.update, True)
         return begins, off, said
 
@@ -339,7 +344,7 @@ class TheLastStep(unittest.TestCase):
         self.assertTrue(json.loads((self.root / '.update' / 'job.json').read_text(encoding='utf-8'))['window'])
         self.assertFalse(state.ON_AFTER.exists())
         state.CLOSE.unlink()
-        begins, _, said = self.begun(side_effect=SystemExit('has not stopped'))
+        begins, _, said = self.begun(side_effect=Refused('has not stopped'))
         begins.assert_not_called()
         self.assertFalse(state.CLOSE.exists())
 
@@ -356,7 +361,7 @@ class TheLastStep(unittest.TestCase):
         with mock.patch.object(state, 'is_running', return_value=True):
             self.begun(side_effect=lambda **_: state.ON_AFTER.unlink())   # as every way of turning off does
             self.assertFalse(state.ON_AFTER.exists())
-            self.begun(side_effect=SystemExit('has not stopped'))
+            self.begun(side_effect=Refused('has not stopped'))
             self.assertFalse(state.ON_AFTER.exists())
 
     def test_two_at_once_are_not_possible(self):
@@ -386,7 +391,7 @@ class LookingForOne(unittest.TestCase):
             self.assertEqual(updating.known(), {'possible': True, 'git': False}, text)
 
     def test_nobody_is_asked_without_your_yes_and_then_once_a_day(self):
-        self.assertFalse(state.DEFAULTS['update_check'])
+        self.assertFalse(settings.DEFAULTS['update_check'])
         yes = {'update_check': True}
         self.assertFalse(updating.due({'update_check': False}))
         self.assertTrue(updating.due(yes))

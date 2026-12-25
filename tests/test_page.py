@@ -9,7 +9,9 @@ from unittest import mock
 
 from test_friday import BLOCK   # noqa: F401  it gives every test an empty FRIDAY_HOME, before the assistant is loaded
 
-from friday import app, state
+from friday.outside import state
+from friday.logic import desk
+from friday.ui import app
 
 UI = Path(__file__).resolve().parent.parent / 'friday' / 'ui'
 BAD = '<b id=planted>" onplanted="1" \'${1}`&'
@@ -27,7 +29,7 @@ for (const [name, update] of Object.entries({ready: {possible: true, version: BA
 P.talk_key = ''; made['key none'] = PAGES.listening(); P.talk_key = 'F9'; choosing = true; made['key choosing'] = PAGES.listening(); choosing = false; P.key_taken = true; made['key taken'] = PAGES.listening(); P.by_key = false; made['key off'] = PAGES.listening();
 made.keys = [{ctrlKey: 1, altKey: 1, keyCode: 84}, {keyCode: 120}, {shiftKey: 1, keyCode: 45}, {keyCode: 13}, {metaKey: 1, keyCode: 75}].map(keyName).join(' ');
 P.update = {}; busy = ['update', BAD]; made['update busy'] = PAGES.help(); busy = null;
-for (const kind of ['name', 'me']) { busy = [kind, `After each tone, say "${BAD}" once`]; made['lesson ' + kind] = lesson(kind); }
+for (const kind of ['name', 'me']) { busy = [kind, BAD, {step: kind == 'me' ? 'voice' : 'name', phrase: BAD, good: 1, done: 5, of: 20}]; made['lesson ' + kind] = lesson(kind); }
 console.log(JSON.stringify(made));
 '''
 
@@ -35,7 +37,7 @@ console.log(JSON.stringify(made));
 @unittest.skipUnless(shutil.which('node'), 'Node.js is not here; the assistant itself does not need it')
 class NothingBecomesAPartOfThePage(unittest.TestCase):
     def made(self, change=lambda text: text):
-        picture = {**app.picture(), 'knows_you': True, 'quiet': True, 'also_called': [BAD], 'names': [BAD, 'b'], **dict.fromkeys(('wake_phrase', 'name', 'version', 'quiet_from', 'quiet_until'), BAD),
+        picture = {**desk.picture(), 'knows_you': True, 'quiet': True, 'also_called': [BAD], 'names': [BAD, 'b'], **dict.fromkeys(('wake_phrase', 'name', 'version', 'quiet_from', 'quiet_until'), BAD),
                    **{part: [BAD] for part in ('friends', 'style', 'facts')}, 'heard': [[BAD, BAD]], 'own_commands': [[BAD, BAD]], 'by_key': True, 'talk_key': BAD, 'key_suggested': BAD}
         text = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'window.js')))
         with tempfile.TemporaryDirectory() as folder:

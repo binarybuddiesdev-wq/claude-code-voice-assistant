@@ -1,6 +1,7 @@
 # What a security reviewer has to know about this project
 
 A Windows voice assistant for Claude Code, written in Python. There is no server, no web user and no database. The full review is the skill `friday-security`.
+Four layers in `friday/`: `ui` (looks), `logic` (steps), `rules` (decisions, touches nothing), `outside` (computer and internet).
 
 ## Who attacks
 
@@ -10,11 +11,11 @@ A Windows voice assistant for Claude Code, written in Python. There is no server
 
 ## What must never happen
 
-- Words of somebody else count as the user's, or allow something: `hook.py`, `group.py`, `speaker.py`, `notes.py`.
+- Words of somebody else count as the user's, or allow something: `prompts.py`, `whose.py`, `group.py`, `together.py`, `voices.py`, `notes.py`.
 - Something that was only read becomes a lasting note, or a sentence that allows something comes back to Claude on another day: `notes.py`, `memory.py`, `style.py`, `heard.py`, `diary.py`, `reminders.py`, `private.py`.
 - Words are sent without the user's Enter when the voice was not certain, or land in the wrong window or in a permission question: `sending.py`, `box.py`, `projects.py`. The mark in `handed` makes a message count as the user's own, only for these very words in that conversation.
 - Anything but the user adds a lasting command: `own_commands.py`. A word, name or path gets into the report: `report.py`.
-- A spoken yes does more than the spoken question said: `permission.py`.
+- A spoken yes does more than the spoken question said: `permission.py`, `disk.py`.
 - An error, a missing or damaged file, or a late result ends in "yes", "it was the user", "not private" or "on".
 - A newer version is put in that does not have the signature of the makers, that is older, or that reaches outside the program folder: `updating.py`, `swap.py`. The secret key of `tools/release.py` gets into the project, the log or the output.
 - Names, spoken words or keys get into the log or to an online service.

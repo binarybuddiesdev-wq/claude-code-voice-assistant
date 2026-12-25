@@ -18,4 +18,5 @@ sys.path.insert(0, str(ROOT))
 sys.argv = sys.argv[1:]
 # Before numpy is loaded. Its sums here are small, and shared among all processors they take longer: 48 instead of 27 milliseconds for the end of a sentence, and five times the work.
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
-runpy.run_module('friday.__main__' if sys.argv[0] == 'command' else f'friday.{sys.argv[0]}', run_name='__main__')
+PARTS = {'command': 'friday.__main__', 'app': 'friday.ui.app', 'box': 'friday.outside.box', 'shim': 'friday.outside.shim', **{part: f'friday.logic.{part}' for part in ('listener', 'notes', 'projects', 'small_talk', 'updating')}}
+runpy.run_module(PARTS[sys.argv[0]], run_name='__main__')

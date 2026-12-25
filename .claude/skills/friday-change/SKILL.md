@@ -12,23 +12,24 @@ description: Use when adding or changing anything in the program - a setting, a 
 Set `FRIDAY_HOME` to an empty temporary folder **before** the assistant's code is loaded. Then settings, names, Claude Code's settings, the Start menu and the `friday` command
 are all copies. `friday protect` is the exception.
 
-The hook runs from this folder on every prompt. **While the assistant is on, a mistake in `hook.py`, or in a file that it loads, is live at once.** The rest is loaded with
+The hook runs from this folder on every prompt. **While the assistant is on, a mistake in `hook.py`, `prompts.py` or in a file that it loads, is live at once.** The rest is loaded with
 `friday off` and `friday on`: tell the user first, and turn it on only if it was on before.
 
 ## Where a new thing goes
 
 | New | Places |
 |---|---|
-| Setting | `DEFAULTS` in `state.py`; `SWITCHES` or a command in `cli.py`; `OPTIONS` or `LIMITS` in `state.py` for a choice or a number, `SWITCHES` in `app.py` for a switch; its page in `ui/window.js`; `docs/USAGE.md`. A switch: every place that has to stop when it is off, also in what `hook.py` tells Claude |
-| Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`. Then `docs/USAGE.md`, and `COMMANDS` in `telling.py` if Claude should offer it |
-| Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `hook.py` |
+| Setting | `DEFAULTS` in `rules/settings.py`, there also `OPTIONS` or `LIMITS` for a choice or a number; `SWITCHES` or a function in `logic/choices.py`; its word in `ui/cli.py`, its page in `ui/window.js`; `docs/USAGE.md`. A switch: every place that has to stop when it is off, also in what `prompts.py` tells Claude |
+| Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`: they say what they do with `channel.tell` and refuse with `Refused`, never with `print` or `sys.exit`. Then `docs/USAGE.md`, and `COMMANDS` in `rules/texts.py` if Claude should offer it |
+| Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `prompts.py` |
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
 | Way to start a program, go online, press keys or open the microphone | `friday-security` first, then `DOORS` in `tests/test_rules.py` and the table in that skill |
 | Check of foreign words (a name, a note, an answer that is kept) | Through `words.bare`, `private.says` or `private.permits`, never a search of its own; then a line in `GUARDS` in `tests/test_disguises.py` |
-| Question of the page | A method of `Asked` in `app.py`. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
-| Kind of log line | No words the user said and no names of friends (`state.without_name`). Add it to `EVENTS` in `history.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
+| Question of the page | A method of `Asked` in `logic/desk.py`, or in `ui/app.py` when it is about the window itself. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
+| Kind of log line | No words the user said and no names of friends (`state.without_name`). Add it to `EVENTS` in `rules/events.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
 | Something that adds to the talk with Claude (it knows, notes, learns or answers something) | A file of its own with `plug_...` functions, and its name in `EXTRAS`; the top of `extras.py` describes them. Never import such a part at the top of another file |
-| Program file | `docs/HOW-IT-WORKS.md`. Is it personal data? Then `WANTED` in `backup.py` and `docs/PRIVACY-AND-SECURITY.md` |
+| Limit or decision | `rules`. It gets what it has to know as values; reading that from a file is done by whoever asks |
+| Program file | The right layer (`docs/HOW-IT-WORKS.md`, "Four layers"): how it looks `ui`, in which order `logic`, what is right `rules`, the computer `outside`. A line for it in that guide. Is it personal data? Then `WANTED` in `backup.py` and `docs/PRIVACY-AND-SECURITY.md` |
 
 ## When something goes wrong
 
@@ -66,9 +67,11 @@ Settings, voices, names and notes cannot be made again. For every change of a sa
 2. For a fault: a test that fails because of it. Then the change, then all tests.
 3. Try the real thing: the command in a copy, the page in a browser without a window. The table in `friday-test` says what each part needs, and what only the user can try. Say what you
    could not check.
-4. Thresholds (`speaker.py`, `wake.py`, `turn.py`, `group.py`) are measured, not guessed. Change one only with numbers for both sides: the user kept out, and strangers let in.
+4. Thresholds (`voices.py`, `matching.py`, `conversation.py`, `together.py`, `turn.py`) are measured, not guessed. Change one only with numbers for both sides: the user kept out, and strangers let in.
    Write them beside it. Measure with the sound as the assistant really cuts it, and with other people than those the limit was made from.
    What a model writes or hears needs the real model, too: a test with an ideal text ("turn off") passes while the model writes "ternof".
 5. Guides and `CHANGELOG.md`. Do not commit unless asked; then use `friday-release`.
+
+**A test that replaces something** replaces it where it is used now. After a function has moved, a stand-in at the old place replaces nothing, and the real thing runs: that once opened the real microphone in a test. `test_friday.py` locks it for all tests.
 
 `hook.py` and all it loads: standard library only, and quick. Everything starts with `python -I friday/run.py`. Files are written with `state.write_atomic`.

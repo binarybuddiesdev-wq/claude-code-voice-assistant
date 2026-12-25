@@ -10,7 +10,11 @@ from unittest import mock
 import numpy as np
 from test_friday import BLOCK   # noqa: F401  it gives every test an empty FRIDAY_HOME, before the assistant is loaded
 
-from friday import checkup, claude_settings, cli, speaker, state, upkeep, wake, window
+from friday.logic import checkup, choices, upkeep
+from friday.outside import claude_settings, fetch, programs, speaker, state, wake, window
+from friday.logic.channel import Refused
+from friday.ui import cli, terminal
+from friday.rules import settings
 
 
 def told(work, *details, **more):
@@ -19,7 +23,7 @@ def told(work, *details, **more):
     with contextlib.redirect_stdout(out):
         try:
             work(*details, **more)
-        except SystemExit as end:
+        except (Refused, SystemExit) as end:
             out.write(f'GAVE UP: {end}')
     return out.getvalue()
 
@@ -39,7 +43,7 @@ class OnAndOff(unittest.TestCase):
                       mock.patch.object(upkeep, 'give_space_back')):
             patch.start()
             self.addCleanup(patch.stop)
-        begins = mock.patch.object(upkeep.subprocess, 'Popen')
+        begins = mock.patch.object(programs.subprocess, 'Popen')
         self.begins = begins.start()
         self.addCleanup(begins.stop)
 
@@ -49,10 +53,10 @@ class OnAndOff(unittest.TestCase):
 
     def test_it_says_on_only_when_it_really_hears_you(self):
         np.savez(wake.TEMPLATES, np.ones(3))
-        with mock.patch.object(state, 'is_running', side_effect=[False] + [True] * 9), mock.patch('friday.live.Reader', return_value=mock.Mock(now=lambda: ('waiting', 0, []))):
+        with mock.patch.object(state, 'is_running', side_effect=[False] + [True] * 9), mock.patch('friday.outside.live.Reader', return_value=mock.Mock(now=lambda: ('waiting', 0, []))):
             self.begins.side_effect = lambda *_, **__: state.write_atomic(state.WANTED, '')
             self.assertIn(' is on. Say ', told(upkeep.on))
-        with mock.patch.object(state, 'is_running', return_value=False), mock.patch('friday.live.Reader', return_value=mock.Mock(now=lambda: ('off', 0, []))):
+        with mock.patch.object(state, 'is_running', return_value=False), mock.patch('friday.outside.live.Reader', return_value=mock.Mock(now=lambda: ('off', 0, []))):
             self.assertIn('did not start', told(upkeep.on))
 
     def test_a_second_one_is_never_started(self):
@@ -75,33 +79,33 @@ class OnAndOff(unittest.TestCase):
 
 class SecretsAreTypedByYou(unittest.TestCase):
     def test_neither_a_key_nor_a_password_is_asked_for_where_claude_can_see_it(self):
-        with mock.patch.object(upkeep, '_your_terminal', return_value=False), mock.patch('getpass.getpass') as asked, tempfile.TemporaryDirectory() as folder:
-            self.assertIn('stays private', told(upkeep.sarvam_key))
-            self.assertIn('stays private', told(upkeep.save_backup, folder))
+        with mock.patch.object(terminal, 'is_yours', return_value=False), mock.patch('getpass.getpass') as asked, tempfile.TemporaryDirectory() as folder:
+            self.assertIn('stays private', told(terminal.sarvam_key))
+            self.assertIn('stays private', told(terminal.save_backup, folder))
             self.assertEqual(list(Path(folder).iterdir()), [])
         asked.assert_not_called()
 
     def test_two_different_passwords_or_an_empty_key_change_nothing(self):
-        with mock.patch.object(upkeep, '_your_terminal', return_value=True), tempfile.TemporaryDirectory() as folder, mock.patch('friday.sarvam.save_key') as saved:
+        with mock.patch.object(terminal, 'is_yours', return_value=True), tempfile.TemporaryDirectory() as folder, mock.patch('friday.outside.sarvam.save_key') as saved:
             with mock.patch('getpass.getpass', side_effect=['one password', 'another password']):
-                self.assertIn('not the same', told(upkeep.save_backup, folder))
+                self.assertIn('not the same', told(terminal.save_backup, folder))
             with mock.patch('getpass.getpass', return_value=' '):
-                self.assertIn('Nothing was changed', told(upkeep.sarvam_key))
+                self.assertIn('Nothing was changed', told(terminal.sarvam_key))
             self.assertEqual(list(Path(folder).iterdir()), [])
         saved.assert_not_called()
 
     def test_the_terminal_that_the_app_opened_stays_until_you_have_read_it(self):
         with mock.patch('builtins.input') as waits:
-            self.assertIn('There is no folder', told(upkeep.save_backup, 'Z:/not there', stay=True))
+            self.assertIn('There is no folder', told(terminal.save_backup, 'Z:/not there', stay=True))
             waits.assert_called_once()
 
     def test_a_backup_is_not_put_back_while_the_assistant_uses_these_files(self):
-        with tempfile.TemporaryDirectory() as folder, mock.patch('friday.backup.restore') as restored:
+        with tempfile.TemporaryDirectory() as folder, mock.patch('friday.logic.backup.restore') as restored:
             file = Path(folder, 'x.backup')
-            self.assertIn('There is no file', told(upkeep.restore_backup, str(file)))
+            self.assertIn('There is no file', told(terminal.restore_backup, str(file)))
             file.write_bytes(b'x')
             with mock.patch.object(state, 'is_running', return_value=True):
-                self.assertIn('Turn me off first', told(upkeep.restore_backup, str(file)))
+                self.assertIn('Turn me off first', told(terminal.restore_backup, str(file)))
         restored.assert_not_called()
 
 
@@ -136,9 +140,9 @@ class TheCheck(unittest.TestCase):
                         self.assertEqual(checkup.claude_code()[0], signed_in)
 
     def test_a_voice_service_that_cannot_be_reached(self):
-        with mock.patch.object(checkup.socket, 'create_connection', side_effect=OSError):
+        with mock.patch.object(fetch.socket, 'create_connection', side_effect=OSError):
             self.assertFalse(checkup.speaking()[0])
-        with mock.patch.object(checkup.socket, 'create_connection') as reached:
+        with mock.patch.object(fetch.socket, 'create_connection') as reached:
             self.assertTrue(checkup.speaking()[0])
             self.assertEqual(reached.call_args.args[0], ('speech.platform.bing.com', 443))
 
@@ -158,7 +162,7 @@ class SmallSettings(unittest.TestCase):
 
     def test_what_is_not_possible_changes_nothing(self):
         before = state.load_config()
-        with mock.patch('friday.sarvam.has_key', return_value=False):
+        with mock.patch('friday.outside.sarvam.has_key', return_value=False):
             for work, detail, words in ((cli.set_voice, 'nobody', 'Choose one of'), (cli.set_voice, 'kavitha', 'This voice needs a Sarvam key'), (cli.language, 'klingon', 'Not available'), (cli.silence, 99, 'Choose between'),
                                         (cli.follow_up, 0, 'Choose between'), (cli.quiet, '22:00-22:00', 'Say it like this'), (cli.quiet, '25:00-07:00', 'Say it like this')):
                 self.assertIn('GAVE UP: ' + words, told(work, detail), detail)
@@ -167,7 +171,7 @@ class SmallSettings(unittest.TestCase):
     def test_what_is_possible(self):
         for _ in range(20):
             told(cli.speed, 'faster')
-        self.assertEqual(state.load_config()['speed'], state.LIMITS['speed'][1])
+        self.assertEqual(state.load_config()['speed'], settings.LIMITS['speed'][1])
         told(cli.speed, 'normal')
         told(cli.quiet, '22:00-07:00')
         told(cli.language, 'Hindi')
@@ -176,8 +180,8 @@ class SmallSettings(unittest.TestCase):
 
     def test_a_download_that_fails_switches_nothing_on(self):
         for problem in (ValueError('no room'), None):
-            with mock.patch('friday.stt.ready', return_value=False), mock.patch('friday.stt.download', side_effect=problem), mock.patch.object(claude_settings, 'follow_voice') as changed:
-                self.assertIn('GAVE UP', told(cli.private, 'on'))
+            with mock.patch('friday.outside.stt.ready', return_value=False), mock.patch('friday.outside.stt.download', side_effect=problem), mock.patch.object(claude_settings, 'follow_voice') as changed:
+                self.assertIn('GAVE UP', told(choices.private, True))
             changed.assert_not_called()
             self.assertFalse(state.load_config()['private'])
 

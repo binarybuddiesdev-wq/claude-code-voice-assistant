@@ -21,7 +21,8 @@ OPEN_IT = '''
 import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-from friday import answers, backup, heard, speaker, state, style, tuning, wake
+from friday.logic import answers, backup, heard, style, tuning
+from friday.outside import speaker, state, wake
 count, _ = backup.restore(Path(sys.argv[2]), 'only made-up data')
 people = speaker.load_owner('friends').people
 print(json.dumps({'count': count, 'settings': state.load_config(), 'name': len(wake.load_templates()), 'learned': len(wake.load_learned()), 'names': sorted(wake.saved_names().values()),
