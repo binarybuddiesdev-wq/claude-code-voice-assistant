@@ -273,6 +273,8 @@ def learn_confirmed(new):
     """A message that was not sent, and that you say was yours. 'learned', or why not."""
     if float(new[0] @ _rows(VOICEPRINT)[0]) < CONFIRMED:   # another person, or a television
         return 'too_different'
+    if any(float((prints @ new[0]).max()) >= float((_yours() @ new[0]).max()) for prints in friends().values()):   # a friend's message, pressed by mistake
+        return 'too_different'
     _keep_tone(new)
     return 'learned'
 

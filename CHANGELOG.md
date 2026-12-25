@@ -8,7 +8,7 @@ Measured first: 25 % of the messages since 24 December, noon, were refused, and 
 
 **New**
 - **"That was me" for messages.** When your message was not sent because the assistant was not certain of the voice, the app's Help page shows it for ten minutes. Press the button, and it learns how you sounded. With recordings of 43 people, 98 instead of 32 % of the next messages in that tone
-  then passed (and 1.2 instead of 0.5 % of strangers' messages). It keeps no sound. A voice too different from your first recording is not learned.
+  then passed (and 1.2 instead of 0.5 % of strangers' messages). It keeps no sound. A voice too different from your first recording is not learned, and neither is one that is closer to a friend's. Pressed by mistake? `friday me` learns your voice afresh and forgets the rest.
 
 **Better**
 - **Longer messages are judged as a whole, too.** Of messages between 5 and 12 seconds, 3 to 5 in 100 more of a person's own now pass; strangers' as rarely as before (0.6 %).

@@ -951,6 +951,15 @@ class ThatWasMyMessage(unittest.TestCase):
         self.assertEqual(self.listener.learn_refused(np.array([[0.44, 0.898, 0]] * 2)), 'too_different')
         self.assertEqual(self.speaker.tones_known(), 0)
 
+    def test_a_friends_message_is_never_learned_as_yours(self):
+        friend, sounds = state.FRIENDS / 'Ravi.npy', np.array([[0.6, 0.8, 0]] * 2)
+        state.FRIENDS.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(friend.unlink, missing_ok=True)
+        np.save(friend, np.array([[0.5, 0.866, 0]] * 2))
+        self.assertEqual((self.listener.learn_refused(sounds), self.speaker.tones_known()), ('too_different', 0))
+        np.save(friend, np.array([[0, 0, 1.0]] * 2))   # another friend, who sounds different
+        self.assertEqual(self.listener.learn_refused(sounds), 'learned')
+
     def test_what_is_not_offered(self):
         self.assertEqual(self.refuse(None), [])                            # several people, or too short
         self.assertEqual(self.refuse(0.9, None), [])

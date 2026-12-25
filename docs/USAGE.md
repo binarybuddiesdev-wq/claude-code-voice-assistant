@@ -66,7 +66,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 - **"That was me"**: the app's Help page lists the sounds of the last ten minutes that were almost the name. Press the button beside the one that was you, and the assistant learns it.
   It refuses a sound that is too different from your recordings, or that ordinary talk comes close to. Leave a television's sounds alone.
-- **Your message was not sent**, because it was not certain of your voice? The same page shows it for ten minutes. Press **That was me**, and it learns how you sounded; then say it again. Only for your own messages: it learns that voice as yours. Is it too different, teach it your voice again on the People page.
+- **Your message was not sent**, because it was not certain of your voice? The same page shows it for ten minutes. Press **That was me**, and it learns how you sounded; then say it again. Only for your own messages: it learns that voice as yours, except one that is closer to a friend you taught. Pressed by mistake: `friday me` starts afresh. Is it too different, teach it your voice again on the People page.
 - **"Is everything all right?"**, on the same page, or `friday check`: looks at the microphone, the name, your voice, Claude Code and the voice service, and says what to do.
   It opens the microphone for two seconds, also while the assistant is off, and sends nothing.
 
