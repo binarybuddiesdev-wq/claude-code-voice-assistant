@@ -1,5 +1,8 @@
 """What must not be spoken, sent to a speech service or found in a file later: addresses, folders, keys, long numbers, and passwords that somebody tells. Standard library only."""
 import re
+import unicodedata
+
+from friday.words import clean
 
 PRIVATE = re.compile(
     r'\w+://\S+|\bwww\.\S+|\b(?:[\w-]+\.)+(?:com|org|net|io|dev|app|in|co|ai|gov|edu|info|me|uk|us|cloud|xyz|tech|site|link|ly|to)[/:?]\S*|\S+@\S+'   # addresses
@@ -57,4 +60,5 @@ def for_memory(text):
 
 def without_permits(text):
     """An answer without the sentences that allow something: Claude wrote them, and perhaps took them from a page."""
-    return ' '.join(sentence for sentence in re.split(r'(?<=[.!?।])\s+|\n', text) if not PERMITS.search(sentence))
+    text = clean(text, len(text))   # looked at as it will be kept: a letter that cannot be seen, or a new line in the middle, would hide it
+    return ' '.join(sentence for sentence in re.split(r'(?<=[.!?।])\s+', text) if not PERMITS.search(unicodedata.normalize('NFKC', sentence).replace('’', "'")))
