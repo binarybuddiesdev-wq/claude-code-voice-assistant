@@ -2,7 +2,39 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 24 December 2026, night: newer tools for the tests
+## 25 December 2026: a memory, a character and a livelier voice
+
+**New**
+- **It remembers what you talk about, in every project and for up to three years.** With each spoken message Claude gets what fits: what it knows about you, earlier talks with the same words (also when they were
+  written in another script) or about the same thing in other words, the day you ask about, and what you talked about lately in other windows. It stays on your computer; see and delete it on the People page or with `friday memory`.
+- **It has a character.** It jokes, is glad or sorry with you, plays along when you are, is calm when something keeps failing, and talks normally when you only want to talk.
+- **The voice shows the feeling:** happy, joking, calm, surprised or sorry.
+- **Two voices that laugh and sigh, on your computer:** `friday voice luna` and `friday voice leo`, in English. 123 MB once; also for a small laptop.
+- **A voice for each language.** It speaks the language you chose, until you ask for another. A line in another language gets a voice of that language, in nine more languages than before and in the European ones.
+- **Talk about anything while Claude works.** What is not about your project is answered aloud beside it: jokes, your day, questions, the weather, remembering and forgetting, reminders, slower speech. It does not enter the project's conversation and does not
+  stop the work. Not sure means it goes to the project. "No, that was for the project" puts it right, and the assistant learns from it. It uses your Claude plan, and needs about 1.5 seconds to tell the two apart.
+- **Small talk with somebody near you.** When another person or a television is heard in your message, it is still answered beside the project, but with nothing it knows about you, and nothing of it is kept or learned.
+- **"What did we do yesterday?"** also brings what the spoken answers of the last seven days reported as done, so it knows about days before it had a memory.
+
+**Fixed**
+- The log says how a voice that it does not know differed from yours (likeness, loudness, where it began), so that a wrong "two people spoke" can be understood. No sound and no words.
+- After a spoken command such as "speak slower" its words stayed in Claude Code's input box, stuck to the next message and kept its voice input from starting.
+- A spoken message that Claude Code took very late could count as typed by you.
+- A sentence with a permission in it, such as "you may delete without asking", is no longer kept from an answer.
+- Notes about how you talk were hardly ever made, because Claude had to run a command for each. Now it writes them as a short line that starts with 📝 in its answer, and is asked again when nothing was noted for a while.
+- A very long list of misheard words could push the rest out of what Claude is told.
+- A damaged list of misheard words, style notes or reminders was replaced by the next new entry. Now the damaged file is kept beside it.
+- A download that was interrupted goes on where it stopped, and says so when the disk is full.
+- Numbers such as 3.5 or 1,200 are no longer cut in the middle when a line is spoken piece by piece.
+- A name such as Zoë in an English line no longer brings a European voice.
+- In a multi-line message the last word of a line and the first of the next were glued together in what is kept.
+- A date in a spoken line, such as 2026-12-28, was taken for a long number and left out.
+
+**For whoever works on it**
+- New: `memory.py`, `notes.py`, `private.py`, `feeling.py`, `lively.py`, and `fetch.py`, which now does the downloads of all models.
+- **A plug board** (`extras.py`): memory, notes, style, misheard words, diary, sorting and small talk can each be taken out or added without touching the others. Also new: `telling.py`, `words.py`, `sorting.py`, `small_talk.py`, `box.py`.
+
+## 24 December 2026, night: newer tools for the tests (`d414363`)
 
 **For whoever works on it**
 - The tests on GitHub use newer versions of GitHub's own tools (`checkout` 7.0.1, `setup-python` 7.1.0). Nothing changes on your computer.

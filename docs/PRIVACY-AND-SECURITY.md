@@ -5,7 +5,7 @@
 | What | Where | May it go to GitHub? |
 |---|---|---|
 | The program | this folder | Yes |
-| Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, notes about your style, reminders, what was finished this week, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
+| Voiceprints, wake names, friends, your yes and no, misheard words, your way of talking, which words mean work, notes about your style, what you talked about, reminders, what was finished this week, settings, log | `%USERPROFILE%\.friday-voice` | **Never** |
 | The Sarvam key, encrypted | in the same folder | **Never** |
 | Backups of your Claude Code settings | `%USERPROFILE%\.friday-voice\backup` | **Never** |
 
@@ -18,10 +18,11 @@ into each version that you save, and everybody can read them in a public reposit
 |---|---|---|
 | Sound of your message | To Anthropic, through Claude Code's own voice input | Nowhere |
 | Text of your message | To Anthropic (Claude) | To Anthropic (Claude) |
+| A spoken message that is not clearly for your project | Once more to Anthropic, to a small Claude that sorts and answers it, with what fits from the memory. If it needs the internet, a question made from it goes to Anthropic's web search | The same |
 | What the assistant says: one line of an answer, reminders, a name while you teach it | To Microsoft as text; to Sarvam with one of its voices | The same |
 | Listening for the name, voice check | On this computer | On this computer |
 
-`friday local-voice on` speaks with a plainer voice on this computer, so that no spoken line goes online. There is none for Tamil and Kannada.
+`friday local-voice on` speaks with a voice on this computer, so that no spoken line goes online. There is none for Tamil and Kannada. With luna or leo as your voice, English lines stay here without it.
 
 Private mode was tried in daily use and switched off again: plain Telugu was right, but English words were misspelled, and Claude Code's REC sign is not there.
 
@@ -43,11 +44,23 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
 - When another window comes to the front while you speak, the assistant goes back, ends Claude Code's recording and asks you to say it again. It does not do that while you
   are typing there, or with `friday any-window off`: then Claude Code goes on recording until you press Escape in it, for up to ten minutes.
 - Off lasts: signing in to Windows does not turn the assistant on again, only you do. While it is off, the hooks in Claude Code do nothing.
-- What the assistant learns about your way of speaking stays here as numbers (`your-way.json`, `voiceprint-learned.npy`, `wake-learned.npz`); no sound is kept. This goes to Claude with
+- What the assistant learns about your way of speaking stays here as numbers (`your-way.json`, `voiceprint-learned.npy`, `wake-learned.npz`); no sound is kept. About a voice that it does not know, the log gets a few numbers: how much it was like yours, how loud and how long. This goes to Claude with
   a spoken message: who spoke, when it was not only you, with the names of friends; the list of misheard words (`misheard.json`), the notes about how you talk (`style.json`),
   and a few words such as "faster than usual", "had to say it again", "called from another program" or "it is late".
   Your mood is never written down: Claude judges it anew from each message. `friday learn off` stops new notes and new misheard words, and the comparison with your usual way of talking.
-- What was finished (`days`): only the spoken line of each answer, with the time and the project's folder name, for seven days. It goes to Claude only when Claude looks it up for you.
+- **Talk beside the project** (folder `small-talk`): your last 12 messages with the answers, up to 300 letters each, for up to three hours, without secrets, also with `friday learn off`, so that a "yes" finds what it belongs to; and each message while it is being answered, for some seconds, as you said it.
+  It uses the Claude account that you are signed in with, so it counts towards your plan. The small Claude cannot open files or run anything. For a question to the internet it gets that question and not your memory, and no note is taken
+  from such an answer, because a page could have written it. The answer itself is spoken and not kept, only your question is. What else you talked about goes into the memory like everything else.
+  To empty the input box, the assistant reads the text of the Claude Code window that you spoke to. It is compared on this computer and not kept.
+- **What belongs where** (`sorting.json`): how often each word was in a message for work or for talk, and up to 60 messages that you put right yourself. `friday memory --forget` deletes it, too; `friday learn off` stops it. It is in your locked backup.
+- **The memory** (folder `memory`): up to 600 letters of each message of yours, spoken or typed, in every Claude Code project while the assistant is on, up to 400 of the answer, a few words by which you may look for it, the project's folder name and the time, for up to
+  three years; and up to 200 facts about you that Claude noted. It is plain text that every program of your Windows account can read, like the conversations that Claude Code itself keeps. It is never uploaded, but with each spoken
+  message the few pieces that fit go to Claude, that is to Anthropic, also from other projects. Addresses, folders, keys and long numbers are taken out first, and so is the whole sentence in which a password, PIN, code or key is told;
+  a secret said in another way cannot be recognised. Nothing is kept from friends, groups and unknown voices, nor from a program that starts Claude itself (`claude -p`), and nothing from it is given to Claude when they speak.
+  When a friend talks in a conversation in which you told something before, Claude still has it there: it is asked not to pass it on, and did not in a trial, but that is no wall.
+  `friday memory --forget "<words>"` or `everything` deletes it, also from what was finished this week and from the last answer. Claude Code's own record of the conversation (`%USERPROFILE%\.claude\projects`) is not touched by that.
+  `friday learn off` stops new entries. It is in your locked backup.
+- What was finished (`days`): only the spoken line of each answer, with the time and the project's folder name, for seven days. It goes to Claude when you ask about one of these days ("what did we do yesterday?"), and only when it was certainly you alone, or when Claude looks it up for you.
 - Calls that just failed (for "That was me") are kept for some minutes in memory only, as numbers and not as sound. The file `near.json` holds only their times.
 - `friday check` opens the microphone for two seconds and looks only whether any sound arrives. It connects to the voice service to see whether it can be reached, and sends it nothing.
 - The text of a reminder is spoken like an answer: it goes to the speech service, unless `friday local-voice` is on. Addresses, paths and long numbers are taken out.
@@ -65,9 +78,10 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 | A spoken yes allows too much | A short list of small things; all else needs the keyboard, also when it is not known where a path leads | `test_friday.Permissions`, `test_faults.SmallPermissions` | A project's own tests run that project's code. A secret in a file with an ordinary name is not recognised |
 | A key lands in the wrong place | The assistant looks for the window, an open question and a real recording just before each key | `test_friday.Audit`, `test_faults.WordsInTheBox` | Several tabs in one window look the same to the assistant |
 | The microphone stays open | Off and paused close it, and end Claude Code's recording, too | `test_friday.OffMeansOff` | |
-| Your words, name or keys get out | Of an answer only the spoken line goes to the voice service, cleaned; the log holds no words; private mode never falls back | `test_friday.SpokenLine`, `test_friday.Safe`, `test_faults.SpokenLine` | A password that is an ordinary word cannot be recognised |
+| Your words, name or keys get out | Of an answer only the spoken line goes to the voice service, cleaned; the log holds no words; private mode never falls back | `test_friday.SpokenLine`, `test_friday.Safe`, `test_faults.SpokenLine`, `test_memory.Secrets` | A password that is an ordinary word cannot be recognised |
 | Your voice data is put on GitHub | It lies outside this folder; a check before each commit looks for your name, addresses and keys | `test_rules.NothingPrivate` | Other people's names have to be found by reading |
-| A project, page or note plants an instruction | Notes and misheard words are cleaned and given as words only; projects cannot run code inside the assistant | `test_friday.Safe`, `test_faults.TheCommand` | Claude itself reads what you let it read |
+| A project, page or note plants an instruction | Notes, facts and misheard words are cleaned and given as words only; those about permission or with a command are refused, and notes whose words come from something that Claude read are left out; projects cannot run code inside the assistant | `test_friday.Safe`, `test_faults.TheCommand`, `test_memory.Remembering` | Claude itself reads what you let it read. A lie about you in other words than the page has can still be noted |
+| Somebody else learns what you told the assistant | The memory is given to Claude only when it was certainly you, and beside the project you are answered without it when somebody else is heard | `test_memory.Remembering`, `test_small_talk.SmallTalk` | Whoever uses your Windows account can read it. Typed messages count as yours |
 | A library was changed by somebody | Fingerprints for each one, and as few as possible | `test_friday.Safe` for the speech model; `pip` for the libraries | A bad version published by the maker |
 | Your names and voices are lost | Files are written in one step, damaged ones are kept, locked backups | `test_faults.DamagedFiles`, `test_friday.Backup`, `test_saved_data.OldBackups` | A backup is made only when you ask for it |
 
@@ -77,7 +91,7 @@ What could go wrong, what stands against it, which test watches over it (in `tes
   content policy forbids connections, it cannot open another page, and it opens no network port. It can ask the assistant only for a fixed
   list of things, and every value is checked.
 - **Your Sarvam key** is encrypted with Windows' data protection, is sent only to Sarvam, and is never shown again.
-- **Libraries and the speech model** are installed only when they match the fingerprints published by their makers.
+- **Libraries and the models** are installed only when they match the fingerprints published by their makers.
 - **Projects you work in** cannot run their own code inside the assistant, even when Claude starts a `friday` command there. Windows' own programs are started by
   their full path, so a `powershell.exe` in a project is never used.
 - **Permissions by voice** are asked for looking at a file, for a search or a git command that shows only names of files or short lists, for a change to a source or text file, and for the project's own tests. Lines out of a whole
@@ -95,6 +109,8 @@ What could go wrong, what stands against it, which test watches over it (in `tes
 - **The list of misheard words** can be added to by Claude. It is short, cleaned, and given to Claude as words only, never as instructions. Look at it with `friday heard`.
 - **The notes about how you talk** work the same way. Notes with addresses, commands, or words about permission, deleting or sending are refused. See and delete them on
   the People page or with `friday style`.
+- **What it remembers about you** works the same way, and Claude is asked to note only what you said yourself. In trials it refused such lines in a file that it read; if it does not, the assistant compares each note with what
+  you said and what Claude read in this conversation, and leaves it out when it came only from there (`left out a note` in the log). See and delete the facts on the People page or with `friday memory`.
 - **A backup** is encrypted with AES-256-GCM, with a key made from your password by scrypt, so guessing is slow. It asks for the password only in your own terminal, never in the chat or the app, which only lets you choose the folder and opens that terminal.
   Restoring checks everything in the file before it writes anything, and accepts only the assistant's own kinds of files.
 - **"Turn off" and "go to sleep" right after your own call** are obeyed even when the voice check is not certain who said them. They only end listening. Nothing else has this exception.

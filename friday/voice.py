@@ -1,10 +1,13 @@
 """Spoken replies: text to speech, playback that can be interrupted, and the short signal tones."""
 import asyncio
 import hashlib
+import io
+import itertools
 import queue
 import re
 import threading
 import time
+import wave
 import winsound
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -13,8 +16,8 @@ import miniaudio
 import numpy as np
 import sounddevice
 
-from friday import live, offline, sarvam, state
-from friday.languages import FIXED, LANGUAGES, rate_for
+from friday import feeling, live, lively, offline, sarvam, state
+from friday.languages import FIXED, LANGUAGES, MEN, rate_for, voice_for
 
 SPEECH_RATE = 24000
 HEAD_START = SPEECH_RATE * 6 // 10   # audio in hand before playing starts, so a short network pause is not heard
@@ -27,10 +30,10 @@ ANSWER_SECONDS = 5   # the service sometimes accepts a request and then stays si
 
 
 def _download(text, attempts, received):
-    """Tries each (voice, rate) in turn until one starts to speak."""
-    async def collect(voice, rate):
+    """Tries each (voice, rate), or (voice, rate, pitch), in turn until one starts to speak."""
+    async def collect(voice, rate, *pitch):
         started = False
-        stream = edge_tts.Communicate(text, voice, rate=rate).stream()
+        stream = edge_tts.Communicate(text, voice, rate=rate, **({'pitch': pitch[0]} if pitch else {})).stream()
         try:
             while chunk := await asyncio.wait_for(anext(stream, None), ANSWER_SECONDS):
                 if chunk['type'] == 'audio':
@@ -40,8 +43,8 @@ def _download(text, attempts, received):
             return started, error
         return started, None
 
-    for voice, rate in attempts:
-        started, error = asyncio.run(collect(voice, rate))
+    for way in attempts:
+        started, error = asyncio.run(collect(*way))
         if started or not error:  # after the first sound a second try would repeat words
             break
     received.put(error)
@@ -84,7 +87,7 @@ def _is_slow(voice):
 def split(text):
     """Pieces of a few words, cut where a speaker would pause."""
     pieces = []
-    for part in re.findall(r'[^,.!?।…]+[,.!?।…]*|[,.!?।…]+', text):
+    for part in re.findall(r'.+?(?:[,.!?।…]+(?=\s|$)|$)', ' '.join(text.split())):
         while len(part) > (longest := PIECE if pieces else OPENING) * 3 // 2 and ' ' in part.strip()[:longest]:
             cut = part.rindex(' ', 0, longest)
             pieces.append(part[:cut])
@@ -138,24 +141,56 @@ def _first_good(tries, seconds):
     return None
 
 
+def _lively(text, voice, speed, how):
+    """The speech of the lively voice, or None when it is not here or has a fault. Another voice then speaks: this one must never be the only way."""
+    if not lively.ready():   # for example on another computer, after `friday restore`
+        return None
+    pieces = lively.speak(text, voice, speed, how, SPEECH_RATE)
+    try:
+        return itertools.chain([next(pieces)], pieces)
+    except Exception as error:
+        state.log(f'the lively voice did not answer ({type(error).__name__}); used another one')
+        return None
+
+
+def _here(text, language, config, how):
+    """The speech from this computer alone, or None. In English the lively voice when it is there, otherwise the plainer one."""
+    if language == 'english':
+        chosen, man = config['voice'], next((name for entry in LANGUAGES.values() for name, voice in entry['voices'].items() if voice == config['voice']), '') in MEN
+        if spoken := _lively(text, chosen if lively.is_one(chosen) else lively.MAN if man else lively.WOMAN, config['speed'], how):
+            return spoken
+    spoken = offline.speak(text, language, SPEECH_RATE)
+    return None if spoken is None else iter([spoken])
+
+
 def synthesize(text, config):
-    """Yields the speech piece by piece while the rest is still being downloaded."""
-    language, voice = config['language'], config['voice']
+    """Yields the speech piece by piece while the rest is still being made. A sign in front says how it should sound, and a line in another language gets a voice of that language."""
+    how, text = feeling.split(text)
+    if not text:
+        return
+    language = feeling.language_of(text, config['language'])
+    voice = config['voice'] if language == config['language'] else voice_for(language, config['voice'])
     if config['local_voice']:
-        spoken = offline.speak(text, language, SPEECH_RATE)
+        spoken = _here(text, language, {**config, 'voice': voice}, how)
         if spoken is None:
             raise ValueError(f'there is no voice on this computer for {language}')
-        yield spoken
+        yield from spoken
         return
+    if lively.is_one(voice):
+        if spoken := _lively(text, voice, config['speed'], how):
+            yield from spoken
+            return
+        voice = LANGUAGES[language]['backup']
     if sarvam.is_one(voice):
         try:
-            yield sarvam.speak(text, voice, config['speed'], SPEECH_RATE)
+            yield sarvam.speak(text, voice, config['speed'] + how[1], SPEECH_RATE)
             return
         except Exception as error:  # the message can hold details of the account, so only its kind is written down
             state.log(f'the Sarvam voice did not answer ({type(error).__name__} {getattr(error, "code", "")}); used the free one')
             voice = LANGUAGES[language]['backup']
-    voices = dict.fromkeys([voice, LANGUAGES[language]['backup']])  # each once, the chosen one first
-    attempts = [(each, rate_for(each, language, config['speed'])) for each in voices]
+    voices = dict.fromkeys([voice, LANGUAGES[language]['backup'] if language in LANGUAGES else voice_for('european', voice)])  # each once, the chosen one first
+    pitch = [f'{how[2]:+d}Hz'] if how[2] else []
+    attempts = [(each, rate_for(each, language, config['speed'] + how[1]), *pitch) for each in voices]
     if len(attempts) == 1:
         attempts *= 2  # a request sometimes gets no answer; the second one usually does
     started = False
@@ -164,11 +199,11 @@ def synthesize(text, config):
             started = True
             yield piece
     except Exception as error:
-        spoken = None if started else offline.speak(text, language, SPEECH_RATE)
+        spoken = None if started else _here(text, language, config, how)
         if spoken is None:
             raise
         state.log(f'the online voice did not answer ({type(error).__name__}); used the one on this computer')
-        yield spoken
+        yield from spoken
 
 
 def _phrase_file(text, config):
@@ -188,10 +223,14 @@ def phrase(text, config):
     if file.exists():
         file.touch()
         return np.load(file)
-    if config['local_voice']:
+    if config['local_voice'] and not lively.is_one(config['voice']):
         return np.concatenate(list(synthesize(text, config)))
     try:
-        if sarvam.is_one(config['voice']):
+        if lively.is_one(config['voice']) and lively.ready():
+            audio = np.concatenate(list(lively.speak(text, config['voice'], config['speed'], feeling.PLAIN, SPEECH_RATE)))
+        elif lively.is_one(config['voice']):
+            raise FileNotFoundError('the lively voice is not on this computer')
+        elif sarvam.is_one(config['voice']):
             audio = sarvam.speak(text, config['voice'], config['speed'], SPEECH_RATE)
         else:
             audio = _chosen_voice(text, config)
@@ -205,11 +244,23 @@ def phrase(text, config):
     return audio
 
 
+def _lively_example(voice):
+    """Made here and not kept: it takes only a second or two."""
+    sound = np.concatenate([part for line in ('😄 Hey, good to see you! Everything is done.', '😂 And the one test that failed? That was my own test.') for part in lively.speak(feeling.split(line)[1], voice, 0, feeling.split(line)[0], SPEECH_RATE)])
+    file = io.BytesIO()
+    with wave.open(file, 'wb') as out:
+        out.setparams((1, 2, SPEECH_RATE, len(sound), 'NONE', ''))
+        out.writeframes((np.clip(sound, -1, 1) * 32767).astype('<i2').tobytes())
+    return file.getvalue()
+
+
 def example(language, name):
     """How a voice sounds, as an mp3, or nothing. Fetched when somebody first wants to hear it and then kept on this computer: the project itself has no recordings of voices that belong to others."""
     file, voice = state.HOME / 'examples' / f'{language}-{name}.mp3', LANGUAGES[language]['voices'][name]
     if file.exists():
         return file.read_bytes()
+    if lively.is_one(voice):
+        return _lively_example(voice) if lively.ready() else b''
     if sarvam.is_one(voice) or state.load_config()['local_voice']:   # one costs money, the other lets nothing go online
         return b''
     received, entry = queue.Queue(), LANGUAGES[language]
@@ -228,7 +279,12 @@ def example(language, name):
 def prepare_phrases(config):
     """Downloads the fixed sentences of the current voice in the background and forgets those not used for a month."""
     entry = LANGUAGES[config['language']]
-    if config['local_voice']:
+    if lively.is_one(config['voice']) and lively.ready():
+        try:
+            lively.warm_up()
+        except Exception as error:
+            state.log(f'the lively voice could not be loaded: {type(error).__name__}')
+    elif config['local_voice']:
         return
     for text in [*entry['on_it'], *entry['still_working'], *(entry[name] for name in FIXED)]:
         try:

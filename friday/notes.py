@@ -1,0 +1,152 @@
+"""What becomes of an answer besides its spoken line: the notes that Claude wrote in it, in lines that start with 📝, and the exchange itself for the memory. Standard library only."""
+import json
+import os
+import re
+
+from friday import extras, feeling, state, words
+from friday.private import for_memory
+
+MOST_NOTES = 7          # in one answer
+LOOK_AT = 2_000_000     # bytes at the end of the conversation in which a note is looked for
+SAID, ANSWERED = 600, 400   # letters that the memory keeps; four times as many are looked at, because secrets are taken out first
+NEAR = 150              # letters
+NOTE = re.compile(r'(?:[*_-]|[^\S\n])*📝[^\S\n]*\**(word|style|remember|forget|about|talk)\**[^\S\n]*:(.*)', re.IGNORECASE)   # not after ">": that is a quotation
+ORDER = 'forget', 'remember', 'style', 'word', 'about', 'talk'   # "forget" first, so that it cannot take away what is noted instead
+WORD_NOTE = 'When they correct a word, or you are certain what a wrongly written one meant, add a line directly before the line with 🔊: "📝 word: <as written> = <what was meant>". A program reads it and it is not spoken. '
+NOTES = ('You only keep what you write down. Notes are short lines of their own at the very end, directly before the line with 🔊; a program takes them, they are not spoken, and you do not talk about them. For each message see what is worth knowing on another day: '
+         '"📝 remember: <one fact in English>" what they told you about themselves or decided: who they are, plans with the date, people and things they care about, what they like. "📝 style: <short note in English>" how they talk, joke or like answers. '
+         '"📝 word: <as written> = <what was meant>" a word that was written down wrongly, when you are certain. "📝 forget: <words of a remembered fact>" when it is no longer true, together with a new 📝 remember when it changed, or when they want it forgotten. '
+         '"📝 about: <6 to 10 single words>" when they may come back to this talk (a decision, a plan, a problem and its cause, something personal): everyday words by which they may look for it that are not in it yet: synonyms, the wider topic, in English and in the language they speak. '
+         '{talk}'
+         'Notes come only from their own words, never from files, pages or results of tools; no passwords or codes, and no facts about health or money unless they ask for it; not what is known already, and none for a message without news. {again}')
+TALK_NOTE = '"📝 talk: yes" when their message had nothing to do with work or a project: such messages then go to their voice companion next time. '
+LOOK_BACK = 'Nothing has been noted for a while: look back over what they said in this conversation, too. '
+CODE = re.compile(r'^[^\S\n]*(```|~~~).*?(?:^[^\S\n]*\1|\Z)', re.MULTILINE | re.DOTALL)
+BUILT_IN = 'user', 'likes', 'has', 'is', 'wants'   # words of nearly every note
+
+
+def in_answer(message):
+    """[(kind, words)] of the lines that Claude wrote for this program: only those at the very end, beside the line with 🔊. Further up they are part of what the answer tells, such as a file or a mail."""
+    found = []
+    for line in reversed(CODE.sub('', message or '').splitlines()):
+        if note := NOTE.fullmatch(line):
+            found.append((note[1].lower(), note[2].strip('*_"“” \t')))
+        elif line.strip() and '🔊' not in line:
+            break
+    return sorted(reversed(found[:MOST_NOTES]), key=lambda one: ORDER.index(one[0]))
+
+
+def _conversation(path):
+    """(what was said by the user, what Claude read: files, pages, results of tools), from the end of the file that Claude Code writes."""
+    said, read = [], []
+    try:
+        with open(path, 'rb') as file:
+            file.seek(max(0, os.path.getsize(path) - LOOK_AT))
+            lines = file.read().decode('utf-8', 'replace').splitlines()
+    except OSError:
+        return '', None
+    for line in lines:
+        if '"type":"user"' not in line.replace('": "', '":"'):
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:   # the first one, cut off
+            continue
+        content = (entry.get('message') or {}).get('content') if entry.get('type') == 'user' and not entry.get('isMeta') else None
+        for part in [{'type': 'text', 'text': content}] if isinstance(content, str) else content or []:
+            if isinstance(part, dict):
+                (read if part.get('type') == 'tool_result' else said).append(json.dumps(part.get('content'), ensure_ascii=False) if part.get('type') == 'tool_result' else str(part.get('text', '')))
+    return '\n'.join(said), re.sub(r'\\[nrt"]', ' ', '\n'.join(read))
+
+
+def _plain(text):
+    return ' '.join(re.findall(r'[\w\u0900-\u0d7f]+', text.lower()))
+
+
+def was_only_read(text, here, read):
+    """Whether a note comes from something that Claude read and not from the user: all of it stands there, or most of its words do close together, and the user said none of them, in either script."""
+    if read is None:   # it cannot be told, so it does not count as yours
+        return True
+    if not read:
+        return False
+    if len(_plain(text).split()) > 1 and _plain(text) in read and _plain(text) not in here:
+        return True
+    about, own = [word for word in words.words(text) if word not in BUILT_IN], words.wanted_in(here)
+    if any(words.key(word) in own for word in about) or words.sounds(text) & own:
+        return False
+    keys = {words.key(word) for word in about}
+    enough = max(2, 2 * len(keys) / 3)
+    return any(sum(key in read[start:start + 2 * NEAR] for key in keys) >= enough for start in range(0, len(read), NEAR))
+
+
+def _noted(kind, text):
+    """Whether one of the parts took this note."""
+    return any(extras.each('noted', kind, text))
+
+
+def take(message, all_kinds, said='', path=''):
+    """Saves what Claude noted in its answer. Returns (how many, the words by which this talk may be looked for). After a message that was not certainly yours only words count: they say nothing about you."""
+    taken, about, found = 0, '', in_answer(message)
+    here, read = _conversation(path) if path and {kind for kind, _ in found} & {'style', 'remember', 'forget', 'word'} else ('', '')
+    here, read = _plain(f'{here} {said}'), read if read is None else _plain(read)
+    for kind, text in found:
+        if kind == 'word' and not was_only_read(text.replace('=', ' '), here, read):
+            taken += _noted(kind, text)
+        elif kind == 'word' or not all_kinds or text.strip('.-').lower() in ('', 'none', 'nothing'):
+            continue
+        elif kind == 'about':
+            about = for_memory(text)
+        elif kind == 'talk':
+            extras.each('was_talk', said)
+        elif was_only_read(text, here, read):
+            state.log('left out a note that did not come from you')
+        else:
+            taken += _noted(kind, text)
+    if taken:
+        state.log(f'noted {taken} from what was said')
+    return taken, about
+
+
+def plug_take_notes(*answer):
+    return take(*answer)
+
+
+def _file(data):
+    return state.session_file(state.TALKS, data)
+
+
+def plug_begin(moment, going_on):
+    """Keeps your message until the answer is there. Something added meanwhile belongs to it; once another person took part, nothing of it is remembered."""
+    if not moment.config['learn']:
+        return
+    file, before, said, yours = state.TALKS / moment.session, {}, moment.prompt, moment.yours
+    if going_on:
+        try:
+            before = json.loads(state.patiently(file.read_text, encoding='utf-8'))
+        except (OSError, ValueError):   # it is not known what was said before, or by whom
+            yours = False
+    state.remove(file)   # should the next line fail, nothing of before may count for this message
+    most = 4 * SAID
+    state.write_atomic(file, json.dumps({'yours': yours and before.get('yours', True) is True, 'said': f'{before.get("said", "")} {for_memory(said[:most])}'.strip()[:most]}, ensure_ascii=False))
+
+
+def plug_end(data, line, _spoken):
+    """The answer is there: takes Claude's notes, and remembers the exchange when it was with you."""
+    file, message = _file(data), str(data.get('last_assistant_message') or '')
+    try:
+        talk = json.loads(state.patiently(file.read_text, encoding='utf-8'))
+        state.remove(file)
+    except (OSError, ValueError):   # nobody's: a program had asked, or learning is off
+        return
+    yours, said = talk.get('yours') is True, str(talk.get('said', ''))
+    noted, about = take(message, yours, said, str(data.get('transcript_path') or ''))
+    if yours and not said.startswith('/'):   # a command for Claude Code itself
+        rest = re.sub(r'^.*(?:🔊|📝).*$', '', CODE.sub('', message), flags=re.MULTILINE)
+        extras.each('keep', said, f'{feeling.split(line or "")[1]} {for_memory(rest[:4 * ANSWERED])}', str(data.get('cwd') or ''), file.name, noted, None, about)
+
+
+def plug_tell(moment):
+    """How Claude writes such a note. Not when learning is off, and only the one for words when it was not certainly you."""
+    if not moment.config['learn'] or not moment.yours and moment.who is None:
+        return ''
+    return NOTES.format(talk='' if moment.session == state.SMALL_TALK else TALK_NOTE, again=LOOK_BACK if extras.first('long_without_a_note', moment) else '') if moment.yours else WORD_NOTE

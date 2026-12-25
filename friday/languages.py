@@ -72,7 +72,8 @@ LANGUAGES = {
                    'brian': 'en-US-BrianNeural', 'neerja': 'en-IN-NeerjaExpressiveNeural', 'prabhat': 'en-IN-PrabhatNeural',
                    # Indian voices of other languages, which read English with an Indian accent
                    'swara': 'hi-IN-SwaraNeural', 'madhur': 'hi-IN-MadhurNeural', 'pallavi': 'ta-IN-PallaviNeural',
-                   'valluvar': 'ta-IN-ValluvarNeural', 'sapna': 'kn-IN-SapnaNeural', 'gagan': 'kn-IN-GaganNeural'},
+                   'valluvar': 'ta-IN-ValluvarNeural', 'sapna': 'kn-IN-SapnaNeural', 'gagan': 'kn-IN-GaganNeural',
+                   'luna': 'lively-3', 'leo': 'lively-5'},   # these two are on this computer, see lively.py
         'backup': 'en-US-EmmaNeural',
         'style': 'in relaxed spoken English: contractions, short sentences, commas where a person would pause for breath',
         'learn_name': 'My new name is {name}. Say it once after each tone, {times} times in all.',
@@ -320,7 +321,11 @@ LANGUAGES = {
         'answers_alike': 'ಎರಡೂ answers ಒಂದೇ ತರ ಕೇಳಿಸಿತು. ಬೇರೆ ಪದಗಳಿಂದ ಮತ್ತೆ try ಮಾಡೋಣ.',
     },
 }
-MEN = {'mohan', 'tarun', 'andrew', 'brian', 'prabhat', 'madhur', 'valluvar', 'gagan'}   # the other voices are women
+MEN = {'mohan', 'tarun', 'andrew', 'brian', 'prabhat', 'madhur', 'valluvar', 'gagan', 'leo'}   # the other voices are women
+# For a line in a language that has no sentences of its own here: (woman, man). The European ones have a voice that finds out the language by itself.
+OTHERS = {'bengali': ('bn-IN-TanishaaNeural', 'bn-IN-BashkarNeural'), 'gujarati': ('gu-IN-DhwaniNeural', 'gu-IN-NiranjanNeural'), 'malayalam': ('ml-IN-SobhanaNeural', 'ml-IN-MidhunNeural'),
+          'arabic': ('ar-SA-ZariyahNeural', 'ar-SA-HamedNeural'), 'russian': ('ru-RU-SvetlanaNeural', 'ru-RU-DmitryNeural'), 'japanese': ('ja-JP-NanamiNeural', 'ja-JP-KeitaNeural'),
+          'korean': ('ko-KR-SunHiNeural', 'ko-KR-InJoonNeural'), 'chinese': ('zh-CN-XiaoxiaoNeural', 'zh-CN-YunxiNeural'), 'european': ('en-US-AvaMultilingualNeural', 'en-US-AndrewMultilingualNeural')}
 FIXED = ('needs_you', 'go_ahead', 'not_caught', 'not_known', 'window_changed', 'box_not_empty', 'settings_mended', 'open_claude',
          'answer_first', 'task_done', 'task_failed', 'okay', 'sleeping', 'switched_off', 'nothing_to_repeat', 'cancelled', 'nothing_to_cancel', 'snoozed', 'nothing_to_snooze', 'may_look', 'may_look_outside', 'may_search', 'may_edit', 'may_run')
 
@@ -362,15 +367,24 @@ def command_in(text, names=()):
 
 def rate_for(voice, language, speed=0):
     """Speeds that sound like normal talk: the Indian voices read English slowly by themselves."""
-    natural = {'en-US': -3, 'te-IN': 5}.get(voice[:5], 22 if language == 'english' else 8)
+    natural = 0 if language in OTHERS else {'en-US': -3, 'te-IN': 5}.get(voice[:5], 22 if language == 'english' else 8)
     return f'{max(-50, min(80, natural + speed)):+d}%'
 
 
 def voice_for(language, current):
     """The new language's voice that matches the current one: female stays female, male stays male."""
     name = next((name for entry in LANGUAGES.values() for name, voice in entry['voices'].items() if voice == current), None)
+    if language in OTHERS:
+        return OTHERS[language][name in MEN]
     voices = LANGUAGES[language]['voices']
     return next(voice for other, voice in voices.items() if (other in MEN) == (name in MEN))
+
+
+def change_to(language, config):
+    """The settings that go with a new language, or {} when there is no such one, or it is spoken already."""
+    if language not in LANGUAGES or language == config['language']:
+        return {}
+    return {'language': language, 'voice': voice_for(language, config['voice']), 'you_speak': config['you_speak'] if language == 'english' else language}
 
 
 def find_voice(name, language):

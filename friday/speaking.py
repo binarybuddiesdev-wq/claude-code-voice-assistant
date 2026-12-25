@@ -216,6 +216,7 @@ class Speaking:
                     self.reminder_pause = min(REMINDER_RARELY, 2 * self.reminder_pause)
                 voice.tone(300, 300)
             finally:
+                item = pieces = None   # a voice that makes the next sentence ahead stops when nobody has the line any more
                 if self.speaker is me:
                     self.speaking.clear()
                 if self.leaving:   # also when the goodbye could not be spoken

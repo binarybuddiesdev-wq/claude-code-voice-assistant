@@ -16,11 +16,15 @@ CONFIG, LOG, LOCK = HOME / 'config.json', HOME / 'friday.log', HOME / 'running.l
 LAST_GOOD = HOME / 'config-last-good.json'   # a copy for the day on which the other one is damaged
 APP_LOCK, SHOW = HOME / 'app.lock', HOME / 'show-window'   # the widget and the window; asks it to open the window
 STOP, PAUSED, VOICE_TURN = HOME / 'stop', HOME / 'paused', HOME / 'voice-turn'
+VOICE_LOST = HOME / 'voice-lost'   # when a spoken message was given up, see sending.py
 WANTED = HOME / 'wanted'   # the assistant should be on; the hooks start it again if it is not
 SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
 HUSH = HOME / 'hush'   # the widget's stop button
 NEAR, MINE = HOME / 'near.json', HOME / 'that-was-me'   # when a call just failed; which one you say was yours, see missed.py
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
+TALKS = HOME / 'talks'   # what you just asked, one file per Claude session, until the answer is there and both go to the memory
+SMALL_TALK = 'small-talk'   # the name under which talks outside Claude Code are kept, see small_talk.py
+GIVEN = HOME / 'given'   # empty, one file per Claude session: when it was last told which commands there are
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
 WHO_SAID = HOME / 'who-said.json'   # the people in the message that is just being sent, see group.py
 MANNER = HOME / 'manner'   # what was special about the message that is just being sent, such as: faster than usual
@@ -150,6 +154,17 @@ def set_aside(file):
     kept = file.with_name(f'{file.stem}.damaged-{time.strftime("%Y%m%d-%H%M%S")}{file.suffix}')
     patiently(os.replace, file, kept)
     log(f'{file.name} was damaged; it is kept as {kept.name}')
+
+
+def before_change(file, kind):
+    """Called before a list of yours is written again. A damaged one is kept under another name, and one that cannot be read at the moment raises: otherwise the new list would replace all of it."""
+    try:
+        if not isinstance(json.loads(patiently(file.read_text, encoding='utf-8-sig')), kind):
+            set_aside(file)
+    except FileNotFoundError:
+        pass
+    except ValueError:
+        set_aside(file)
 
 
 def mend_config():

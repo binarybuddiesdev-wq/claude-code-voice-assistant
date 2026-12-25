@@ -1,6 +1,6 @@
 # What was built, and why
 
-23 and 24 December 2026. Every step is also in `git log`; `git tag -n` lists the versions to go back to.
+23 to 25 December 2026. Every step is also in `git log`; `git tag -n` lists the versions to go back to.
 
 1. **First version.** Goal: talk to Claude Code hands-free, in Telugu mixed with English, for free, and hear short natural answers. Wake word,
    voice check, Claude Code's own voice input for speech to text, Microsoft's voices for speaking. (tag `before-ten`)
@@ -51,6 +51,21 @@
     the assistant's hook. Not taken over: helpers for each role, a fixed form for commit messages, and what belongs to web servers and databases.
 23. **The guides against the program.** Every sentence of the guides was compared with the code, with the drift report of Google's Elephant-Goldfish plugin. 17 differences, two of them faults in the program:
     a spoken yes could show `git diff`, and a switch that was off did not stop everything. Reading the guides by themselves had not shown them. Worth it before a larger release, too slow for every push.
+24. **A memory, a character, a livelier voice.** On a day with 17 spoken messages Claude was asked each time to note how the user talks, by running a command. It noted nothing. A line in its answer costs it
+    nothing, and in 33 trial messages with the real Claude it noted what mattered. The memory is a text file for each month, searched by words and by their consonants, because speech-to-text writes "login" on one
+    day and "లాగిన్" on the next. With one file for each day a year of talks took 7.5 seconds to read, now 0.1. The voices were measured with speech-to-text: Supertonic 3 needs 0.34 seconds for a second of speech on two
+    threads, and laughs. Claude only writes a sign such as 😄, and every voice makes of it what it can.
+25. **A second look at the memory.** Somebody who had not written it went through it with trials of their own. With other words than those of the talk ("when is the wedding" for "my sister is getting married") it found 1 of 20.
+    Now Claude writes a few related words beside each talk that matters, and it finds 14 to 16 of 20, in Telugu mixed with English 18 or 19 instead of 11, and all 20 with the same words. No second model on the computer was needed for that. It also turned out that
+    "forget art" deleted "started a bakery", that a damaged list was replaced by one new fact, that a password told in another order was kept, that an error in the memory took the spoken answer away, and that
+    after 30 talks without a note Claude was asked again with every message. With 18,500 long talks the hook needed 1.4 seconds, now 0.3: it opens only the lines that can fit.
+26. **Two conversations.** A joke in the middle of the work went into the project's conversation, cost its attention and waited behind it. Now a small Claude looks at each spoken message that is not clearly work, and answers what is just talk itself.
+    Tried with 70 labelled messages in English, Telugu and Hindi: Haiku sent 2 to the wrong place, Sonnet none, both in about 1.5 seconds; Sonnet is also better company, so it was chosen although it uses more of the plan.
+    Sorting by words alone was not good enough to decide "just talk", so it may only say "clearly work". Claude Code puts a dropped message back into its input box; nothing in its hooks prevents that, so `box.py` empties it.
+27. **A plug board.** Memory, notes, style and the others called each other by name, so none could be taken out. Now they answer to events in `extras.py`, and a test deletes each one in turn.
+28. **Somebody near you.** On the first morning "2 people spoke" stood beside about a quarter of the messages, and each of these skipped the small talk. Whether somebody was really there is not known, because no sound is kept, and in
+    a trial with made-up voices fading into noise it did not happen. So the check stays as strict as it was; such a message is answered without anything personal, and the log now has numbers to find the cause.
+    Teaching it that such a voice is yours was not done: another person would then slowly count as you.
 
 ## Tried and dropped
 
@@ -61,6 +76,10 @@
 | A widget that is always there | One window is enough. It is still there as a switch, off by default |
 | A looser voice check for messages under 2 seconds | Strangers score in the same range as very short messages of your own, so it would let them in |
 | Judging a message together with the call before it | When you call and somebody else speaks, your call carries their message through (5 %). What is done for a word or two is different: both are compared, and the average has a limit of its own (under 2 % of the strangers after your call, as without it) |
+| Kokoro as the voice on this computer | Sounds natural, but needs about a second for each second of speech on a fast laptop, has no laugh, and speaks only English |
+| Parakeet for English in private mode | Much better there: 1.5 % wrong words instead of 10.7 % with Indian voices, 2 % instead of 22 % in noise. But 460 MB more to download and 770 MB more memory, for a mode that is not the normal way. Worth another look if private mode is used |
+| A model that turns sentences into numbers, for the memory | Would find other words for the same thing, but must be downloaded and loaded with every prompt. The related words that Claude writes anyway do it without |
+| A model that hears the mood in your voice | One more download, trained on actors and mostly on English. Claude judges the words, together with how you differ from your own usual way |
 | Mango-leaf and liquid-metal designs | The pin wall was liked better |
 
 ## Known limits
@@ -68,5 +87,9 @@
 - One or two words are hard to recognise as your voice: about half of those of half a second pass. A full sentence works better.
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
 - With several tabs or panes in one window, the assistant cannot tell which one is in front.
+- Whether a message is for the project is a judgement, so now and then one goes to the wrong place. Each doubtful message uses a little of your Claude plan and about 1.5 seconds.
+- The memory finds other words for the same thing only in talks for which Claude noted some, so not in typed ones.
+- Sometimes a second voice is reported and it is not certain that there was one. Then nothing of that message is remembered.
+- The makers of the lively voice may have ended their support for it; that is not confirmed. A copy that you have goes on working, its fingerprint is fixed, and without it the assistant speaks with the other voices.
 - `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.
 - The assistant depends on Claude Code's voice input and hooks, so a large change there can need a change here.

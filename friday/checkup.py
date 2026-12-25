@@ -60,10 +60,12 @@ def claude_code():
 
 
 def speaking():
-    from friday import offline, sarvam
+    from friday import lively, offline, sarvam
     config = state.load_config()
     if config['local_voice']:
         return (True, 'With the voice on this computer.') if offline.can_speak(config['language']) else (False, 'There is no voice on this computer for this language. Switch "Speak without internet" off.')
+    if lively.is_one(config['voice']):
+        return (True, 'With the lively voice on this computer; other languages than English with Microsoft.') if lively.ready() else (None, 'The lively voice is not on this computer, so another one speaks. Get it with: friday voice luna, or leo.')
     service = 'Sarvam' if sarvam.is_one(config['voice']) else 'Microsoft'
     try:
         socket.create_connection((SERVICES[service], 443), 5).close()

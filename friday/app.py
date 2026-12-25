@@ -13,7 +13,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from friday import diary, heard, identity, live, missed, reminders, state, style
+from friday import extras, identity, live, missed, reminders, state
 from friday.languages import LANGUAGES
 
 UI = state.ROOT / 'friday' / 'ui'
@@ -46,7 +46,7 @@ def picture():
     voices = {language: [[name, sarvam.is_one(voice) and not has_key] for name, voice in entry['voices'].items()] for language, entry in LANGUAGES.items()}
     config['voice'] = next((name for name, voice in LANGUAGES[config['language']]['voices'].items() if voice == config['voice']), '')
     return {**config, 'limits': state.LIMITS, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
-            'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': style.notes(), 'heard': list(heard.words().items()),
+            'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': extras.ask('style', 'notes', otherwise=[]), 'facts': [fact for _, fact in extras.ask('memory', 'facts', otherwise=[])], 'lively_ready': all((state.HOME / 'lively-voice' / name).exists() for name in ('vector_estimator.int8.onnx', 'voice.bin')), 'heard': list(extras.ask('heard', 'words', otherwise={}).items()),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
             'startup': startup.enabled(), 'has_key': has_key,
             'private_ready': all((state.HOME / 'speech-to-text' / name).exists() for name in ('model.int8.onnx', 'tokens.txt'))}
@@ -63,6 +63,7 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'not certain that it was you, but', 'command', 'Turned off or paused', 'Your voice was not certain, but you had called just before.'),
     (r'that was not a voice I know', 'ignored', 'Not sent', 'The voice did not match anyone I listen to.'),
     (r'(\d+) people spoke in this message', 'learned', 'Several people spoke', lambda found: f'I told Claude who said what: {found[1]} people.'),
+    (r'voice .+, not known: ([\d.]+) s', 'learned', 'A voice I do not know', lambda found: f'{found[1]} seconds in your message. Were you alone? Then tell Claude.'),
     (r'could not tell who spoke', 'ignored', 'Could not tell who spoke', 'Your message was sent all the same, only without names.'),
     (r'hook failed', 'ignored', 'A fault between me and Claude', 'An answer may not have been spoken. If it was your message, Claude was told that it is not certain who spoke.'),
     (r'almost woke up', 'missed', 'Almost woke up', 'A sound was a little like the name, but not enough.'),
@@ -81,7 +82,7 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'(woke up, but the active window|no Claude Code window)', 'ignored', 'No Claude Code window', 'Open Claude Code, then call me again.'),
     (r'microphone problem', 'ignored', 'Microphone problem', 'I tried again after three seconds.'),
     (r'could not speak', 'ignored', 'Could not speak', 'No voice answered.'),
-    (r'the (online|Sarvam) voice did not answer', 'ignored', 'Another voice spoke', 'The chosen one did not answer.'),
+    (r'the (online|Sarvam|lively) voice did not answer', 'ignored', 'Another voice spoke', 'The chosen one did not answer.'),
     (r'something sounded like my name, but not in your voice', 'missed', 'Not your voice', 'It sounded like my name, so I stayed quiet.'),
     (r'you were still talking when I sent it', 'learned', 'Sent too early', 'I will wait a little longer for you from now on.'),
     (r'Claude Code did not record', 'ignored', 'Not sent', 'Something may have been in the input box already. Send it or clear it first.'),
@@ -89,6 +90,15 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'you cancelled the work', 'sent', 'Cancelled', 'I stopped what Claude was doing.'),
     (r'a reminder was due', 'answered', 'Reminder', 'I said it aloud.'),
     (r'learned from a call that you said', 'learned', 'Learned your call', 'You told me that it was you.'),
+    (r'noted \d+ from what was said', 'learned', 'Took a note', 'Something about you, your words or your way of talking. See People.'),
+    (r'answered outside the project', 'answered', 'Answered by myself', 'That was not about your project, so Claude Code did not get it.'),
+    (r'the small talk was not ready', 'ignored', 'Sent to Claude Code instead', 'I could not find out in time whether it was just talk.'),
+    (r'learned (from you where|that a message)', 'learned', 'Learned what belongs where', 'Next time I know better whether something like that is for your project.'),
+    (r'noted a reminder', 'learned', 'Noted a reminder', 'See Today.'),
+    (r'(a reminder could not be noted|the small talk failed)', 'ignored', 'That did not work', 'I asked you to say it again.'),
+    (r'the part "', 'ignored', 'A fault in one of my parts', 'The others went on. The answer is not affected.'),
+    (r'the memory failed', 'ignored', 'A fault in the memory', 'This talk may not be remembered. The answer is not affected.'),
+    (r'left out a note', 'ignored', 'Left out a note', 'It came from something Claude had read, not from you.'),
     (r'learned (a little more|from the way)', 'learned', 'Learned a little', 'From a message that was certainly yours.'),
 )
 
@@ -219,7 +229,7 @@ class Asked:
 
     def finished(self, which):
         """[[day, [[time, project, words]]]], the newest first."""
-        found = diary.finished(which) if which in ('today', 'yesterday', 'week') else []
+        found = extras.ask('diary', 'finished', which, otherwise=[]) if which in ('today', 'yesterday', 'week') else []
         lines = [(day, [re.fullmatch(r'(\d\d:\d\d) \[(.*?)\] (.*)', line) for line in noted]) for day, noted in found]
         return [[day, [list(line.groups()) for line in reversed(noted) if line]] for day, noted in reversed(lines)]
 
@@ -239,12 +249,12 @@ class Asked:
     # Words
 
     def remember_word(self, wrong, right):
-        if not heard.remember(str(wrong), str(right)):
+        if not extras.ask('heard', 'remember', str(wrong), str(right)):
             return 'Give two different words: what is written, and what you say.'
         self._app._look_again()
 
     def forget_word(self, wrong):
-        heard.forget(str(wrong))
+        extras.ask('heard', 'forget', str(wrong))
         self._app._look_again()
 
     # Help
@@ -274,7 +284,11 @@ class Asked:
             return 'Type a password in the black window.'
 
     def forget_note(self, note):
-        style.forget(str(note))
+        extras.ask('style', 'forget', str(note))
+        self._app._look_again()
+
+    def forget_fact(self, fact):
+        extras.ask('memory', 'forget_fact', str(fact))   # with its own words only this one is meant
         self._app._look_again()
 
     def forget_key(self):

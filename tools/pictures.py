@@ -21,7 +21,7 @@ from ctypes import wintypes  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from friday import app, diary, live, reminders, state  # noqa: E402
+from friday import app, diary, live, memory, reminders, state  # noqa: E402
 from friday.window import system_program  # noqa: E402
 
 OUT = Path(sys.argv[1]).resolve() if sys.argv[1:] else ROOT / 'docs' / 'images'
@@ -52,6 +52,7 @@ def sample_data():
     today = time.localtime()
     for project, words in (('shop', 'The login page is ready, and all tests pass.'), ('shop', 'I fixed the total in the basket.'), ('notes', 'The search now finds Telugu words, too.')):
         diary.note(words, project, today)
+    memory.note('has a dog called Bruno')
     reminders.add('45', 'check the tests')
     reminders.add('09:00', 'plan the day', 'weekday')
 

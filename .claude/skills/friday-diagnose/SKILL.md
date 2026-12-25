@@ -21,6 +21,9 @@ Look first, then change. Nearly every fault so far left a line in the log.
 | `that was not a voice I know (likeness x, the call y)` | Own messages usually have 0.67 or more; strangers mostly less than 0.35. In between: too short or noisy. The seconds of speech stand in the same line: one or two words are often below 0.5, also your own. A call of 0.42 or more counts as the user's |
 | `not certain that it was you, but you called and said` | A short "turn off" or "go to sleep" was obeyed after the user's own call. As intended |
 | `n people spoke in this message` | Somebody else talked, too, or one voice was taken for two |
+| `voice 1, not known: ...` | Numbers about such a voice. Ask whether the user was alone. Several of these from messages when they were alone show the cause: near the end and quiet means noise or the voice fading, a likeness just below 0.35 means the user in another tone. Never fix it by learning such a voice |
+| `answered outside the project` | The small talk took it; Claude Code never got it |
+| `the small talk was not ready` | Claude Code got it instead. Internet, or the plan is used up |
 | `sent`, but no answer | Claude is busy, or the hooks are not connected: `friday check` |
 | `you were still talking when I sent it` | It already waits longer by itself. Otherwise `friday silence 5` |
 | `hook failed` / `stopped because of an error` | A fault in the program. Find it in the code |

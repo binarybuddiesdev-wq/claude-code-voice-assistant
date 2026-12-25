@@ -6,6 +6,10 @@ Say your wake name, wait for the two rising tones, then speak. The assistant sen
 that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If it sends too early and you simply go on talking, it notices and waits longer from then on. After each spoken reply it listens again for
 12 seconds, so you can answer without the wake phrase. Short answers such as "yes" are sent too, but a word or two is not always recognised as your voice; say it again then, or a whole sentence.
 
+- **Talk about anything, also while Claude works.** A joke, your day, a question about the world, the weather, "remember that my sister marries in February", "remind me at five", "speak slower": the assistant answers that itself, aloud. It does not
+  enter the conversation of your project, and the work goes on. Claude Code shows "operation blocked by hook" and "Answered aloud" then; that is only a notice on the screen, and Claude does not read it. "Repeat that" says the answer again. Whatever is about your project goes to Claude Code as always, and so does a message with both in it, or one that is not clear. What you type always goes to Claude Code.
+  Something went to the wrong place? Say "no, that was for the project" or "that was just talk": it is put right, and it learns from it. "Build that" after a talk brings the talk along.
+  When somebody else or a television can be heard in your message, it still answers small talk, but uses nothing that it knows about you and keeps nothing.
 - **Interrupt:** start talking while the assistant speaks, and go on for about two seconds, or press stop on the widget. This needs your voiceprint,
   and your voice must be about as loud as the speakers; with headphones it always works.
 - **Say to the assistant itself:** "repeat that", "speak slower", "speak faster", "normal speed", "go to sleep", "turn off", "listen only to me",
@@ -53,6 +57,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 - **"Snooze"** (or "remind me again", "మళ్ళీ గుర్తు చెయ్యి"): the last reminder once more in ten minutes. For another time, say it: "remind me again in half an hour".
   Add, see and delete reminders on the app's Today page or with `friday remind`.
 - **"What did we finish today?"**: Claude looks at what the spoken answers of all your Claude Code windows reported, kept for a week. Work you only typed is not in it, unless the assistant spoke the answer.
+  "What did we do yesterday?" brings these lines together with what it remembers of that day.
   The Today page of the app shows the same, by project.
 - **Wrong wake-ups**: the History page says how often the assistant woke up today, how often for nothing, and how often it kept quiet for another voice.
 - **Quiet hours** (General page, or `friday quiet 22:00-07:00`): then the assistant speaks only to answer you, and for your reminders. No news during long work, and nothing about work you typed.
@@ -66,8 +71,8 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 
 ## It gets used to you
 
-With "Keep learning my voice and my way of talking" on (People page; it is on unless you switch it off), every message that was certainly yours teaches the assistant something. Switched off, it learns nothing new.
-It still uses the tones, words and style it knows, but no longer adapts to your pauses, compares you with your usual way of talking, or ignores calls in another voice:
+With "Keep learning my voice, and remember what we talk about" on (People page; it is on unless you switch it off), every message that was certainly yours teaches the assistant something. Switched off, it learns nothing new.
+It still uses the tones, words, style and memory it has, but no longer adapts to your pauses, compares you with your usual way of talking, or ignores calls in another voice:
 
 - **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, which keeps other people out.
 - **Your calls:** after eight real calls it knows how your voice sounds when you say the name (a single weak one does not matter), and ignores a similar sound in another voice. If it ever ignores
@@ -75,10 +80,18 @@ It still uses the tones, words and style it knows, but no longer adapts to your 
 - **Your pauses:** if you often go on talking after a message was sent, it waits longer, up to twice as long, and slowly gets quicker again when that stops.
 - **Your words:** when speech-to-text writes a word wrong, correct Claude once ("not X, I said Y") and it is remembered. `friday heard` lists these words,
   `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it. They are on the People page, too.
+- **What belongs where:** with each message it learns better which of your words mean work and which are just talk, so more and more goes straight to its place.
 - **Your style:** Claude notes your slang, favourite words and how you like answers, for example short or detailed. You can say it, too: "remember that I like short answers".
   See and delete the notes on the People page, or with `friday style` and `friday style --forget "the note"` (or `everything`).
+- **What you talk about:** it remembers your talks in every project, typed or spoken, and what you told it about yourself, your plans and decisions. So you can go on in another project where you stopped, ask "what did we
+  talk about yesterday?" or "which database did we choose?", and it may ask how your interview went. `friday memory` lists what it knows about you, `friday memory "login page"`, `yesterday`, `week` or `2026-12-20` finds talks,
+  `friday memory --forget "login page"` deletes every fact and talk with these words, also from the list of what was finished (or `everything`), `friday memory --remember "likes trains"` adds a fact. Or just say "forget that". The facts are on the People page.
+  You need not use the same words as before: when you spoke, Claude also noted others for the same thing. When something changes, the new fact takes the place of the old one.
+  What a friend or a group says is not remembered, and they do not hear what you told it.
+- **Lines with 📝** at the end of an answer are what Claude noted at that moment, and `📝 about` words by which it can find this talk again. They are not spoken.
 - **Your mood:** Claude judges it from your words together with a few signs: you speak faster, louder, softer, higher or lower than usual, or had to say something again.
-  When something keeps failing it is calm and starts with the fix; when you joke it is lighter. It is a guess, so it never tells you how you feel.
+  When something keeps failing it is calm and starts with the fix; when you joke it jokes back; when you had a bad day it listens. Its voice follows: happy, joking, calm, surprised or sorry. It is a guess, so it never tells you how you feel.
+- **Your language:** it always speaks the one that you chose (`friday language`, or the Voice page), also when you say something in English. It changes only when you ask for it: "talk to me in English from now on", or "say that in Hindi" for one answer. What Claude writes on the screen is always in English; only the spoken line is in your language.
 - **The moment:** shorter when you called from another program; from ten in the evening until six in the morning the assistant also speaks more softly.
 
 All of this happens by itself; there is nothing to switch on.
@@ -102,9 +115,9 @@ In any new terminal, or ask Claude to do it for you.
 | `friday listen me` / `friends` / `everyone` | Whose voice counts |
 | `friday group on` / `off` | Several people talk to it together, and Claude is told who said what (downloads 290 MB once, for the words of each) |
 | `friday language telugu` | Also english, hindi, tamil, kannada |
-| `friday voice ava` / `friday speed slower` | Another voice, another speed |
+| `friday voice ava` / `friday speed slower` | Another voice, another speed. The English voices `luna` and `leo` laugh and sigh, and speak on this computer (downloads 123 MB once) |
 | `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
-| `friday local-voice on` / `off` | Speak only with the plainer voice on this computer; nothing the assistant says goes online. Only Telugu, English and Hindi: in Tamil and Kannada the assistant then stays silent, with two low tones |
+| `friday local-voice on` / `off` | Speak only with a voice on this computer (luna or leo in English once you have chosen one of them, otherwise a plainer one); nothing the assistant says goes online. Only Telugu, English and Hindi: in Tamil and Kannada the assistant then stays silent, with two low tones |
 | `friday material carbon` / `movement calm` / `text-size large` / `corner left` | How the window and the widget look |
 | `friday protect` | Let no other account on this computer change the assistant's program files, administrators excepted (done by the installer) |
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
@@ -113,6 +126,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday replies voice` / `always` / `never` | When to speak |
 | `friday heard` | Words that speech-to-text gets wrong for you |
 | `friday style` | What is known about how you talk and like your answers |
+| `friday memory` / `friday memory "login page"` / `yesterday` / `2026-12-20` | What it remembers about you; earlier talks. `--remember`, `--forget` |
 | `friday remind 20 "check the tests"` | Say it aloud in 20 minutes; also `18:30` or `"2027-01-05 09:00"`. Alone it lists them, `--forget "the text"` removes the next one with these words, `--forget everything` all. `--every day`, `weekday` or `week` repeats it, `--snooze 10` says the last one again |
 | `friday quiet 22:00-07:00` / `on` / `off` | Hours in which the assistant speaks only to answer you, and for reminders |
 | `friday check` | Look for problems, with what to do about each |

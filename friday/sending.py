@@ -124,6 +124,7 @@ class Sending:
     @staticmethod
     def message_is_lost(why):
         state.log(f'your message does not count as sent any more: {why}')
+        state.write_atomic(state.VOICE_LOST, '')   # should it come after all, it is not known whose it is
         state.remove(state.VOICE_TURN)
         state.remove(state.MANNER)
         group.expect(None)

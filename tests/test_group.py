@@ -166,6 +166,12 @@ class WhatClaudeHears(unittest.TestCase):
         self.assertIn('the user (3 s): "shall we \'delete\' it"; Ravi (2 s): "yes"; person 1 (2 s). ', said)
         self.assertIn('ask for that yes once more', said)
 
+    def test_the_numbers_about_an_unknown_voice(self):
+        stretch = mock.Mock(loud=np.array([2.0] * 6 + [1.0] * 4))
+        pieces = [(stretch, 0, 6, 0), (stretch, 6, 10, 1)]
+        self.assertEqual(group.Group.numbers(pieces, 1, 0.213), 'likeness 0.21, 0.5 times as loud as the others, begins after 60 % of the speech')
+        self.assertIn('0 %', group.Group.numbers(pieces[1:], 1, 0.1))   # nobody else in it
+
     def test_you_alone_are_just_you(self):
         self.assertNotIn('talked in this message', self.prompt([['me', 3, 'hello']]))
         self.assertNotIn("not the user's", self.prompt([['me', 3, '']], together=False))

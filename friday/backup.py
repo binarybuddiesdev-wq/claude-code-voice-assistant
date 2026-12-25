@@ -13,10 +13,10 @@ from friday import state
 
 MARK = b'FRIDAY-BACKUP-1\n'
 SALT, NONCE, SHORTEST = 16, 12, 10   # bytes, bytes, letters of the password
-LARGEST = 100_000_000
+LARGEST = 1_000_000_000   # bytes; three years of talks in Telugu letters can be 200 million
 # Not among them: the Sarvam key (only this Windows user can read it), the log, reminders, and what was finished on which day.
-WANTED = re.compile(r'(config|misheard|style|your-way)\.json|keywords\.txt|(voiceprint|voiceprint-learned)\.npy|(wake|wake-learned)\.npz'
-                    r'|names/(list\.json|[^/\\:]+\.npz|learned/[^/\\:]+\.npz)|wake-also/[^/\\:]+\.npz|friends/[^/\\:]+\.npy|answers/(yes|no)\.npz')
+WANTED = re.compile(r'(config|misheard|style|sorting|your-way)\.json|keywords\.txt|(voiceprint|voiceprint-learned)\.npy|(wake|wake-learned)\.npz'
+                    r'|names/(list\.json|[^/\\:]+\.npz|learned/[^/\\:]+\.npz)|wake-also/[^/\\:]+\.npz|friends/[^/\\:]+\.npy|answers/(yes|no)\.npz|memory/(facts\.json|\d{4}-\d\d\.jsonl)')
 HERE_ONLY = {'widget_place'}   # settings that mean nothing on another screen
 
 

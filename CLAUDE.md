@@ -47,12 +47,15 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - Never ask for an API key in the chat. The user types it into `friday sarvam-key` or the app.
 - Never remove hashes from `requirements.txt`, and never weaken `permission.py` or the voice check to make something work.
 - Always start parts through `friday/run.py` with `python -I`. Otherwise a project's own files could run inside the assistant.
-- `state.py`, `languages.py`, `heard.py`, `style.py`, `diary.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
+- `state.py`, `languages.py`, `heard.py`, `style.py`, `memory.py`, `notes.py`, `private.py`, `feeling.py`, `diary.py`, `words.py`, `extras.py`, `telling.py`, `sorting.py`, `small_talk.py`, `box.py` and `hook.py` use the standard library only: Claude Code runs the hook on every prompt, so it must start fast.
 - Do not switch `private` on unless asked. The user tried it and prefers Claude Code's own voice input and REC sign. Do say honestly that the sound then goes to Anthropic.
 - Off must mean off. Nothing but the user turns the assistant on again: no restart, update, hook or test. If you turned it off for your work, turn it on again only if it was on before.
 - For everything about safety (who spoke, what is allowed, private or not, on or off) an error means **no** or "not known", never yes. The other kinds of errors are in `friday-change`.
 - What people have saved must still open after every change: add, never rename in one step, and never make the samples in `tests/old` again.
 - In group mode nobody's word counts as the user's when it is unclear who spoke. An error, a missing file or a late result must end in "not known", never in "it was the user".
+- The parts in `EXTRAS` (`extras.py`) can each be taken out. No file imports one of them at its top; ask the plug board. A new part that adds something to the talk goes there, too.
+- Talk beside the project (`small_talk.py`): not sure, late or a fault means that Claude Code gets the message. Nothing decides "just talk" without the small Claude, and it gets no tools that touch files.
+- The memory (`memory.py`) takes in and gives out only what is certainly between the user and Claude: nothing of a friend, a group, an unknown voice or a program, and no secrets.
 - Never write one user's name for the assistant into guides, texts or examples: "the assistant", and "Nova" where an example needs a name.
 - Something made by others, such as a model, a font or a sound, needs its line in the licence table of `README.md` and its text in `licenses`.
 - Do not build a second recording sign or bring the widget back by default. See "Tried and dropped" in `docs/HISTORY.md`.

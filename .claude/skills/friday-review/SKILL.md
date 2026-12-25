@@ -42,11 +42,13 @@ Answer each with ✅ looked at and good, ❌ with file and line, or ➖ does not
 | Keys and windows | Can a key land in another window, or in a permission question that opened meanwhile? |
 | Off and pause | Can anything turn it on, or go on recording, after the user stopped it? Also in the half second while it starts or stops? |
 | Whose voice | Does an error, a missing file or an empty list ever mean "everybody may"? It must mean "nobody", except where the user set it so |
+| Two conversations | Can an instruction for the project get lost: answered as talk, dropped by a fault, answered by nobody? Can talk stop the work? Does anything personal come up while somebody else is heard? |
+| Plug board | Does a file lean on a part that can be taken out? |
 | Several people | Can words of somebody else count as the user's: a short "yes" in between, a model that fails, a result that comes late and lands on the next message? |
 | Permission by voice | Does a new kind of question get through `permission.py` without being on its list? Links, other computers' addresses, disguised names? Does a command show more than the spoken question says, as `git diff` did? |
 | Switches | Does "off" stop all that the guide and the app list under it, also what Claude is asked to do? |
 | Guides | Before a larger release: is each sentence about safety, privacy and "only" or "never" still true in every mode? Look at the code, not at the other guides |
-| Words from outside | Transcripts, notes, project names, the page: cleaned, short, escaped, never taken as instructions? |
+| Words from outside | Transcripts, notes, project names, the page: cleaned, short, escaped, never taken as instructions? A list of forbidden words fails both ways: try harmless sentences, too, and other scripts, letters that look alike, and the same thing in another order |
 | Privacy | Do the log, an error text or an online service get words, names or keys that they did not get before? Does `docs/PRIVACY-AND-SECURITY.md` still say the truth? |
 | Files | Two programs write at the same moment, or the computer stops halfway: is `state.write_atomic` or `one_at_a_time` used? |
 | Silence | Can it fail without a tone, a word or a log line? The user cannot see what went wrong |

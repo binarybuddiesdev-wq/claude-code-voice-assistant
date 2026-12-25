@@ -20,11 +20,12 @@ The hook runs from this folder on every prompt. **While the assistant is on, a m
 | New | Places |
 |---|---|
 | Setting | `DEFAULTS` in `state.py`; `SWITCHES` or a command in `cli.py`; `OPTIONS` or `LIMITS` in `state.py` for a choice or a number, `SWITCHES` in `app.py` for a switch; its page in `ui/window.js`; `docs/USAGE.md`. A switch: every place that has to stop when it is off, also in what `hook.py` tells Claude |
-| Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`. Then `docs/USAGE.md`, and `INSTRUCTION` in `hook.py` if Claude should offer it |
+| Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`. Then `docs/USAGE.md`, and `COMMANDS` in `telling.py` if Claude should offer it |
 | Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `hook.py` |
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
 | Question of the page | A method of `Asked` in `app.py`. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
 | Kind of log line | No words the user said. Add it to `EVENTS` in `app.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
+| Something that adds to the talk with Claude (it knows, notes, learns or answers something) | A file of its own with `plug_...` functions, and its name in `EXTRAS`; the top of `extras.py` describes them. Never import such a part at the top of another file |
 | Program file | `docs/HOW-IT-WORKS.md`. Is it personal data? Then `WANTED` in `backup.py` and `docs/PRIVACY-AND-SECURITY.md` |
 
 ## When something goes wrong
@@ -52,8 +53,9 @@ Settings, voices, names and notes cannot be made again. For every change of a sa
 3. **A change to all saved data can run twice** and the second time does nothing. It touches only what still needs it, and keeps the old file until the new one is complete.
 4. **Old backups still open.** `tests/old` has one with everything in it, `tests/test_saved_data.py` opens it. Never make an old one again to get through. For a new format or a new kind of file add a new sample
    beside it, with made-up sounds and names only.
-5. An older version may meet the new file, after going back a version. It must not lose it.
-6. The user's own data is no place to try something. Deleting any of it needs their yes.
+5. **A list that is read, changed and written again** begins with `state.before_change`: otherwise a damaged file is read as empty, and the next entry replaces everything in it.
+6. An older version may meet the new file, after going back a version. It must not lose it.
+7. The user's own data is no place to try something. Deleting any of it needs their yes.
 
 ## Order
 

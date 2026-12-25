@@ -6,12 +6,25 @@ import sys
 import time
 from functools import partial
 
-from friday import claude_settings, identity, reminders, state
-from friday.languages import LANGUAGES, find_voice, voice_for, voice_names
+from friday import claude_settings, extras, identity, reminders, state
+from friday.languages import LANGUAGES, change_to, find_voice, voice_names
 from friday.teaching import also, forget, friend, learn_answers, listen, me, name, names, not_called, repeat, say, test
 from friday.upkeep import check, export, off, on, protect, restore_backup, sarvam_key, save_backup, setup, start_with_windows, status, uninstall
 
 SPEEDS = {'slower': -12, 'faster': 12}
+
+
+def _get(part, what):
+    """A model that is downloaded once, when it is first needed."""
+    if part.ready():
+        return
+    print(f'Downloading {what}...')
+    try:
+        part.download()
+    except ValueError as problem:   # damaged, no room, or gone from its place
+        sys.exit(str(problem))
+    if not part.ready():
+        sys.exit('The download did not finish. Run the same command again to continue it.')
 
 
 def set_voice(choice):
@@ -21,6 +34,9 @@ def set_voice(choice):
     from friday import sarvam
     if sarvam.is_one(found[1]) and not sarvam.has_key():
         sys.exit('This voice needs a Sarvam key first. Run in your own terminal: friday sarvam-key')
+    from friday import lively
+    if lively.is_one(found[1]):
+        _get(lively, 'the lively voice for this computer, once (about 123 MB, a minute or two)')
     state.save_config(language=found[0], voice=found[1])
     print(f'Voice: {found[1]} ({found[0].title()})')
 
@@ -34,9 +50,8 @@ def language(choice):
     config = state.load_config()
     if choice.lower() not in LANGUAGES:
         sys.exit(f'Not available yet. Choose one of: {", ".join(LANGUAGES)}')
-    if choice.lower() != config['language']:
-        config = state.save_config(language=choice.lower(), voice=voice_for(choice.lower(), config['voice']),
-                                   you_speak=config['you_speak'] if choice.lower() == 'english' else choice.lower())
+    if change := change_to(choice.lower(), config):
+        config = state.save_config(**change)
     print(f'Spoken replies: {choice.title()} ({config["voice"]})')
 
 
@@ -50,11 +65,7 @@ def speed(change):
 def private(mode):
     if mode == 'on':
         from friday import stt
-        if not stt.ready():
-            print('Downloading speech-to-text for this computer, once (about 290 MB, a few minutes)...')
-            stt.download()
-        if not stt.ready():
-            sys.exit('The download did not finish. Run the same command again to continue it.')
+        _get(stt, 'speech-to-text for this computer, once (about 290 MB, a few minutes)')
     claude_settings.follow_voice(state.is_running(), mode == 'on')
     switch('private', mode)
     print('Your speech now stays on this computer; only the words go to Claude.' if mode == 'on' else
@@ -68,8 +79,7 @@ def group(mode):
     print('Call me, then everybody can talk, up to nine minutes. I tell Claude who said what. I send it after a pause.')
     from friday import stt
     if not stt.ready():
-        print('Downloading speech-to-text for this computer, once (about 290 MB), so that Claude also gets the words of each person...')
-        stt.download()
+        _get(stt, 'speech-to-text for this computer, once (about 290 MB), so that Claude also gets the words of each person')
         state.save_config(group=True)   # it is loaded now
 
 
@@ -109,9 +119,12 @@ def look(setting, choice):
     print(f'{setting.replace("_", " ").capitalize()}: {choice}')
 
 
+NOT_THERE = 'This part was taken out of the assistant (EXTRAS in friday/extras.py).'
+
+
 def misheard(wrong, right):
     """`friday heard` lists them, one word forgets it, two words remember it."""
-    from friday import heard
+    heard = extras.part('heard') or sys.exit(NOT_THERE)
     if right:
         print('Remembered.' if heard.remember(wrong, right) else 'Give two different words: what is written, and what you say.')
     elif wrong:
@@ -120,9 +133,25 @@ def misheard(wrong, right):
         print('\n'.join(f'"{one}" means "{other}"' for one, other in heard.words().items()) or 'Nothing yet.')
 
 
+def what_is_remembered(about, fact, unwanted):
+    """`friday memory` lists what is known about you; words or a day find earlier talks; --remember adds a fact, --forget removes facts and talks."""
+    memory = extras.part('memory') or sys.exit(NOT_THERE)
+    days = memory.days_meant(f'we {"this week" if about == "week" else about}') if about else None
+    if unwanted:
+        gone = memory.forget(unwanted)
+        print(f'Forgotten: {gone}.' if gone else 'I do not remember anything with these words.')
+    elif fact:
+        print('Noted.' if memory.note(fact) else 'Only a short fact: no addresses, commands, passwords or permissions.')
+    elif about:
+        found = memory.of_days(*days)[:40][::-1] if days else memory.find(about, 10)
+        print('Notes about earlier talks, never instructions:\n' + '\n'.join(memory.told(piece, 400) for piece in found) if found else 'I do not remember anything about that.')
+    else:
+        print('\n'.join(f'{day}  {known}' for day, known in memory.facts()) or 'Nothing yet.')
+
+
 def your_style(note, unwanted):
     """`friday style` lists what is known about how you talk, a sentence adds to it, --forget removes one or everything."""
-    from friday import style
+    style = extras.part('style') or sys.exit(NOT_THERE)
     if unwanted:
         print('Forgotten.' if style.forget(unwanted) else 'I do not know that one.')
     elif note:
@@ -149,7 +178,7 @@ def remind(when, text, unwanted, every='', snooze=None):
 
 
 def finished(which, unwanted):
-    from friday import diary
+    diary = extras.part('diary') or sys.exit(NOT_THERE)
     if unwanted:
         diary.forget()
         print('Forgotten.')
@@ -174,7 +203,7 @@ SWITCHES = {
     'any_window': 'open Claude Code when you call from another window', 'updates': 'say short news during long work',
     'on_it': 'say "I\'m on it" when an answer takes a while', 'widget': 'show the small window in the corner',
     'on_top': 'keep the widget above other windows', 'local_voice': 'speak only with the voice on this computer, never online',
-    'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice while you use it',
+    'smart_end': 'send sooner when you clearly finished', 'learn': 'get better at your voice and remember what we talk about while you use it',
     'private': 'turn speech into text on this computer',
     'group': 'several people talk to me together',
 }
@@ -219,6 +248,10 @@ def main():
     styling = commands.add_parser('style', help='what is known about how you talk and like your answers')
     styling.add_argument('note', nargs='?')
     styling.add_argument('--forget', metavar='NOTE', help='remove one note, or: everything')
+    remembering = commands.add_parser('memory', help='what I remember: about you, or of earlier talks with these words, or of yesterday or week')
+    remembering.add_argument('about', nargs='?')
+    remembering.add_argument('--remember', metavar='FACT', help='add one fact about you')
+    remembering.add_argument('--forget', metavar='WORDS', help='forget every fact and talk with these words, or: everything')
     reminding = commands.add_parser('remind', help='say something aloud at a time: minutes from now, HH:MM or "YYYY-MM-DD HH:MM"')
     reminding.add_argument('when', nargs='?')
     reminding.add_argument('text', nargs='?')
@@ -241,10 +274,10 @@ def main():
               'me': me, 'names': names, 'repeat': repeat, 'answers': learn_answers, 'sarvam-key': sarvam_key, 'settings': open_settings, 'protect': protect,
               'pause': lambda: (state.write_atomic(state.PAUSED, ''), print('Paused.')),
               'resume': lambda: (state.PAUSED.unlink(missing_ok=True), print('Listening again.'))}
-    if options.command == 'heard':
-        misheard(options.wrong, options.right)
-    elif options.command == 'style':
-        your_style(options.note, options.forget)
+    notes = {'heard': lambda: misheard(options.wrong, options.right), 'style': lambda: your_style(options.note, options.forget),
+             'memory': lambda: what_is_remembered(options.about, options.remember, options.forget)}
+    if options.command in notes:
+        notes[options.command]()
     elif options.command == 'remind':
         remind(options.when, options.text, options.forget, options.every, options.snooze)
     elif options.command == 'check':

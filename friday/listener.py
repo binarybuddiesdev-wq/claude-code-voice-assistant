@@ -514,6 +514,19 @@ def hand_over_space(on):
         state.log(f'the Space key of Claude Code could not be changed: {error!r}')
 
 
+def clear_leftovers():
+    """What the last run left lying: marks, and questions that nobody will answer any more."""
+    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.MINE, state.WHO_SAID):
+        state.remove(old)
+    for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS):
+        for old in folder.glob('*'):
+            # A restart in the middle of a task must not make its reply silent.
+            if folder not in (state.TURNS, state.TALKS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
+                old.unlink()
+    for old in (state.HOME / state.SMALL_TALK).glob('*-*.*'):   # a question that was left lying when the computer stopped
+        state.remove(old)
+
+
 def main():
     by_itself = sys.argv[1:] == ['signin']   # Windows or the hook starts it, not you
     if by_itself and not state.WANTED.exists():   # you switched it off, so it does not come on
@@ -526,13 +539,7 @@ def main():
     if lock is None:
         return
     listener = None
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.HUSH, state.SEND_NOW, state.NEAR, state.MINE, state.WHO_SAID):
-        state.remove(old)
-    for folder in (state.QUEUE, state.TURNS, state.BUSY, state.ASKING, state.ANSWERS):
-        for old in folder.glob('*'):
-            # A restart in the middle of a task must not make its reply silent.
-            if folder not in (state.TURNS, state.BUSY) or time.time() - old.stat().st_mtime > FORGOTTEN:
-                old.unlink()
+    clear_leftovers()
     if not by_itself:
         state.write_atomic(state.WANTED, '')
     elif not state.WANTED.exists():   # you switched it off while it was starting; from here on the file `stop` ends it

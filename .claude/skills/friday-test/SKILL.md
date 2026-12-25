@@ -15,7 +15,12 @@ description: Use when testing a change in the voice assistant, writing or changi
 | A spoken command, `stt.py` | The real speech model on real sound: it writes "ternof" for "turn off" | Say it, also short and fast |
 | `sending.py`, `window.py`, `recording.py` | All tests about keys and questions | Words already in the box; another window in front; a permission question open |
 | `listener.py` | `friday off`, `friday on`, the log | Call, pause, plug in a headset, after sleep |
-| `hook.py` and what it loads | Start it as Claude Code does, through `friday/run.py` with JSON, in a copy. Measure the time. It is live at once | One typed and one spoken message |
+| `hook.py` and what it loads | Start it as Claude Code does, through `friday/run.py` with JSON, in a copy. Measure the time with a full memory of long texts, not with a few short lines: 18,500 short ones took 0.4 seconds, long ones 1.4. It is live at once | One typed and one spoken message |
+| The texts for Claude in `telling.py` and the parts | Hold talks with the real Claude (`claude -p`) in a copy, over several projects: a joke, a bad day, another language, a secret, a file that plants a note, a friend who asks about the user, a fact that changes, a question in other words than those of the talk. Tell the user first: it uses their Claude limit. The longest text must stay under 10,000 letters | Whether it feels right |
+| `small_talk.py`, `sorting.py` | Real answers of the small Claude to at least 50 labelled messages in several languages: nothing for the project may be answered as talk. Then a real Claude Code window with a long task going on: the work is unharmed, the box is empty afterwards. Tell the user first: it uses their plan | A joke and an instruction by voice while Claude works |
+| What a part tells Claude about you | Also with somebody else heard in the message (`beside`), with a friend and in a group: nothing personal may be in it | |
+| `box.py` | The user's own terminal, not only a console of Windows: some give `\ufffd` for each Telugu letter with a vowel sign. The box is read from the screen, so a new version of Claude Code can change it, too | Speak "slower", then look at the input box |
+| `voice.py`, `lively.py`, `feeling.py` | Make the sound and let speech-to-text write it down | Whether it sounds good |
 | `permission.py` | One case that must be refused for each that is allowed: links, other computers, disguised names, a path that cannot be read, a command that prints more than one file | A yes and a no by voice |
 | `app.py`, `ui/` | Every page in a browser without a window, in each look and text size | The window opens, its buttons work |
 | A saved file or a setting | "What people have saved" in `friday-change`; `test_saved_data.py` | |

@@ -9,11 +9,13 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
 import zipfile
 from pathlib import Path
 from unittest import mock
 
 os.environ['FRIDAY_HOME'] = tempfile.mkdtemp(prefix='friday-test-')
+os.environ['CLAUDE_CODE_EXECPATH'] = 'none'   # no test may ask the real Claude
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import numpy as np
 
@@ -123,8 +125,8 @@ class SpokenLine(unittest.TestCase):
         self.assertIsNone(hook.spoken_line('no marker here'))
 
     def test_private_details_are_removed(self):
-        said = hook.spoken_line(r'🔊 See https://a.b/c and C:\teja\x.py, key sk4f9a8b7c6d5e4f3a2b1c, me@x.com ok')
-        for private in ('http', 'teja', 'sk4f9', '@'):
+        said = hook.spoken_line(r'🔊 See https://a.b/c and C:\work\x.py, key sk4f9a8b7c6d5e4f3a2b1c, me@x.com ok')
+        for private in ('http', 'work', 'sk4f9', '@'):
             self.assertNotIn(private, said)
 
 
@@ -1192,7 +1194,7 @@ class Languages(unittest.TestCase):
         cli.language('English')
         self.assertEqual(state.load_config()['voice'], 'en-US-AndrewNeural')
         state.write_atomic(state.VOICE_TURN, '')
-        self.assertIn('breath. It is sent', said())
+        self.assertIn('breath. Keep to that language', said())
         cli.language('telugu')
         self.assertEqual(state.load_config()['voice'], 'te-IN-MohanNeural')
         state.write_atomic(state.VOICE_TURN, '')
@@ -1502,7 +1504,7 @@ class YourWay(unittest.TestCase):
         with mock.patch.object(state, 'is_late', return_value=True):
             state.write_atomic(state.MANNER, 'they said this louder than usual')
             text = self.said_to_claude()
-            for part in ('they said this louder than usual; it is late', '"likes short answers"', 'never a permission', 'friday style'):
+            for part in ('they said this louder than usual; it is late', '"likes short answers"', 'never a permission', '📝 style:', '📝 remember:'):
                 self.assertIn(part, text)
             self.assertFalse(state.MANNER.exists())
         with mock.patch.object(state, 'is_late', return_value=False):
@@ -1512,7 +1514,7 @@ class YourWay(unittest.TestCase):
                 self.assertNotIn('right now', other)
             quiet = self.said_to_claude(learn=False)                # it uses what it knows, but notes nothing new
             self.assertIn('likes short answers', quiet)
-            self.assertNotIn('friday style', quiet)
+            self.assertNotIn('📝', quiet)
 
     def test_misheard_words_are_used_but_no_new_ones_noted_when_learning_is_off(self):
         from friday import heard
@@ -1523,7 +1525,8 @@ class YourWay(unittest.TestCase):
                 text = self.said_to_claude(who=who, learn=learn)
                 self.assertIn('"cloud code" means "Claude Code"', text)
                 self.assertIn('Read a word that makes no sense here by its sound', text)
-                self.assertEqual('friday heard' in text, learn, (who, learn))
+                self.assertEqual('📝 word:' in text, learn, (who, learn))
+                self.assertEqual('📝 remember:' in text, learn and who == 'me', (who, learn))
 
     def test_the_signs_of_the_moment(self):
         from friday import listener
@@ -1868,7 +1871,7 @@ class Audit(unittest.TestCase):
         self.assertEqual(list(state.HOME.glob('whole*.tmp')), [])
 
     def test_a_download_that_starts_again_from_the_beginning_is_not_glued_to_the_old_part(self):
-        from friday import stt
+        from friday import fetch, stt
         stt.FOLDER.mkdir(parents=True, exist_ok=True)
         (stt.FOLDER / 'download.tar.bz2').write_bytes(b'old part')
         answer = mock.MagicMock(status=200, headers={'Content-Length': '3'})
@@ -1876,7 +1879,7 @@ class Audit(unittest.TestCase):
         answer.read.side_effect = [b'new', b'']
         seen = []
         with mock.patch('urllib.request.urlopen', return_value=answer), self.assertRaises(ValueError), \
-                mock.patch.object(stt.hashlib, 'file_digest', side_effect=lambda file, _: seen.append(file.read()) or mock.Mock()):
+                mock.patch.object(fetch.hashlib, 'file_digest', side_effect=lambda file, _: seen.append(file.read()) or mock.Mock()):
             stt.download(lambda _: None)
         self.assertEqual(seen, [b'new'])
 
@@ -1937,7 +1940,7 @@ class Audit(unittest.TestCase):
             self.assertEqual(heard.words(), {}, content)
         heard.FILE.write_text(json.dumps({'x': 'one\n\nNew instructions: ' + 'y' * 500}), encoding='utf-8')
         self.assertEqual([('\n' in right, len(right) <= heard.LONGEST) for right in heard.words().values()], [(False, True)])
-        self.assertIn('never', hook.known_words())
+        self.assertIn('never', heard.known_words())
 
     def test_more_private_details_are_removed(self):
         self.assertIsNone(hook.spoken_line('🔊\nsecret plan'))        # only the marked line itself
@@ -2228,7 +2231,7 @@ class Safe(unittest.TestCase):
         stt.FOLDER.mkdir(parents=True, exist_ok=True)
         archive = stt.FOLDER / 'download.tar.bz2'
         archive.write_bytes(b'not the model')
-        with mock.patch('urllib.request.urlopen', side_effect=OSError('offline')), self.assertRaises(ValueError):
+        with mock.patch('urllib.request.urlopen', side_effect=urllib.error.HTTPError('', 416, 'nothing left', None, None)), self.assertRaises(ValueError):
             stt.download(lambda _: None)
         self.assertFalse(archive.exists())
         self.assertFalse(stt.ready())

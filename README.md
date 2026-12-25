@@ -47,7 +47,10 @@ Three looks: Carbon (above), Paper and Ultramarine.
 - **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. The assistant sends your message when you
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
 - **Talk while Claude is working:** you need not wait. The assistant asks Claude to read your message at once, and says so when an answer takes long.
-- **It learns:** your tones, how you call it, and words that were written wrongly. Say "not X, I said Y" once and it is remembered.
+- **Talk about anything meanwhile:** a joke, your day, the weather or "remind me at five" is answered aloud beside your project. It never gets into the conversation there, and the work goes on. It learns from you what belongs where.
+- **It remembers:** what you talk about, in every project, stays on your computer. Tell it about your day or a decision here, and it knows it in another project next week. "What did we talk about yesterday?" works, too.
+- **It has a character:** it jokes, is glad or sorry with you, fits its tone to yours, and the voice follows. It speaks the language you chose, whichever one you use yourself.
+- **It learns:** your tones, how you call it, how you talk, and words that were written wrongly. Say "not X, I said Y" once and it is remembered.
 - **Interrupt:** just start talking while it speaks.
 - **Stop, remind, look back:** "cancel that" stops Claude, "remind me in 20 minutes to check the tests" is said aloud at that time (also "every day at nine"), and "what did we finish today?" sums up the day. The app's Today page shows both.
 - **Back up:** `friday backup D:\` puts your names, voices, notes and settings in one file, locked with a password. `friday restore` brings them back.
@@ -103,5 +106,7 @@ These parts in this folder were made by others and keep their own terms. The tex
 | Fonts | Host Grotesk, Anek Telugu | OFL 1.1 |
 
 The installer loads the libraries in `requirements.txt` from their makers, each with its own licence. Private mode, group mode and a short "turn off" load Meta's Omnilingual ASR, through sherpa-onnx, when you first use them.
+The voices luna and leo load [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone when you first choose one. Its code is MIT, the model has the
+[OpenRAIL-M licence](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which forbids harmful uses.
 No sound of the online voices is in this folder: the app gets an example from Microsoft when you press play. Microsoft's and Sarvam's own terms hold for what their voices say.
 For commercial use take out the Hindi voice, and check the rest yourself.

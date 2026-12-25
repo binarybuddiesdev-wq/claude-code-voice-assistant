@@ -17,10 +17,47 @@ Python 3.12 or newer, on Windows only. No server and no open network port.
    a message was sent, tuning.py makes these longer.
 5. When you stop, **sending.py** presses the key again and Claude Code sends the text. In an unknown voice it presses Escape instead. It then watches until Claude Code has taken the
    message, so that a prompt which you type later is never taken for a spoken one. Meanwhile **group.py** has sorted the voices, and leaves for hook.py who said what in this message.
-6. Claude Code runs **hook.py** for each prompt. It adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
+6. Claude Code runs **hook.py** for each prompt. A spoken message of yours is first looked at by **small_talk.py**: is it for the project, or just talk? See "Two conversations" below. What is for the project gets
+   the texts of **telling.py** and of the parts on the plug board (**extras.py**). That adds the request to end the answer with one line that starts with 🔊, the words that are often misheard
    (**heard.py**), what is known about how you talk (**style.py**), and signs of the moment: you spoke differently from usual, had to say it again, called from
-   another program, or it is late. Claude judges your mood from your words together with these signs. If Claude was still busy, the listener presses Claude Code's "send now" keys.
-7. When Claude finishes, hook.py puts that line in a queue. The listener has it spoken by **voice.py**, then listens again for 12 seconds.
+   another program, or it is late. Claude judges your mood from your words together with these signs. When it was certainly you, it also adds what fits from the memory (**memory.py**), and what was finished on a day you ask about (**diary.py**). The list of `friday` commands is added at first and then
+   once in a quarter of an hour, because it stays in the conversation. All of it together stays under 10,000 letters, the most that Claude Code takes from a hook. If Claude was still busy, the listener presses Claude Code's "send now" keys.
+7. When Claude finishes, hook.py puts that line in a queue. The listener has it spoken by **voice.py**, then listens again for 12 seconds. A sign such as 😄 at its beginning says how it should sound (**feeling.py**).
+   The lively voice makes the next sentence while you hear one. When it has a fault, another voice speaks.
+8. Then **notes.py** saves what Claude noted in lines with 📝 at the very end of the answer, and keeps your message with the beginning of the answer in the memory, without secrets (**private.py**). A note whose words stand in a file or a page that
+   Claude read, and not in what you said, is left out. `📝 about` holds other words for the same thing: when you talked about a sister who marries, "when is the wedding" finds it, too.
+   Typed messages are kept, too, but get no extra text, so also no such words. A fault in the memory never stops the spoken answer.
+
+## Two conversations
+
+What you say that has nothing to do with the project is answered aloud beside Claude Code. It never enters the conversation there, and work that is going on is not stopped.
+
+1. **sorting.py** knows words that clearly mean work, some from the first day and more from you. A message with enough of them goes to Claude Code at once. It never decides "just talk" by itself.
+2. For every other message, hook.py starts `run.py small_talk`, which asks a small, quick Claude (`claude -p`, model Sonnet, no tools, no files, nothing kept). Its first word is WORK, TALK or LOOK (talk that needs the internet).
+   That takes about 1.5 seconds. For WORK, hook.py goes on as always. For the others it tells Claude Code to drop the message (`decision: block`), and the program has the answer spoken and keeps it in the memory.
+3. Both in one sentence, or not sure: work. No answer in 6 seconds, no connection, a used-up plan, an odd answer: to Claude Code, as before. After two such misses in a row it rests for ten minutes, then twice as long each time.
+   The file `.claim` decides who is right when both sides come to an end at the same moment, so a message is never answered twice and never by nobody.
+4. Claude Code puts a dropped text back into its input box, where it would stick to the next message. **box.py** reads the window's own text and presses Ctrl+U there, but only while the box holds nothing but that text.
+   A window without a console of its own, such as the panel of an editor, cannot be read; there the text stays, and the log says so.
+5. The small Claude also sees the last talks of both sides, so "yes" finds the right one, "build that" brings the talk along to Claude Code, and "no, that was for the project" sends the message on.
+
+It learns from three teachers: each decision of the small Claude, a note `📝 talk` of the Claude in the project when a message was no work, and you, when you say that something went to the wrong place. Your word counts four times,
+and the message is shown to the small Claude as an example from then on. What sorting.py decided alone teaches nothing, or it would only agree with itself.
+
+Friends, groups, unknown voices and typed messages always go to Claude Code. When you spoke but somebody else was heard in it, too, the small Claude answers without anything personal, nothing is kept or learned, and it can only set a reminder or change the speed.
+
+## The plug board
+
+`extras.py` has the list `EXTRAS`: `notes`, `heard`, `style`, `memory`, `diary`, `sorting`, `small_talk`. hook.py, the window and these parts themselves call "whoever has something to say to this" and do not know who answers.
+
+- **Take a part out:** take its name out of `EXTRAS`, or delete its file. The rest goes on; a test really deletes each file in turn and tries it. Its own `friday` command then says that it is missing.
+- **Add one:** a file with one or more functions called `plug_...`, and its name in `EXTRAS`. The top of `extras.py` says what each function gets and gives back.
+- A fault in one part is written into the log, and the others still get their turn.
+- No other file may import one of them at its top; a test checks it. What several parts need is in files without a will of their own: `words.py`, `private.py`, `state.py`.
+
+The listener's own parts (microphone, wake name, voice check, sending, speaking) are not on the board: each needs the one before it. What can be left out or exchanged there, such as a voice, already falls back to another.
+
+## Private mode
 
 With `friday private on`, steps 3 and 5 differ: the assistant records by itself, **stt.py** turns speech into text on this computer, and the assistant types it.
 
@@ -40,16 +77,23 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 
 | File in `friday/` | What it does |
 |---|---|
-| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener` and `app`, and `shim` for the installer. Only `hook.py` is started directly by Claude Code, also with `-I` |
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk` and `box`, and `shim` for the installer. Only `hook.py` is started directly by Claude Code, also with `-I` |
 | `listener.py`, `sending.py`, `speaking.py` | The background program: when to listen and recover; the keys that start, send and throw away a recording; what to say next, and what a spoken command does |
 | `group.py` | Several people in one message: who said what, with their words, while you still talk |
 | `recording.py` | Which programs have a microphone open now, from Windows' sound system |
 | `wake.py` | The wake name, saved names, speech detection, the class `Conversation` |
 | `speaker.py` | Voiceprints: you, friends, everybody else |
 | `turn.py` | Did the sentence end? |
-| `voice.py`, `offline.py`, `sarvam.py` | Speaking: Microsoft online, on this computer, Sarvam |
+| `voice.py`, `offline.py`, `lively.py`, `sarvam.py` | Speaking: Microsoft online, plain on this computer, lively on this computer, Sarvam |
+| `feeling.py` | How a line should sound, and in which language it is |
+| `fetch.py` | Gets a model from its makers and uses only the original |
 | `stt.py` | Speech to text on this computer: private mode, the words of each person in group mode, and a short "turn off" that the voice check was not certain of |
 | `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question |
+| `telling.py` | What Claude is told together with your message |
+| `extras.py` | The plug board: which parts add something, and what they may do |
+| `small_talk.py`, `sorting.py` | The second conversation, for all that is not about the project; what it learned about what belongs where |
+| `box.py` | Empties Claude Code's input box after a message that was not passed on |
+| `words.py` | Short texts: cleaned, and compared by their words, also in another form or another script |
 | `permission.py`, `answers.py` | Which permission questions may be answered by voice; your yes and no |
 | `progress.py` | Short news during long work |
 | `window.py` | Windows, keys, processes |
@@ -59,6 +103,8 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `checkup.py`, `missed.py` | `friday check`; calls that just failed, for "That was me" |
 | `claude_settings.py` | Adds the assistant to `~/.claude/settings.json` and takes it out again |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
+| `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |
+| `private.py` | Takes addresses, keys and told secrets out of what is spoken or kept |
 | `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
 | `backup.py` | Everything personal in one locked file, and back |
 | `identity.py` | The name you gave: icon, title, task bar, Start menu |
@@ -66,7 +112,7 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 | `state.py` | Settings with their defaults, and the small files the parts use to talk to each other |
 | `languages.py` | Everything that differs per language |
 
-`models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB speech-to-text model (`stt.py`).
+`models/` holds the speech models. All are in the repository, so nothing else has to be downloaded, except the 290 MB speech-to-text model (`stt.py`) and the 123 MB of the lively voice (`lively.py`), each when it is first used.
 
 ## Who may use whom
 
@@ -79,7 +125,13 @@ flowchart TD
   app -. only when needed .-> sound
   cli -. only when needed .-> sound
   sound["sound and models: wake, speaker, group, turn, voice, stt"] --> small
-  small["small parts: settings, languages, notes, permission, window"] --> state["state.py"]
+  hook --> board["extras.py: the plug board"]
+  app --> board
+  cli --> board
+  board -. looks them up by name .-> parts["memory, notes, heard, style, diary, sorting, small_talk"]
+  parts --> small
+  parts --> board
+  small["small parts: settings, languages, words, permission, window"] --> state["state.py"]
 ```
 
 `tests/test_rules.py` checks the first three and the last of these, so they cannot slip:

@@ -104,6 +104,13 @@ class LinesThatTestsRun(unittest.TestCase):
             with mock.patch.object(run_tests, 'PROGRAM', Path(folder)):
                 self.assertEqual(run_tests.shares({('x', 1), ('x', 2), ('other', 4)}), {'x': 20, 'all': 20})
 
+    def test_no_test_is_left_out(self):
+        """tools/run_tests.py finds the classes by this line, so another way of writing it would be skipped without a word."""
+        for file in (ROOT / 'tests').glob('test_*.py'):
+            for node in ast.parse(file.read_text(encoding='utf-8')).body:
+                if isinstance(node, ast.ClassDef) and any(isinstance(part, ast.FunctionDef) and part.name.startswith('test_') for part in node.body):
+                    self.assertEqual([ast.unparse(base) for base in node.bases], ['unittest.TestCase'], f'{file.name}: {node.name}')
+
     def test_every_part_with_a_limit_exists(self):
         self.assertLessEqual(set(run_tests.LEAST), {'all', *FILES})
         self.assertIn('permission', run_tests.LEAST)

@@ -15,7 +15,7 @@ FOLDER, PROGRAM = ROOT / 'tests', ROOT / 'friday'
 # The least per cent of its lines that the tests must run: for the whole program, and for the parts that decide who may do what, or keep what is yours.
 # They only say that a line ran, not that it is right. Raise a number when it has become better, never lower one to get through.
 # They stand one or two below what was measured on 24 December 2026, because GitHub's computers have no microphone.
-LEAST = {'all': 77, 'permission': 98, 'group': 96, 'backup': 96, 'recording': 93, 'state': 89, 'answers': 87, 'sending': 86, 'hook': 84, 'speaker': 83, 'listener': 81}
+LEAST = {'all': 77, 'permission': 98, 'group': 96, 'backup': 96, 'recording': 93, 'state': 89, 'answers': 87, 'sending': 86, 'hook': 88, 'memory': 96, 'notes': 93, 'private': 98, 'small_talk': 96, 'sorting': 98, 'telling': 94, 'words': 98, 'extras': 95, 'box': 69, 'speaker': 83, 'listener': 81}
 
 
 def one_group(names, result):

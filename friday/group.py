@@ -122,6 +122,7 @@ class Group:
         self.stretch, self.silent, self.at, self.new = [], 0, 0, 0
         self.before = deque(maxlen=GAP)   # speech is noticed a little late: without this the first word is missing
         self.found, self.waiting, self.left_out = [], queue.Queue(), []
+        self.strange = []     # numbers about each voice it does not know, for the log
         self.unsure = False   # somebody may have talked whom `finish` does not name
         self.thread = threading.Thread(target=self.work, daemon=True)
         self.thread.start()
@@ -211,12 +212,24 @@ class Group:
                 name = self.met.number(centres[person], taken)
                 taken.add(name)
             names[person] = name
+            if likeness < known:
+                self.strange.append((name, self.numbers(pieces, person, likeness)))
         # A word or two of somebody else is given to whoever sounds closest. In 288 messages with one it is noticed in 81 %; without one, 13 % of 288 count as unsure, too.
         # Measured with one known voice. A friend's word sounds known, but the friend is not among the names.
         brief = [vector for stretch in self.found if stretch.pieces < PART for vector in stretch.described]
         for likeness, name in map(self.closest, (*self.left_out, *brief)):
             self.unsure |= likeness < CLEARLY_OTHER or name not in names.values()
         return [(stretch, first, last, names[person]) for stretch, first, last, person in pieces]
+
+    @staticmethod
+    def numbers(pieces, person, likeness):
+        """How such a voice differs from the rest of the message, so that a wrong second voice can be understood later. No sound and no words."""
+        def loud(own):
+            values = [stretch.loud[a:b] for stretch, a, b, who in pieces if (who == person) == own]
+            return float(np.concatenate(values).mean()) if values else 0.0
+        length, begins = sum(b - a for _, a, b, _ in pieces), next(i for i, piece in enumerate(pieces) if piece[3] == person)
+        before = sum(b - a for _, a, b, _ in pieces[:begins])
+        return f'likeness {likeness:.2f}, {loud(True) / max(loud(False), 1e-9):.1f} times as loud as the others, begins after {100 * before / max(length, 1):.0f} % of the speech'
 
     def finish(self, patience=4):
         """After `patience` seconds the words that are not written yet are left out; who spoke is always there."""
@@ -261,3 +274,5 @@ def tell(group, number):
             state.write_atomic(state.WHO_SAID, json.dumps({'group': group.together, 'message': number, 'unsure': bool(group.unsure), 'turns': turns}, ensure_ascii=False))
     if len(talked) > 1:
         state.log(f'{len(talked)} people spoke in this message, {sum(isinstance(name, str) for name in talked)} of them I know')
+        for name, numbers in group.strange:
+            state.log(f'voice {name}, not known: {talked.get(name, 0):.1f} s, {numbers}')

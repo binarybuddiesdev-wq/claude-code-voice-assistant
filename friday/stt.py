@@ -1,13 +1,11 @@
 """Private mode: speech becomes text on this computer, and only the parts spoken by a known voice are used."""
-import hashlib
 import re
-import tarfile
 import unicodedata
-import urllib.request
 
 import numpy as np
 import onnxruntime
 
+from friday.fetch import fetch
 from friday.speaker import Anyone
 from friday.state import HOME
 from friday.wake import RATE
@@ -55,38 +53,7 @@ def ready():
 
 def download(report=print):
     """About 290 MB, once. Continues where it stopped."""
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    archive, size = FOLDER / 'download.tar.bz2', None
-    for _ in range(20):
-        done = archive.stat().st_size if archive.exists() else 0
-        if size and done >= size:
-            break
-        request = urllib.request.Request(SOURCE, headers={'Range': f'bytes={done}-'})
-        try:
-            with urllib.request.urlopen(request, timeout=30) as answer:   # noqa: S310  the address is fixed, above
-                done = done if answer.status == 206 else 0   # otherwise it sends everything again from the beginning
-                size = done + int(answer.headers['Content-Length'])
-                with archive.open('ab' if done else 'wb') as file:
-                    while chunk := answer.read(1 << 20):
-                        file.write(chunk)
-        except OSError as error:
-            if getattr(error, 'code', None) == 416:  # nothing left to download
-                break
-            report(f'  connection problem, continuing: {error}')
-    with archive.open('rb') as file:
-        if hashlib.file_digest(file, 'sha256').hexdigest() != FINGERPRINT:
-            file.close()
-            archive.unlink()
-            raise ValueError('The download was damaged or is not the original, so it was thrown away.')
-    with tarfile.open(archive, 'r|bz2') as packed:  # one pass: unpacking is slow
-        for member in packed:
-            target = {'model.int8.onnx': MODEL, 'tokens.txt': TOKENS}.get(member.name.rsplit('/', 1)[-1])
-            if target:
-                with packed.extractfile(member) as source, target.with_suffix('.part').open('wb') as file:
-                    while chunk := source.read(1 << 20):
-                        file.write(chunk)
-                target.with_suffix('.part').replace(target)
-    archive.unlink()
+    fetch(SOURCE, FINGERPRINT, FOLDER, {'model.int8.onnx': MODEL, 'tokens.txt': TOKENS}, report)
 
 
 def only_known(audio, owner):

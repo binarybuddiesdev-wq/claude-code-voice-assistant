@@ -4,9 +4,9 @@ import re
 import time
 from datetime import datetime, timedelta
 
-from friday.heard import clean
-from friday.hook import without_private
-from friday.state import HOME, one_at_a_time, write_atomic
+from friday.private import without_private
+from friday.state import HOME, before_change, one_at_a_time, write_atomic
+from friday.words import clean
 
 FILE, LAST = HOME / 'reminders.json', HOME / 'reminder-last.json'
 MOST, LONGEST, FURTHEST = 30, 160, 366   # how many, letters, days
@@ -68,6 +68,7 @@ def add(when, text, every='', most=MOST):
     if every == 'weekday' and at.weekday() > 4:
         at = _following(at, every)
     with one_at_a_time():
+        before_change(FILE, list)
         known = waiting()
         if len(known) >= most:
             return None
