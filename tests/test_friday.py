@@ -642,6 +642,26 @@ class OffMeansOff(unittest.TestCase):
         self.assertEqual(live.Reader().now()[0], 'off')
         self.assertFalse(state.PAUSED.exists())
 
+    def test_a_pause_outlasts_a_crash_and_signing_in_to_windows(self):
+        """Nothing but you opens the microphone again: not the hook that starts it once more, and not Windows."""
+        for arguments, crashes, before, stays in ((['x', 'signin'], False, '', True), (['x', 'signin'], True, '', True), (['x'], True, '', True), (['x', 'signin'], True, '4242', False)):
+            seen = []
+            state.write_atomic(state.WANTED, '')
+
+            def run(crashes=crashes, before=before, seen=seen):
+                seen.append(state.PAUSED.exists())
+                state.write_atomic(state.PAUSED, '')   # you pause it now, or once more
+                if crashes:
+                    raise RuntimeError('something new')
+            state.write_atomic(state.PAUSED, before)
+            with mock.patch.object(self.module, 'Listener', return_value=mock.Mock(run=run)), mock.patch.object(self.module.sys, 'argv', arguments):
+                if crashes:
+                    self.assertRaises(RuntimeError, self.module.main)
+                else:
+                    self.module.main()
+            self.assertEqual(seen, [stays and len(arguments) > 1], arguments)   # turned on by you: it listens. The pause of a program that is gone does not count
+            self.assertEqual(state.PAUSED.exists(), crashes, arguments)
+
     def test_it_starts_although_somebody_is_just_looking_whether_it_runs(self):
         looks = [None, None, mock.Mock()]
         with mock.patch.object(state, 'hold_lock', side_effect=looks), mock.patch.object(self.module, 'Listener') as begun, \
@@ -699,11 +719,17 @@ class Identity(unittest.TestCase):
             self.assertEqual(self.identity.app_name({'wake_phrase': phrase}), name)
             self.assertEqual(self.identity.first_letter(name), letter)
 
-    def test_every_letter_is_well_formed(self):
-        self.assertEqual(len(self.identity.PINS), 26)
-        for letter, rows in self.identity.PINS.items():
-            rows = rows.split()
-            self.assertEqual((len(rows), len({len(row) for row in rows})), (5, 1), letter)
+    def test_an_entry_with_an_icon_from_before_gets_the_new_one(self):
+        state.save_config(wake_phrase='Jarvis')
+        self.addCleanup(self.identity.forget_start_menu)
+        self.identity.follow_name()
+        title, folder, icon = self.identity.MADE.read_text(encoding='utf-8').splitlines()
+        self.assertTrue(Path(icon).exists())
+        state.write_atomic(self.identity.MADE, f'{title}\n{folder}')   # as the version before wrote it
+        with mock.patch.object(self.identity, '_powershell', side_effect=lambda script, LINK, ICON, **_: Path(LINK).write_bytes(b'run.py app open' + ICON.encode())):
+            self.identity.follow_name()
+        self.assertIn(icon.encode(), (self.identity.START_MENU / 'Jarvis.lnk').read_bytes())
+        (self.identity.START_MENU / 'Jarvis.lnk').unlink()
 
     def test_the_start_menu_and_the_icon_follow_the_name(self):
         self.assertTrue(self.identity.START_MENU.is_relative_to(state.HOME))   # never your real one

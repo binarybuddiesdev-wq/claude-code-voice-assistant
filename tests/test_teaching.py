@@ -74,6 +74,18 @@ class AName(unittest.TestCase):
         self.learn(1, 2, 3)
         self.assertTrue(state.PAUSED.exists())
 
+    def test_a_pause_that_you_ask_for_during_a_recording_stays_too(self):
+        """Otherwise the microphone would be open again although you paused it."""
+        with teaching.not_listening():
+            self.assertTrue(state.PAUSED.exists())
+            state.pause()
+        self.assertTrue(state.PAUSED.exists())
+
+    def test_when_you_go_on_during_a_recording_nothing_is_paused_afterwards(self):
+        with teaching.not_listening():
+            state.remove(state.PAUSED)
+        self.assertFalse(state.PAUSED.exists())
+
     def test_one_recording_ends_soon_after_you_stop(self):
         for pattern, seconds in (((False, True, True) + (False,) * 30, 1.0), ((False,) * 60, None)):
             microphone, models = hears(*pattern)

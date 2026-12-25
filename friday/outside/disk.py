@@ -20,6 +20,10 @@ def inside(path, folder, itself=False):
     return (itself and target == home or home in target.parents) and home != yours and home not in yours.parents and home.parent != home
 
 
+def is_folder(path):
+    return Path(path).is_dir()
+
+
 def is_file(path, folder):
     return Path(folder, path).is_file()
 

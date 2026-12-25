@@ -641,6 +641,29 @@ class SmallPermissions(unittest.TestCase):
         for name in ('environment.md', 'monkey.txt', 'src/author.json', 'config.py', 'src/oauth.py', 'git/config.md', 'codes.txt', 'passage.txt'):
             self.assertEqual(self.ask('Read', file_path=name), permission.LOOK, name)
 
+    def test_more_files_that_are_known_for_their_secrets(self):
+        for name in ('.envs/.production/.django', '.dev.vars', '.databrickscfg', 'rclone.conf', 'krb5.keytab', 'login.keychain-db', 'store.pkcs12', '.m2/settings.xml', '.gradle/gradle.properties', '.dockerconfigjson', '.dockercfg',
+                     '.terraformrc', 'serviceAccountKey.json', 'firebase-adminsdk-x.json', 'google-services.json', 'mnemonic.txt', 'seed-phrase.txt', '2fa_backup.txt', 'otp.txt', 'wg0.conf', 'application-prod.properties',
+                     'appsettings.Production.json', 'config/local_settings.py', '1password.csv', 'bitwarden.json', '.snowflake/connections.toml', 'dbt/profiles.yml', 'server.pem.bak', 'id.p12~', 'wp-config.php-backup', 'auth.json5', 'nuget.config', 'pip.ini', 'Local State', 'Web Data'):
+            self.assertIsNone(self.ask('Read', file_path=name), name)
+            self.assertIsNone(self.ask('Bash', command=f'cat {name}'), name)
+        for name in ('src/envs.md', 'src/seed.py', 'src/profiles.py', 'src/application.py', 'src/settings.py', 'android/gradle/x.md', 'docs/otpravka.md', 'src/vars.css', 'src/googleServices.ts', 'src/passwordless.md', 'config/app.yml', '.gitignore', '.github/workflows/tests.yml'):
+            self.assertEqual(self.ask('Read', file_path=name), permission.LOOK, name)
+
+    def test_outside_the_project_only_what_is_written_to_be_read(self):
+        """No list of secret names is ever complete, and there the assistant knows nothing about the files."""
+        home = Path.home()
+        for path in (home / '.newtool' / 'login.txt', home / 'AppData/Roaming/New Tool/notes.txt', home / 'AppData/Local/x.log', 'C:/ProgramData/x/notes.txt', 'C:/work/accounts.json', 'C:/work/settings.toml', 'C:/work/data', 'C:/work/x.sqlite',
+                     'C:/work/.hidden/x.md', 'C:/work/x.ini', 'C:/work/x.cfg', 'C:/work/x.py:y'):
+            self.assertIsNone(self.ask('Read', file_path=str(path)), path)
+        for command in ('cat ../data', 'cat ../accounts.json', 'type C:/work/x.ini', 'head -n 5 ../.newtool/x.txt', 'cat ../a.md ../accounts.json', 'cat a.txt ../accounts.json', 'ls ../.newtool'):
+            self.assertIsNone(self.ask('Bash', command=command), command)
+        folder = Path(tempfile.mkdtemp()).resolve()
+        for path in ('C:/work/readme.md', 'C:/work/app.py', 'C:/work/picture.PNG', 'C:/work/x.pdf', 'C:/work/build.log', folder / 'x.txt', home / 'Documents' / 'plan.md'):
+            self.assertEqual(self.ask('Read', file_path=str(path)), permission.OUTSIDE, path)
+        for command in ('ls ..', f'ls ../{folder.name}', 'cat ../a.md', 'git log main..dev'):
+            self.assertEqual(self.ask('Bash', command=command), permission.OUTSIDE, command)
+
     def test_a_project_below_a_hidden_folder_still_works(self):
         project = Path(self.project, '.worktrees', 'one')
         project.mkdir(parents=True)

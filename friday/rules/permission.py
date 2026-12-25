@@ -4,9 +4,10 @@ It only decides. Where a path leads in the end tells `disk`, see outside/disk.py
 import re
 
 LOOK, OUTSIDE, SEARCH, EDIT, RUN = 'may_look', 'may_look_outside', 'may_search', 'may_edit', 'may_run'   # names of the spoken questions, see languages.py
-SECRET = re.compile(r'(^|[\s\\/._-])(env|secrets?|credentials?|creds?|kubeconfig|passwords?|passwd|tokens?|(api|secret|private|access)?keys?|key4|logins|id_[a-z0-9]+|npmrc|pypirc|netrc|pgpass|htpasswd|tfstate|tfvars|'
-                    r'[a-z]*_history|service[_-]?account|cookies|wallet|login data|envrc|[a-z]*api_?keys?|vault[_-]?pass|s3cfg|boto|yarnrc|bearer|(recovery|backup)[_-]?codes?)\d*([\s\\/.:_~-]|$)'
-                    r'|(^|[\s\\/])(\.git[\\/]config|\.my\.cnf|auth\.json|wp-config\.php)|\.(pem|pfx|p12|p8|key|kdbx|jks|keystore|ppk|ovpn|gpg|asc)$|[\\/](\.(ssh|aws|azure|gnupg|kube|docker|claude|codex|gemini|friday-voice)|gcloud|\.config[\\/]gh)([\\/]|$)', re.IGNORECASE)
+SECRET = re.compile(r'(^|[\s\\/._-])(env|secrets?|credentials?|creds?|kubeconfig|passwords?|passwd|tokens?|(api|secret|private|access)?keys?|key4|logins|mnemonic|seed[_-]?phrase|(2fa|otp|totp)([_-]?(codes?|backup))?|id_[a-z0-9]+|npmrc|pypirc|netrc|pgpass|htpasswd|tfstate|tfvars|'
+                    r'[a-z]*_history|service[_-]?account\w*|cookies|wallet|(login|web) data|local state|firebase-adminsdk[\w-]*|google-services|(1password|bitwarden|lastpass|keepass)\w*|envrc|[a-z]*api_?keys?|vault[_-]?pass|s3cfg|boto|yarnrc|bearer|(recovery|backup)[_-]?codes?)\d*([\s\\/.:_~-]|$)'
+                    r'|(^|[\s\\/])(\.git[\\/]config|\.my\.cnf|auth\.json|wp-config\.php)|(^|[\s\\/])(\.(dev\.vars|databrickscfg|docker(cfg|configjson)|terraformrc|mylogin\.cnf)|(rclone|wg\d*|pip)\.conf|pip\.ini|nuget\.config|(local|production)_settings\.py|appsettings(\.\w+)*\.json|application(-\w+)?\.(properties|ya?ml)|\.m2[\\/]settings\.xml|gradle\.properties|profiles\.ya?ml)([.~]|$)'
+                    r'|\.(pem|pfx|p12|pkcs12|p8|key|keytab|keychain(-db)?|kdbx|jks|keystore|ppk|ovpn|gpg|asc)((\.(bak|old|orig|save|copy|\d+))|~)?$|[\\/](\.(ssh|aws|azure|gnupg|kube|docker|claude|codex|gemini|friday-voice|envs|password-store|snowflake|dbt)|gcloud|github cli|\.config[\\/](gh|op|rclone))([\\/]|$)', re.IGNORECASE)
 # A change to one of these changes what later runs by itself.
 SETS_UP = re.compile(r'(^|[\\/])(\.git|\.gitattributes|\.gitmodules|\.gitconfig|\.claude|\.cursor|\.windsurf|\.[a-z]+rules|\.[a-z]+rc(\.\w+)*|\.(bash_)?profile|pyproject\.toml|setup\.(py|cfg)|tox\.ini|pytest\.ini|'
                      r'noxfile\.py|(site|user)customize\.py|conftest\.py|build\.rs|cargo\.toml|\.cargo|(agents|gemini|claude|skill)(\.\w+)?\.md|copilot-instructions\.md|[^\\/]*\.instructions\.md|(manage|tasks|fabfile|dodo|build|wsgi|asgi)\.py|[^\\/]*(requirements|constraints)[^\\/]*\.txt|(requirements|constraints)[\\/].*\.txt|(hatch_build|conanfile|sconstruct|sconscript|wscript|pavement)\.py|(rake|gem|fast|brew|pod|cap)file\.rb|extconf\.rb|((pre|post)?install|setup)\.[cm]?[jt]s|vitest\.workspace\.\w+|(conventions|copilot|rules)\.md|(commands|agents|hooks)[\\/].*\.md|hooks[\\/][^\\/]*\.py|package\.swift|mix\.exs|(knexfile|webpack[^\\/]*)\.\w+|\.github|\.circleci|\.gitlab-ci\.yml|jenkinsfile|\.husky|'
@@ -16,6 +17,9 @@ SETS_UP = re.compile(r'(^|[\\/])(\.git|\.gitattributes|\.gitmodules|\.gitconfig|
 # Only what is written to be read or worked on. Everything else, such as .yml, .toml, .json, .jar or no ending at all, may be a setting of a tool or a program.
 SOURCE = re.compile(r'\.(py|[cm]?[jt]sx?|css|s[ac]ss|less|html?|vue|svelte|astro|mdx?|rst|txt|tex|csv|tsv|sql|graphql|proto|java|kt|scala|groovy|go|rs|c|h|cc|cpp|hpp|cs|fs|vb|swift|m|mm|rb|php|pl|lua|r|jl|'
                     r'dart|exs?|erl|hs|clj|elm|zig|nim|sol)$', re.IGNORECASE)
+# Outside the project nothing is known about the files, and no list of secret names is complete. So only what people write to be read or looked at, and nothing out of the folders in which programs keep their own.
+FOR_READING = re.compile(SOURCE.pattern + r'|\.(log|pdf|png|jpe?g|gif|webp|bmp|docx?|xlsx?|pptx?)$', re.IGNORECASE)
+OF_PROGRAMS = re.compile(r'[\\/](\.|AppData([\\/](?!Local[\\/]Temp([\\/]|$))|$)|ProgramData([\\/]|$))', re.IGNORECASE)
 HIDDEN = re.compile(r'(^|[\\/])\.')   # settings of tools: .vscode, .travis.yml, .zshenv
 ELSEWHERE = re.compile(r'\.\.|(^|[{,])[\\/~]|[A-Za-z]:')   # a search pattern that leaves the project
 # Other ways to write a path, which could hide one of the above: PACKAG~1.JSO, package.json::$DATA, 'package.json.'
@@ -55,6 +59,11 @@ def _change(path, folder, disk):
     return None if HIDDEN.search(names[1][len(disk.real('.', folder)):]) else EDIT
 
 
+def _outside(real, disk):
+    """OUTSIDE for a folder, or a file that is written to be read; None for the rest."""
+    return OUTSIDE if not OF_PROGRAMS.search(real) and (disk.is_folder(real) or FOR_READING.search(real)) else None
+
+
 def _look(command, folder, disk):
     """A command that only shows something: where every part of it leads in the end counts, not only how it is written."""
     outside = bool(OUT.search(command))
@@ -63,6 +72,8 @@ def _look(command, folder, disk):
             inside, real = disk.inside(word, folder, itself=True), disk.real(word, folder)
             shown = real[len(disk.real('.', folder)):] if inside else real   # the project's own folder may have any name
             if SECRET.search(shown) or NETWORK.search(shown):
+                return None
+            if not inside and not _outside(real, disk):
                 return None
             outside |= not inside
     return OUTSIDE if outside else LOOK
@@ -78,7 +89,9 @@ def _reading(tool, details, folder, disk):
         return None
     if tool != 'Read':
         return _search(tool, details, path, folder, disk)
-    return (LOOK if folder and disk.inside(path, folder, itself=True) else OUTSIDE) if path else None
+    if not path:
+        return None
+    return LOOK if folder and disk.inside(path, folder, itself=True) else _outside(real, disk)
 
 
 def _changing(_tool, details, folder, disk):

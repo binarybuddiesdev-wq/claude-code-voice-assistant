@@ -74,6 +74,16 @@ def pause():
     write_atomic(PAUSED, '')
 
 
+def paused_by():
+    """Who paused it: '' is you, a number is the program that records something at the moment, None is nobody. When it cannot be read it counts as yours."""
+    try:
+        return patiently(PAUSED.read_text, encoding='utf-8').strip()
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return ''
+
+
 def _settings_in(file):
     """What is written there, {} when there is no such file, or None when it is damaged."""
     try:

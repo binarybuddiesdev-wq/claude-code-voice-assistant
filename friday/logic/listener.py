@@ -388,9 +388,11 @@ def hand_over_space(on):
         state.log(f'the Space key of Claude Code could not be changed: {error!r}')
 
 
-def clear_leftovers():
-    """What the last run left lying: marks, and questions that nobody will answer any more."""
-    for old in (state.STOP, state.PAUSED, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
+def clear_leftovers(by_itself=False):
+    """What the last run left lying: marks, and questions that nobody will answer any more. But when you had paused it, and it starts again `by_itself` after a crash or when you sign in, the microphone stays closed."""
+    if not by_itself or state.paused_by():
+        state.remove(state.PAUSED)
+    for old in (state.STOP, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
         state.remove(old)
     for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS, state.HANDED):
         for old in folder.glob('*'):
@@ -422,7 +424,7 @@ def main():
     if lock is None:
         return
     listener = None
-    clear_leftovers()
+    clear_leftovers(by_itself)
     if not by_itself:
         state.write_atomic(state.WANTED, '')
     elif not state.WANTED.exists():   # you switched it off while it was starting; from here on the file `stop` ends it
@@ -432,6 +434,7 @@ def main():
     try:
         listener = Listener()
         listener.run()
+        state.remove(state.PAUSED)   # not after an error: it will be started again, and your pause still counts then
         state.log('turned off; the microphone is closed')
     except Exception as error:
         state.log(f'stopped because of an error: {error!r}')
@@ -439,7 +442,7 @@ def main():
     finally:
         if listener:
             listener.live.end()
-        for mark in (state.STOP, state.PAUSED, state.NEAR, state.REFUSED, state.KEY_TAKEN):
+        for mark in (state.STOP, state.NEAR, state.REFUSED, state.KEY_TAKEN):
             state.remove(mark)
         hand_over_space(False)
         lock.close()

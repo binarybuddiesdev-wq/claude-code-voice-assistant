@@ -129,6 +129,7 @@ These hold, too:
 | `app.py` | The app window and the optional widget: opens them, passes on what the page asks, colours the title bar |
 | The page: `window.html`, `window.js`, `style.css`; the widget: `widget.html`, `widget.js` | The four places and every setting; the small window |
 | `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is; without it the page works as well |
+| `ring.jpg`, `friday.ico` | A picture of the glass ring, into which `outside/identity.py` draws the first letter of your name for it; the icon without a letter, for the day on which that does not work |
 | `cli.py`, `terminal.py` | The `friday` command: its words and how its answers look; the first setup, and everything that is typed unseen |
 
 | `logic/` | What it does |

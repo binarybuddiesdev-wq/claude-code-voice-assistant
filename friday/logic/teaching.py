@@ -18,15 +18,15 @@ LEARN_SECONDS = 20
 
 @contextmanager
 def not_listening():
-    """The assistant must not take a recording for a call. A pause of your own stays."""
-    was_paused = state.PAUSED.exists()
-    if not was_paused:
-        state.write_atomic(state.PAUSED, str(os.getpid()))
+    """The assistant must not take a recording for a call. A pause of your own stays, also one that you ask for meanwhile."""
+    me = str(os.getpid())
+    if state.paused_by() is None:
+        state.write_atomic(state.PAUSED, me)
     try:
         yield
     finally:
-        if not was_paused:
-            state.PAUSED.unlink(missing_ok=True)
+        if state.paused_by() == me:
+            state.remove(state.PAUSED)
 
 
 def record_take():

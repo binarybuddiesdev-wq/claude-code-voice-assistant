@@ -44,7 +44,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 - **Little battery:** the glass moves only while there is something to see, and stands still when the assistant is off or paused. "Movement: Calm" (General page) lets it stand still while it waits, too. A slower computer gets a softer picture by itself.
 - **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type the name you gave it, click the
   widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop the assistant.
-- **It goes by the name you give it.** The title, the icon with its first letter, the task bar, the Start menu entry and the messages follow the first
+- **It goes by the name you give it.** The title, the icon (the glass ring with its first letter), the task bar, the Start menu entry and the messages follow the first
   wake name, in any script ("Hey Jarvis" becomes Jarvis). Press the Windows key and type the *new* name. Only the command stays `friday`. If you had pinned
   the app to the task bar, unpin the old one and pin it again. An added name (`friday also`) changes nothing here.
 - A change in the window works at once, and a change by voice or command shows up in the window.
@@ -58,7 +58,7 @@ All three close the microphone at once, and the assistant stays off, also after 
   recognise and turning off does no harm. That needs the speech-to-text model on this computer (`friday group on` or `friday private on` loads it; you can switch that off again at once);
 - the command `friday off`.
 
-It cannot hear you while it is off, so it cannot be turned on by voice. For a short break use Pause.
+It cannot hear you while it is off, so it cannot be turned on by voice. For a short break use Pause: it lasts until you press Resume, also when you sign in to Windows again meanwhile.
 
 ## Stop, remind, look back
 

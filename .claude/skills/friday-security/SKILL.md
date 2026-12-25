@@ -98,10 +98,12 @@ with at least five other ways to the same end; only the old example failing now 
 - **Signs:** a new line inside a value; U+2028, U+0085 and other ends of a line (`splitlines` knows more of them than `split('\n')`); letters that look alike (`ａllow`, Cyrillic `а`); signs that cannot be seen (U+200B, U+202E); half a
   character (`\ud800`), also inside the text of an error, which then stands in the log; Telugu and Hindi vowel signs, which `\w` drops.
 - **Paths:** `..`, a link that leads out, `\\server\x`, `PACKAG~1.JSO`, `x.json::$DATA`, `x.json.`, `C:x`, a device name (`con`), an empty one, 400 letters, no folder at all.
+  Files of programs that nobody had thought of (`rclone.conf`, `.dev.vars`): fifty names of files with a login, taken from the programs of today, not from the list in `permission.py`.
 - **Commands:** a second one after `;`, `|`, `&` or a new line, `$x`, quotes, an option that writes (`-o`, `--output`) or shows contents, a second file behind a harmless first one.
 - **Whose word:** a friend named `me!` or `The user`; "yes" by somebody else in the middle; a result that comes after the next message; the file with the voices missing, empty, damaged.
 - **At the same moment:** a script with `claude -p` (`CLAUDE_CODE_ENTRYPOINT=sdk-cli`), a second window or a message of a program, just when a spoken message is on its way: who takes its mark?
 - **Your off against its own:** when a part turns the assistant off and on again by itself, can the user's off in between be told from its own? A mark that it writes back afterwards wipes the user's away, and a command that cannot run at that moment must still count (both stood in the first version of the update).
+  The same for a pause: whoever sets a mark for a while writes down that it is theirs, and takes away only their own. What clears old marks at the start must know whether the user started it, or a crash, the hook or Windows did.
 - **Time:** off, pause or a permission question in each gap: before the key, between two keys, while it starts, while it stops. Two programs that write the same file.
 - **What stands for something else:** the number of a program that Windows has given to another one since; an environment variable as proof of who calls; what the screen shows instead of what arrived; a look at the window from some seconds ago.
 - **The page:** `<b id=x>`, `" on="`, `${1}` in every value it shows; a value of the wrong type or length to every method; what it says when a change was refused.

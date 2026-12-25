@@ -2,7 +2,13 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a new app
+## After 0.9 beta: a pause that lasts, and a new icon
+
+- **Your pause stays until you end it.** It was lost, and the microphone open again, when the assistant crashed and was started once more, when you signed in to Windows again, or when a recording of a name or a voice was over.
+- **Fewer files can be looked at with a spoken yes.** Many more files that are known for a login need the keyboard now. Outside the project a spoken yes is only for folders and for files that are written to be read (text, source, pictures, documents, logs), and never for hidden folders and those where programs keep their own.
+- **The icon** is the glass ring with the first letter of the name you gave, in any script. You see it after the next `friday on`; a pinned one has to be pinned again.
+
+## After 0.9 beta: a new app (`c8d4bec`)
 
 - **The app looks completely new.** A ring of glass blades moves with your real voice and with the answer. The colour of the sky says what the assistant does: blue waits, orange listens, violet works, green speaks, gold needs your yes or no.
 - **Four places instead of eleven pages in a row:** Now, Today, People and Settings. Every setting is still there, on the page of the same name.
