@@ -14,6 +14,7 @@ if __name__ == '__main__' and not state.is_running() and not state.WANTED.exists
 
 from friday import extras, telling
 from friday.languages import command_in
+from friday.private import permits
 from friday.telling import MOST_CHARS, VOICE_TURN_SECONDS, spoken_line
 
 LONG_TASK_SECONDS = 120
@@ -45,7 +46,8 @@ def who_said_what(patience=WAIT_FOR_WHO):
 
 
 def person(name):
-    return 'the user' if name == 'me' else name if isinstance(name, str) else f'person {name}'
+    """As Claude may read it: a friend's name allows nothing."""
+    return 'the user' if name == 'me' else f'person {name}' if not isinstance(name, str) else 'a friend' if permits(name) else name
 
 
 def listed(turns):
@@ -186,7 +188,7 @@ def tell_who(who, others):
     if others:
         print(others)
     elif who not in (None, '', 'me'):
-        print(FRIEND.format(name=who))
+        print(FRIEND.format(name=person(who)))
 
 
 def is_answered_aloud(who, config):

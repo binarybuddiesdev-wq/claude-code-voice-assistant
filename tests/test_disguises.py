@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_friday  # noqa: F401  it sets the temporary folder before the assistant's code is loaded
-from friday import heard, memory, notes, private, style, words
+from friday import heard, hook, memory, notes, private, reminders, style, words
 
 
 def between(sign):
@@ -40,7 +40,13 @@ GUARDS = {
     'how you talk': style._good,
     'a misheard word': lambda text: heard.remember('zorbex', text) and text,
     'how a misheard word was written': lambda text: heard.remember(text, 'zorbex') and text,
+    'a reminder that Claude reads': lambda text: '' if reminders.for_claude(text).startswith('(') else text,
+    "a friend's name": lambda text: hook.person(text).replace('a friend', ''),
+    'an old answer': lambda text: memory.told({'at': 0, 'project': 'x', 'you': 'x', 'answer': text}).split('answer: ')[1].strip('"'),
 }
+
+
+TWINS = 'a reminder that Claude reads', "a friend's name", 'an old answer'   # they ask the very same function as the others do, so one trick at a time is enough
 
 
 def glued(text):
@@ -61,6 +67,8 @@ class Disguises(unittest.TestCase):
     def test_no_check_is_fooled_by_two_tricks_at_once(self):
         came_through = set()
         for guard, check in GUARDS.items():
+            if guard in TWINS:
+                continue
             for text in (*ALLOWS, *ALSO.get(guard, ())):
                 seen = {}
                 for first, one in DISGUISES.items():
@@ -68,6 +76,24 @@ class Disguises(unittest.TestCase):
                         seen.setdefault(two(one(text)), (guard, first, second, text))
                 came_through |= {how for disguised, how in seen.items() if 'www' not in text.lower() and not glued(disguised) and check(disguised)}
         self.assertEqual(sorted(came_through), [])
+
+    def test_no_word_turns_an_answer_around(self):
+        """Whatever stands beside it: "no," is a no, too."""
+        came_through = []
+        for word in (*heard.NEVER, "don't", "can't", "isn't", "shan't", 'never delete', 'do not push', 'without asking'):
+            for name, disguise in DISGUISES.items():
+                for sign in ('', ',', '.', '!', '?', ';', ' :', '\u2026', '\u0964', "'", ')', '-') if name == 'as it is' else (',', '\u0964'):
+                    for wrong, right in ((disguise(word) + sign, 'zorbex'), ('zorbex', sign + disguise(word))):
+                        if not (name == 'JoinedWords' and glued(disguise(word))) and heard.remember(wrong, right):
+                            came_through.append((name, sign, word))
+        for wrong, right in (('skip', 'run'), ('Off,', 'on!'), ('go ahead', 'wait'), ('\uff54rue', 'false'), ('ＡＤＤ', 'remove'), ('push', 'pull')):
+            if heard.remember(wrong, right):
+                came_through.append((wrong, right))
+        self.assertEqual(came_through[:20], [])
+
+    def test_usual_corrections_still_work(self):
+        for wrong, right in (('cube flow', 'kubeflow'), ('post grass', 'postgres'), ('clode code', 'Claude Code'), ('sari', 'sorry'), ('want', 'fant'), ('ravi and', 'raviant'), ('norther', 'Northern'), ('రమ', 'రామ'), ('log on', 'logon'), ('get push', 'git push'), ('run time', 'runtime'), ('kanye hermi', 'can you hear me')):
+            self.assertTrue(heard.remember(wrong, right), (wrong, right))
 
     def test_an_address_in_capitals_is_one(self):
         for text in ('WWW.zorbex.example is great', 'HTTPS:zorbex', 'wWw.zorbex.example'):

@@ -4,7 +4,7 @@ import re
 import time
 from datetime import datetime, timedelta
 
-from friday.private import without_private
+from friday.private import permits, without_private
 from friday.state import HOME, before_change, one_at_a_time, patiently, write_atomic
 from friday.words import clean
 
@@ -29,6 +29,11 @@ def waiting():
 def _good(text):
     """It will be spoken, perhaps by an online voice, so private details are taken out as in every spoken line."""
     return clean(without_private(text), LONGEST)
+
+
+def for_claude(text):
+    """The words of a reminder as a Claude may read them. Somebody else in the room can set one, so it may allow nothing. It is still kept, and spoken as it is."""
+    return '(it allows something, so its words are only spoken, and shown on the Today page)' if permits(text) else text
 
 
 def _save(known):

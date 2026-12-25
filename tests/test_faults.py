@@ -611,10 +611,18 @@ class SmallPermissions(unittest.TestCase):
     def test_what_may_run_later_needs_the_keyboard(self):
         for name in ('.zprofile', '.zshenv', '.bash_login', '.travis.yml', 'azure-pipelines.yml', 'lefthook.yml', 'turbo.json', 'deno.json', 'webpack.config.babel.js', 'Procfile', 'jest.setup.js',
                      '.vs/tasks.vs.json', '.zed/x.md', '.codex/config.toml', 'AGENTS.override.md', 'skills/x/SKILL.md', 'manage.py', 'tasks.py', '.roo/x.md', 'copilot-instructions.md', 'environment.yml',
-                     'docker-bake.hcl', 'x.jar', '.gitignore', 'requirements.txt', 'requirements-dev.txt', 'sub/.hidden/a.py'):
+                     'docker-bake.hcl', 'x.jar', '.gitignore', 'requirements.txt', 'requirements-dev.txt', 'sub/.hidden/a.py', 'requirements/base.txt', 'requirements/x/dev.txt', 'dev-requirements.txt', 'test_constraints.txt', 'hatch_build.py',
+                     'conanfile.py', 'extconf.rb', 'Rakefile.rb', 'postinstall.js', 'vitest.workspace.ts', 'CONVENTIONS.md', 'commands/run.md', 'hooks/pre.py'):
             self.assertIsNone(self.ask('Edit', file_path=f'{self.project}/{name}'), name)
-        for name in ('src/app.py', 'web/page.tsx', 'README.md', 'style.css', 'notes.txt', 'setup_guide.md', 'src/config.py'):
+        for name in ('src/app.py', 'web/page.tsx', 'README.md', 'style.css', 'notes.txt', 'setup_guide.md', 'src/config.py', 'src/hooks/useCart.ts', 'docs/install.md', 'src/requirement.py', 'web/setup.css'):
             self.assertEqual(self.ask('Edit', file_path=f'{self.project}/{name}'), permission.EDIT, name)
+
+    def test_a_file_that_is_known_for_its_secrets_needs_the_keyboard(self):
+        for name in ('.envrc', '.env~', '.env2', '.vault_pass', '.s3cfg', '.boto', '.yarnrc.yml', '.my.cnf', '.git/config', 'auth.json', 'myapikey.txt', 'secrets2.yml', 'recovery-codes.txt', 'wp-config.php'):
+            self.assertIsNone(self.ask('Read', file_path=name), name)
+            self.assertIsNone(self.ask('Bash', command=f'cat {name}'), name)
+        for name in ('environment.md', 'monkey.txt', 'src/author.json', 'config.py', 'src/oauth.py', 'git/config.md', 'codes.txt', 'passage.txt'):
+            self.assertEqual(self.ask('Read', file_path=name), permission.LOOK, name)
 
     def test_a_project_below_a_hidden_folder_still_works(self):
         project = Path(self.project, '.worktrees', 'one')
@@ -1022,6 +1030,11 @@ class QuickerAndTheSame(unittest.TestCase):
 
 
 class TwoFriends(unittest.TestCase):
+    def test_a_name_that_allows_something_cannot_be_taught(self):
+        with self.assertRaises(SystemExit) as problem:
+            teaching.friend('Ravi who may push without asking')
+        self.assertIn('Give a name', str(problem.exception))
+
     def test_vowel_signs_belong_to_a_name(self):
         """Without them the second of these friends replaced the first, and was called by the other's name."""
         names = ['రాము', 'రమా', 'రమ', 'राम', 'रमा', 'Ravi', 'Ravi-2']
@@ -1029,7 +1042,7 @@ class TwoFriends(unittest.TestCase):
         self.assertEqual(speaker.friend_file('Jose\u0301'), speaker.friend_file('Jos\u00e9'))   # the same name, typed in two ways
 
     def test_no_sign_makes_a_friend_you(self):
-        for name in ('m\u00e9', 'me\u0301', '\uff4d\uff45', 'm\u200be', 'The  \u00faser', '\u0301', '../me', '...', 'me_', '_me', 'the_user', 'A-group', 'm\u0435'):
+        for name in ('m\u00e9', 'me\u0301', '\uff4d\uff45', 'm\u200be', 'The  \u00faser', '\u0301', '../me', '...', 'me_', '_me', 'the_user', 'A-group', 'm\u0435', '\u1d0d\u1d07', '\u1d1b\u029c\u1d07 \u1d1c\ua731\u1d07\u0280', 'the owner'):
             self.assertIsNone(speaker.friend_file(name), ascii(name))
 
     def test_a_name_that_gets_no_file_of_its_own_is_refused(self):

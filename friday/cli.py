@@ -174,7 +174,7 @@ def remind(when, text, unwanted, every='', snooze=None):
     elif when:
         sys.exit('What should I remind you of?')
     else:
-        print('\n'.join(f'{time.strftime("%Y-%m-%d %H:%M", time.localtime(at))}  {what}{f" (every {every})" if every else ""}' for at, what, every in reminders.waiting()) or 'Nothing is waiting.')
+        print('\n'.join(f'{time.strftime("%Y-%m-%d %H:%M", time.localtime(at))}  {reminders.for_claude(what)}{f" (every {every})" if every else ""}' for at, what, every in reminders.waiting()) or 'Nothing is waiting.')
 
 
 def finished(which, unwanted):
@@ -184,7 +184,7 @@ def finished(which, unwanted):
         print('Forgotten.')
         return
     days = diary.finished(which)
-    print('\n'.join(line for day, lines in days for line in (day, *lines)) or 'Nothing was noted.')
+    print('\n'.join(line for day, lines in days for line in (day, *diary.harmless(lines))) or 'Nothing was noted.')
 
 
 def quiet(hours):

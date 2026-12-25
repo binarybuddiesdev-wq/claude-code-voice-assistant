@@ -295,7 +295,8 @@ def find(text, most=FITTING, lines=None, but=None, patience=PATIENCE):
 
 
 def told(piece, longest=220):
-    return f'{time.strftime("%a %d %b %Y %H:%M", time.localtime(piece["at"]))} [{project_name(piece["project"])}] user: "{clean(piece["you"], longest)}" - answer: "{clean(piece["answer"], longest)}"'
+    """The answer is checked again: it may be from before the rules were this strict."""
+    return f'{time.strftime("%a %d %b %Y %H:%M", time.localtime(piece["at"]))} [{project_name(piece["project"])}] user: "{clean(piece["you"], longest)}" - answer: "{clean(without_permits(piece["answer"]), longest)}"'
 
 
 def _seen():

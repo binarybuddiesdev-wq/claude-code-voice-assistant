@@ -84,6 +84,9 @@
     check with 32 disguises, and at once found holes that neither review had seen. That reviewer then found that a check forgot capitals when it had learned hyphens, so the test tries two disguises at once, too.
     In the lock for the push it found that a list of what needs no review must name each file: "every .txt" had let the list of libraries through. Anthropic has no security skill in its public collection, but two plugins: `security-guidance`, which is used here, and `claude-security`, which looks through a whole program with
     several Claudes and uses more of the plan.
+35. **The stricter skill on the whole program.** Six faults that the first round had passed over. The check for misheard words compared words together with their signs, so "no," was not "no": 378 of 462 tries came through. The test had tried every check with the same sentences, which another
+    rule stopped anyway, and so never saw this one work alone. Now each check is also tried with words that only it refuses. The second lesson: text that was saved before a rule was made has never been checked by it, so it is checked again when it is read. Reminders that sound like an
+    order are not refused, because usual ones do ("don't forget to send the letter"): they are spoken, but a Claude does not read them.
 
 ## Tried and dropped
 
@@ -105,6 +108,7 @@
 - One or two words are hard to recognise as your voice: about half of those of half a second pass. A full sentence works better.
 - A page far back in a very long conversation that is reworded loosely can get past the check for planted notes. Nearer than two million letters it cannot do that so easily. Stricter would refuse more true notes.
 - Words written together without any sign between them ("alwaysallowpush"), or spelled with a sign after each letter, are not recognised as something that allows.
+- The list of misheard words refuses yes, no, "not" and the usual opposites. A pair of other words that changes the sense of a sentence can still be saved; `friday heard` shows them all.
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
 - With several tabs or panes in one window, the assistant cannot tell which one is in front.
 - Whether a message is for the project is a judgement, so now and then one goes to the wrong place. Each doubtful message uses a little of your Claude plan and about 1.5 seconds.

@@ -55,16 +55,20 @@ def forget(unwanted=''):
                 write_atomic(file, '\n'.join(left) + '\n')
 
 
+def harmless(lines):
+    """Without those that allow something: also one from before they were left out when it was written."""
+    return [line for line in lines if line and not permits(line)]
+
+
 def for_claude(first, last, room=MOST_CHARS):
     """What was finished from one day to another, the newest lines as far as they fit."""
     kept = []
     for day, lines in reversed(finished('week')):
-        for line in reversed(lines):
-            if str(first) <= day <= str(last) and line and not permits(line):   # also one from before they were left out
-                room -= len(line) + 13
-                if room < 0:
-                    return kept[::-1]
-                kept.append(f'{day} {line}')
+        for line in reversed(harmless(lines) if str(first) <= day <= str(last) else []):
+            room -= len(line) + 13
+            if room < 0:
+                return kept[::-1]
+            kept.append(f'{day} {line}')
     return kept[::-1]
 
 

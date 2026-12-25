@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 from friday import identity, state
 from friday.languages import LANGUAGES
+from friday.private import permits
 
 TAKES = 3
 LEARN_SECONDS = 20
@@ -197,7 +198,7 @@ def friend(name):
     from friday import speaker
     must_be_a_name(name)
     file = speaker.friend_file(name)
-    if not file:
+    if not file or permits(file.stem):   # Claude reads the name
         sys.exit('Give a name, for example: friday friend "Ravi"')
     if not speaker.VOICEPRINT.exists():
         sys.exit('I need to know your own voice first: friday me')

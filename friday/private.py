@@ -1,6 +1,7 @@
 """What must not be spoken, sent to a speech service or found in a file later: addresses, folders, keys, long numbers, and passwords that somebody tells. Standard library only."""
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 from friday.words import bare, clean, has_turned
@@ -66,10 +67,11 @@ _BETWEEN = re.compile(r"(?:[^\w'\u0900-\u0d7f]|_)+")
 _CAPITAL, _SMALL = re.compile(r'(?<=[a-z])(?=[A-Z])'), re.compile(r'(?<=[A-Z])(?=[a-z])')
 
 
+@lru_cache(500)   # several checks look at the same text
 def readings(text):
     """Every way in which somebody could read it: as it is, without disguises, and only the words, because always-allow, always_allow, alwaysAllow and aLWAYSaLLOW say the same."""
     plain = bare(text)
-    return {unicodedata.normalize('NFKC', text), plain, *(' '.join(_BETWEEN.split(one)) for one in (plain, _CAPITAL.sub(' ', plain), _SMALL.sub(' ', plain)))}
+    return frozenset({unicodedata.normalize('NFKC', text), plain, *(' '.join(_BETWEEN.split(one)) for one in (plain, _CAPITAL.sub(' ', plain), _SMALL.sub(' ', plain)))})
 
 
 def says(pattern, text):

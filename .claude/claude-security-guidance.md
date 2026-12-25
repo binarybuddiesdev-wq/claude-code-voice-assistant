@@ -11,7 +11,7 @@ A Windows voice assistant for Claude Code, written in Python. There is no server
 ## What must never happen
 
 - Words of somebody else count as the user's, or allow something: `hook.py`, `group.py`, `speaker.py`, `notes.py`.
-- Something that was only read becomes a lasting note, or a sentence that allows something comes back to Claude on another day: `notes.py`, `memory.py`, `style.py`, `heard.py`, `diary.py`, `private.py`.
+- Something that was only read becomes a lasting note, or a sentence that allows something comes back to Claude on another day: `notes.py`, `memory.py`, `style.py`, `heard.py`, `diary.py`, `reminders.py`, `private.py`.
 - A spoken yes does more than the spoken question said: `permission.py`.
 - An error, a missing or damaged file, or a late result ends in "yes", "it was the user", "not private" or "on".
 - Names, spoken words or keys get into the log or to an online service.
@@ -24,6 +24,7 @@ A Windows voice assistant for Claude Code, written in Python. There is no server
 3. **Limits:** length, number, size, seconds. What happens to what lies just beyond, or across the edge of a window of letters?
 4. **Lists of what is forbidden or known.** What is not on them must be refused or count as foreign.
 5. **The twin.** When one place gets a check, who else keeps, shows or passes on the same kind of text?
+6. **Saved text.** It may be older than the rule. Is it checked again when it is read, before Claude gets it?
 
 ## Known, and not a finding
 

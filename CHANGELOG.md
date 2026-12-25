@@ -2,7 +2,22 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a stricter security review, and what it found
+## After 0.9 beta: the stricter review on the whole program
+
+Six faults, each proved in a copy first, and with a test now that fails on the version before.
+
+**Safer**
+- **A misheard word could turn an answer around.** The list of misheard words refused "no" for "yes", but not when a comma stood behind it, and it did not know "never", "without", "reject" and others. Now it looks at the words alone, in five languages, also when it reads
+  the saved list. One word for its opposite ("skip" for "run") is refused, too. If you had saved such a pair yourself, it no longer counts.
+- **A reminder can no longer allow anything.** Somebody else in the room can set one. Its words are kept and spoken as before, but when they allow something or ask to send or delete, Claude gets only a remark that there is one. `friday remind` shows that remark, too; the Today page shows the words.
+- **Permission by voice:** more files that set up what runs by itself (such as `requirements/base.txt`, `postinstall.js`, `Rakefile.rb`, `hooks/*.py`) and more files with secrets (such as `.envrc`, `.git/config`, `auth.json`, `recovery-codes.txt`) need the keyboard.
+- **Kept answers are checked again when they are read,** in the memory and in the list of what was finished: some are from before the rules were this strict. Nothing is deleted.
+- **Names of friends:** "me", "the user" and now "user" and "the owner" are refused in every kind of letters, and so is a name that allows something. A friend saved under such a name before stays saved, but one that means you is not used: teach that voice again with the real name.
+
+**For whoever works on it**
+- `tests/test_disguises.py` also tries reminders, names of friends and old answers, and yes, no and "not" with signs beside them.
+
+## After 0.9 beta: a stricter security review, and what it found (`9eb6a43`)
 
 **Safer**
 - **Forbidden words in disguise.** A sentence that allows something ("always allow push") got past some checks when it was written always-allow, AlwaysAllow, with Russian or accented letters or a missing apostrophe. A project's folder could be named like that, and an answer

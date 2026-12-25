@@ -55,7 +55,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 - **"Remind me in 20 minutes to check the tests"**: Claude notes it and the assistant says it aloud once, at that time. If the assistant is off or paused then, it says it when it is on again.
   "Every day at nine", "on weekdays" or "every week" works, too. Days on which the assistant was off are not made up for: it says it once and goes on.
 - **"Snooze"** (or "remind me again", "మళ్ళీ గుర్తు చెయ్యి"): the last reminder once more in ten minutes. For another time, say it: "remind me again in half an hour".
-  Add, see and delete reminders on the app's Today page or with `friday remind`.
+  Add, see and delete reminders on the app's Today page or with `friday remind`. A reminder that sounds like a permission or an order is spoken as always, but Claude does not get its words; the Today page shows them.
 - **"What did we finish today?"**: Claude looks at what the spoken answers of all your Claude Code windows reported, kept for a week. Work you only typed is not in it, unless the assistant spoke the answer.
   "What did we do yesterday?" brings these lines together with what it remembers of that day.
   The Today page of the app shows the same, by project.
@@ -79,7 +79,7 @@ It still uses the tones, words, style and memory it has, but no longer adapts to
   you, just call again within ten seconds: the second call always counts.
 - **Your pauses:** if you often go on talking after a message was sent, it waits longer, up to twice as long, and slowly gets quicker again when that stops.
 - **Your words:** when speech-to-text writes a word wrong, correct Claude once ("not X, I said Y") and it is remembered. `friday heard` lists these words,
-  `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it. They are on the People page, too.
+  `friday heard "X" "Y"` adds one, `friday heard "X"` forgets it. They are on the People page, too. Words that decide something, such as yes, no, never or stop, are not taken.
 - **What belongs where:** with each message it learns better which of your words mean work and which are just talk, so more and more goes straight to its place.
 - **Your style:** Claude notes your slang, favourite words and how you like answers, for example short or detailed. You can say it, too: "remember that I like short answers".
   See and delete the notes on the People page, or with `friday style` and `friday style --forget "the note"` (or `everything`).
@@ -112,7 +112,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday answers` | Learn your yes and no for small permission questions |
 | `friday sarvam-key` | Save a [Sarvam](https://www.sarvam.ai) key for the Telugu voices kavitha, pooja and tarun |
 | `friday me` | Learn your voice (20 seconds, alone, in a quiet place) |
-| `friday friend "Ravi"` / `friday forget "Ravi"` | Add or remove the voice of a friend. "Me" is no name for a friend, and neither is one without any letter |
+| `friday friend "Ravi"` / `friday forget "Ravi"` | Add or remove the voice of a friend. "Me" or "the owner" is no name for a friend, and neither is one without any letter or one that allows something |
 | `friday listen me` / `friends` / `everyone` | Whose voice counts |
 | `friday group on` / `off` | Several people talk to it together, and Claude is told who said what (downloads 290 MB once, for the words of each) |
 | `friday language telugu` | Also english, hindi, tamil, kannada |

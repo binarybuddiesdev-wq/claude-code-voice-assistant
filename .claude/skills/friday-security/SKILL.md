@@ -48,7 +48,8 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 | 📝 lines | `notes.py`, `memory.py`, `style.py`, `heard.py` | Cleaned, short, no commands, addresses, secrets or permissions, checked in the form in which they are kept |
 | The small Claude's answer | `small_talk.py` | Only `COMMANDS`, `WISHES` and reminders. Nothing personal beside another voice, no notes after `LOOK` |
 | What the page asks | `app.py` (`Asked`) | A fixed list of methods; type, choice, limit and length of every value |
-| Names of projects, friends, wake names | `words.py`, `private.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; a project's name allows nothing (`project_name`); no friend becomes "me", and no two become one |
+| Names of projects, friends, wake names | `words.py`, `private.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; a project's name allows nothing (`project_name`); no friend becomes "me", and no two become one; Claude reads a friend's name through `hook.person` |
+| Reminders | `reminders.py`, `small_talk.py`, `cli.py` | Anybody in the room can set one. A Claude reads its words only through `reminders.for_claude`; saved and spoken as they are |
 | A backup, a download | `backup.py`, `fetch.py` | Everything checked before anything is written; no path from inside the file is used |
 | Text on the screen | `box.py` | Only compared, never kept or logged |
 
@@ -78,8 +79,9 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 - **A quick look before a slow check** must let through everything that the slow one could refuse. Try the slow one alone and both together with the same things: a difference is a finding.
 - **More around it:** the bad words with harmless ones before and behind, also beyond the length that is kept. A share ("most of its words") sinks with every word that is added.
 - **Edges:** just below, exactly at and just above each limit of length, number, size and time; something that lies across two windows of letters; the last entry that is still looked at, and the one before it.
-- **Two tricks at once:** capitals and hyphens, wide letters and underscores. A form that undoes one trick may break the other, so look at all forms (`private.readings`), not only at the last one. And each check with the words that only it refuses.
+- **Two tricks at once:** capitals and hyphens, wide letters and underscores. A form that undoes one trick may break the other, so look at all forms (`private.readings`), not only at the last one. And each check with the words that only it refuses: with sentences that another rule stops anyway, a hole in it stays unseen. Also with a sign right behind the word ("no,").
 - **Lists:** of what is forbidden: what else means the same? Of letters or endings: can the whole kind be asked for instead (its Unicode name, every ending that is not known)? Of known kinds: what happens to a new one?
+- **Saved before the rule:** old answers, words and names were never looked at by a newer check. Check again when reading, and leave what is saved as it is.
 - **Tools of this project** (`tools`, `.githooks`) are part of it: what do they let through, and whose result do they take for theirs?
 - **Twins:** who else keeps, shows or passes on the same kind of thing, and has the check not?
 

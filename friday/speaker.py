@@ -7,6 +7,7 @@ import sherpa_onnx
 
 from friday.state import FRIENDS, HOME, log
 from friday.wake import MODELS, RATE, SURE_WHEN_TINY, if_readable, write_arrays
+from friday.words import bare
 
 VOICEPRINT, LEARNED = HOME / 'voiceprint.npy', HOME / 'voiceprint-learned.npy'
 WINDOW, SHORTEST, STEP = 2 * RATE, RATE, RATE // 2
@@ -36,8 +37,7 @@ STILL_YOU = 0.66         # what it takes to learn from a message
 STILL_LIKE_THE_FIRST, SAME_TONE, MOST_TONES = 0.60, 0.88, 8
 
 # Not a friend's name, however it is written ("me!" becomes "me"): a voice with it would count as yours.
-YOU = 'me', 'the user', 'a group'
-LOOKS_LIKE = str.maketrans('аеорсһѕмтυο', 'aeopchsmtuo')   # Russian and Greek letters, for the names above
+YOU = 'me', 'user', 'the user', 'the owner', 'a group'
 
 
 def _unit(vector):
@@ -207,7 +207,7 @@ def friend_file(name):
 
 def _means_you(name):
     """Also with an accent, or in letters that only look different."""
-    plain = unicodedata.normalize('NFKD', name).lower().translate(LOOKS_LIKE)
+    plain = bare(name).lower()
     return ' '.join(re.sub(r'[^\w -]', '', plain).replace('_', ' ').replace('-', ' ').split()) in YOU
 
 

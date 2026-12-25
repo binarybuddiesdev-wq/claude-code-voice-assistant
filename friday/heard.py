@@ -1,7 +1,8 @@
 """Words that speech-to-text often gets wrong for you, and what you really said. Claude adds them when you correct it. Standard library only."""
 import json
+import re
 
-from friday.private import permits
+from friday.private import permits, readings
 from friday.state import HOME, before_change, one_at_a_time, patiently, write_atomic
 from friday.words import clean, newest
 
@@ -12,14 +13,31 @@ MISHEARD = ('Speech-to-text wrote this message down and often gets this user\'s 
             'unclear.{known}')
 
 
-# Written down wrongly or on purpose, one of these for another would turn an answer of yours around.
-NEVER = frozenset('yes no not don\'t dont do stop cancel ok okay allow deny అవును కాదు వద్దు ఆపు సరే हाँ हां नहीं मत'.split())
+# Written down wrongly or on purpose, one of these for another would turn an answer of yours around. Without apostrophes; every word that ends like "don't" counts, too.
+NEVER = frozenset('''yes yeah yep no nope nah not never none nothing neither nor without cannot cant wont dont do stop cancel ok okay allow deny forbid accept reject refuse decline agree disagree approve keep
+avunu kadu vaddu oddu ledu sare haan nahi nahin illai illa vendam venda houdu howdu beda అవును కాదు వద్దు లేదు ఆపు సరే हाँ हां नहीं मत ठीक ஆம் இல்லை வேண்டாம் சரி ಹೌದು ಇಲ್ಲ ಬೇಡ ಸರಿ'''.split())
+# These are refused only for one another ("skip" = "run"): "log on" = "logon" is a usual correction.
+OPPOSITES = frozenset('go wait skip run start stop pause continue on off true false enable disable add remove delete save use avoid push pull open close before after more less with'.split())
+_NOT = re.compile(r"\w+n't")
+_SHORT_NOT = frozenset('dont cant wont isnt arent wasnt werent doesnt didnt hasnt havent hadnt shouldnt wouldnt couldnt mustnt neednt aint'.split())
+_WORD = re.compile(r"[\w'\u0900-\u0963\u0971-\u0d7f]+")   # not the Indian full stop
+
+
+def _plain(text):
+    """Its words, whatever signs stand beside them and in whatever letters."""
+    return {word.strip("'") for one in readings(text) for word in _WORD.findall(one.lower())}
+
+
+def _turns_around(wrong, right):
+    """Whether a yes, a no or a "not" is in one of them, or one says the opposite of the other."""
+    was, now = _plain(wrong), _plain(right)
+    return bool(was & OPPOSITES and now & OPPOSITES and (was ^ now) & OPPOSITES) or any(word.replace("'", '') in NEVER | _SHORT_NOT or _NOT.fullmatch(word) for word in was | now)
 
 
 def _allows(wrong, right):
     """Claude reads both sides, and the line that they make together."""
     whole = [clean(one, len(one)) for one in (wrong, right)]   # also what would be cut off
-    return any(map(permits, (*whole, ' means '.join(whole))))
+    return any(map(permits, (*whole, ' means '.join(whole)))) or _turns_around(*whole)
 
 
 def words():
@@ -35,7 +53,7 @@ def words():
 def remember(wrong, right):
     allows, wrong, right = _allows(wrong, right), clean(wrong), clean(right)
     was, now = set(wrong.lower().split()), set(right.lower().split())
-    if not was or not now or was == now or max(len(was), len(now)) > MOST_WORDS or NEVER & (was ^ now) or allows:   # also "do not push" = "push"
+    if not was or not now or was == now or max(len(was), len(now)) > MOST_WORDS or allows:
         return False
     with one_at_a_time():   # Claude and the window may both add a word
         before_change(FILE, dict)
