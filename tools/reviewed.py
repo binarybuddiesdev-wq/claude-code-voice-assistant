@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = Path.home() / '.claude' / 'security' / 'log.txt'   # of the plugin; it holds no code
-HARMLESS = re.compile(r'(?!(.*/)?(\.\w+/|(claude|agents|gemini|skill)[^/]*$)).*\.(md|jpg|png)', re.IGNORECASE)   # guides and pictures. What tells Claude what to do is not harmless, and neither is any other kind: requirements.txt says what gets installed
+HARMLESS = re.compile(r'(README|CHANGELOG|CONTRIBUTING|SECURITY)\.md|docs/(HISTORY|USAGE|HOW-IT-WORKS|PRIVACY-AND-SECURITY)\.md|docs/images/[\w-]+\.(jpg|png)')   # only these: Claude carries out what stands in the other guides
 STARTED = '0484145~1'   # what was public before this lock was there
 LONGEST = 15 * 60       # seconds; a review that began earlier and never ended broke off
 CLEAN, FOUND, NOT_YET = 'nothing found', 'something found', 'not finished'
@@ -42,12 +42,13 @@ def seconds(line):
 
 def still_open(before, mine):
     """Whether the review of an earlier commit may not have been over yet: its result would look like that of this one."""
-    for line in reversed(before):
-        if 'Review usage: review=commit' in line:
-            return False
-        if 'sha(s) resolved' in line:
-            return seconds(mine) - seconds(line) < LONGEST
-    return False
+    going_on = 0
+    for line in before:
+        if 'sha(s) resolved' in line and seconds(mine) - seconds(line) < LONGEST:
+            going_on += 1
+        elif 'Review usage: review=commit' in line:
+            going_on = max(0, going_on - 1)
+    return going_on > 0
 
 
 def result(commit, log):
@@ -68,7 +69,7 @@ def result(commit, log):
 
 def with_code(commits):
     """Those that change more than guides and pictures."""
-    return [commit for commit in commits if not all(HARMLESS.fullmatch(file) for file in git('-c', 'core.quotePath=false', 'show', '-m', '--name-only', '--format=', commit).splitlines())]
+    return [commit for commit in commits if not all(HARMLESS.fullmatch(file) for file in git('-c', 'core.quotePath=false', 'show', '-m', '--no-renames', '--name-only', '--format=', commit).splitlines())]
 
 
 def new_for(place, commit):

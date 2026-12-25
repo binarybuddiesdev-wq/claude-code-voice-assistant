@@ -12,7 +12,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 
 **For whoever works on it**
 - The skill `friday-security` is much stricter: it asks for each check in which form it sees a text and in which form it is used, a repair is attacked like new code, and a second reviewer has to finish before a push.
-- **No push without a security review.** `.githooks/pre-push` refuses a push of code until a review of each commit is finished and noted (`tools/reviewed.py`). A list of libraries counts as code.
+- **No push without a security review.** `.githooks/pre-push` refuses a push of code until a review of each commit is finished and noted (`tools/reviewed.py`). Only pictures and some guides go without.
 - New: `tests/test_disguises.py`, every check with every trick, and `.claude/claude-security-guidance.md`, which tells Anthropic's own reviewer what matters in this project.
 
 ## After 0.9 beta: the first security review of the whole program (`e19409b`)

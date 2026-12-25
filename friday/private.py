@@ -77,10 +77,10 @@ def says(pattern, text):
     return any(pattern.search(one) for one in readings(text))
 
 
-# What is still there after `bare` and stands in one word with English letters, or is of a script that nobody here writes: only the eye takes it for something else.
+# English letters in one word with any other than the Indian ones, which people do write together ("loginలో"), after `bare` has made plain what it knows: only the eye takes it for a word.
+_OTHER = r'(?:(?![\x00-\x7f\u0900-\u0d7f])\w)'
+DISGUISED = re.compile(rf'[A-Za-z]{_OTHER}|{_OTHER}[A-Za-z]|[\u13a0-\u167f\ua4d0-\ua4ff\uab70-\uabbf\U00010280-\U0001044f\U000118a0-\U000118ff]')
 _SOUNDS = r'[\u0250-\u02af\u1d00-\u1dbf]'   # signs for sounds, small capitals among them
-_ONLY_LOOKS = r'(?:(?=[^\W\d_])[\u0080-\u058f\u10a0-\u10ff\u1c80-\u1cbf\u1d00-\u1fff\u2c00-\u2dff\ua640-\ua69f\ua720-\ua7ff\uab30-\uab6f])'
-DISGUISED = re.compile(rf'[A-Za-z]{_ONLY_LOOKS}|{_ONLY_LOOKS}[A-Za-z]|[\u13a0-\u167f\ua4d0-\ua4ff\uab70-\uabbf\U00010280-\U0001044f\U000118a0-\U000118ff]')
 BETWEEN_SOUNDS = re.compile(rf'[A-Za-z]{_SOUNDS}|{_SOUNDS}[A-Za-z]')
 
 

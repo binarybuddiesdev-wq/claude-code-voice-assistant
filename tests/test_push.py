@@ -67,6 +67,7 @@ class ThePush(unittest.TestCase):
         early, late = RESOLVED.format('2026-12-25 15:59:00.000'), RESOLVED.format('2026-12-25 15:00:00.000')
         self.assertEqual(reviewed.result(self.first, mine + other + NOTHING + OVER), reviewed.NOT_YET)
         self.assertEqual(reviewed.result(self.first, early + mine + NOTHING + OVER), reviewed.NOT_YET)   # the one before may still have been going on
+        self.assertEqual(reviewed.result(self.first, early + early + OVER + mine + NOTHING + OVER), reviewed.NOT_YET)   # one of two
         self.assertEqual(reviewed.result(self.first, early + NOTHING + OVER + mine + NOTHING + OVER), reviewed.CLEAN)
         self.assertEqual(reviewed.result(self.first, late + mine + NOTHING + OVER), reviewed.CLEAN)      # that one broke off long ago
 
@@ -98,11 +99,18 @@ class ThePush(unittest.TestCase):
 
     def test_guides_go_without_but_not_what_tells_claude_what_to_do(self):
         self.run_it('--by-hand', 'the whole skill, nothing was found')
-        self.push(self.commit('docs/x.md'))
+        self.push(self.commit('docs/USAGE.md'))
         self.push('0' * 40)   # a branch is deleted
-        for name in ('.claude/skills/x/SKILL.md', 'CLAUDE.md', 'docs/CLAUDE.md', 'x/claude.local.md', 'AGENTS.md', 'x/.claude/y.md', 'requirements.txt', 'tools/requirements.txt', '.githooks/pre-push', 'install.cmd', 'unknown'):
+        for name in ('.claude/skills/x/SKILL.md', 'CLAUDE.md', 'docs/CLAUDE.md', 'x/claude.local.md', 'AGENTS.md', 'x/.claude/y.md', 'requirements.txt', 'tools/requirements.txt', '.githooks/pre-push', 'install.cmd', 'unknown', 'docs/INSTALL.md', 'docs/x.md', '.a-b/README.md'):
             with self.subTest(name), self.assertRaises(SystemExit):
                 self.push(self.commit(name))
+
+    def test_code_that_becomes_a_guide_is_still_code(self):
+        self.run_it('--by-hand', 'the whole skill, nothing was found')
+        reviewed.git('mv', 'friday/x.py', 'README.md')
+        reviewed.git('commit', '-q', '-m', 'moved')
+        with self.assertRaises(SystemExit):
+            self.push(reviewed.git('rev-parse', 'HEAD'))
 
     def test_git_really_stops(self):
         """A real push to a folder, through the real hook file."""
