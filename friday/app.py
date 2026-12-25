@@ -45,7 +45,7 @@ def picture():
     config, has_key = state.load_config(), sarvam.has_key()
     voices = {language: [[name, sarvam.is_one(voice) and not has_key] for name, voice in entry['voices'].items()] for language, entry in LANGUAGES.items()}
     config['voice'] = next((name for name, voice in LANGUAGES[config['language']]['voices'].items() if voice == config['voice']), '')
-    return {**config, 'limits': state.LIMITS, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
+    return {**config, 'version': state.VERSION, 'limits': state.LIMITS, 'name': identity.app_name(config), 'voices': voices, 'names': list(dict.fromkeys([config['wake_phrase'], *config['also_called'], *_saved_names()])),
             'friends': sorted(file.stem for file in state.FRIENDS.glob('*.npy')), 'knows_you': (state.HOME / 'voiceprint.npy').exists(), 'style': extras.ask('style', 'notes', otherwise=[]), 'facts': [fact for _, fact in extras.ask('memory', 'facts', otherwise=[])], 'lively_ready': all((state.HOME / 'lively-voice' / name).exists() for name in ('vector_estimator.int8.onnx', 'voice.bin')), 'heard': list(extras.ask('heard', 'words', otherwise={}).items()),
             'knows_answers': all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no')),
             'startup': startup.enabled(), 'has_key': has_key,

@@ -60,7 +60,7 @@ def off():
 def status():
     config = state.load_config()
     mode = 'off' if not state.is_running() else 'paused' if state.PAUSED.exists() else 'on'
-    print(f'{identity.app_name(config)}: {mode}\nWake phrase: {state.names(config)} ({config["sensitivity"]} sensitivity)\nLanguage: {config["language"].title()}\nVoice: {config["voice"]}\n'
+    print(f'{identity.app_name(config)}: {mode}\nVersion: {state.VERSION}\nWake phrase: {state.names(config)} ({config["sensitivity"]} sensitivity)\nLanguage: {config["language"].title()}\nVoice: {config["voice"]}\n'
           f'Listens to: {listens_to()}\nStarts with Windows: {"yes" if startup.enabled() else "no"}\nPrivate mode: {"on" if config["private"] else "off"}\nSpeaks replies: {config["speak_replies"]}\nSettings: {state.CONFIG}')
     if state.LOG.exists():
         print('Recent:', *state.LOG.read_text(encoding='utf-8').splitlines()[-5:], sep='\n  ')

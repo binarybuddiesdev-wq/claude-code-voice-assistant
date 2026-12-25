@@ -18,6 +18,7 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
    `venv\Scripts\python tools\pictures.py`, and look at every picture.
 6. **Private data.** The checks find your user name, addresses and keys, but not other people's names or what somebody said. Look through the whole diff, new files included, for the user's name, mail address, folder names, keys, recordings, and anything from
    `%USERPROFILE%\.friday-voice`. Sample data only.
+   **A new version?** The user decides on the number. `VERSION` in `state.py`, the title of its part in `CHANGELOG.md`, the line in `README.md`, and after the commit a tag: `git tag -a v0.9-beta -m "..."`, pushed by its name.
 7. **Commit.**
    - Add the files by name, not with `git add -A`, and read `git diff --staged` once more: that is what goes out, not what you remember.
    - One matter for each commit. Two that have nothing to do with each other are two commits.
@@ -25,7 +26,7 @@ Only for a change that the user asked to commit or push. "Build it" is not "push
    - More than one line goes in through a file (`git commit -F`), because quotes, `$` and `!` get damaged behind `-m`.
    - A hook says no: put the cause right and commit again.
 8. **Push.** Then compare `git rev-parse HEAD origin/<branch>`: they must be equal.
-9. **Afterwards.** The push starts the check "tests" on GitHub. Look at its result, about two minutes later: with `gh`, or in the user's Chrome if it is connected. Otherwise tell the user to look at the Actions tab.
+9. **Afterwards.** The push starts the check "tests" on GitHub. Look at its result, about two minutes later: with `gh`. Without it tell the user to look at the Actions tab; open a browser for it only when the user has said yes to that, because it uses up their plan.
    A red cross there is a fault to fix, also when all is good here: it once stayed unseen for eleven runs.
 
 Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If the assistant was off before, it is still off.

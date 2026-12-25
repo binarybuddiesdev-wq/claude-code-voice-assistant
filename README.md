@@ -6,6 +6,8 @@ listens only to the voices you teach it.
 
 ![The app: the name built from yellow blocks on a dark wall, with the buttons for voice, people, repeat, turn off and pause](docs/images/home.jpg)
 
+**Version 0.9 beta.** Complete and in daily use, but so far tried on one computer and with one voice. [Tell us](CONTRIBUTING.md) what does not work for you. [What is new](CHANGELOG.md)
+
 ## Quick start
 
 1. Install Claude Code and sign in with a claude.ai account.

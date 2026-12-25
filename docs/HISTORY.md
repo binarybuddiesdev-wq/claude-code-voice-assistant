@@ -66,6 +66,7 @@
 28. **Somebody near you.** On the first morning "2 people spoke" stood beside about a quarter of the messages, and each of these skipped the small talk. Whether somebody was really there is not known, because no sound is kept, and in
     a trial with made-up voices fading into noise it did not happen. So the check stays as strict as it was; such a message is answered without anything personal, and the log now has numbers to find the cause.
     Teaching it that such a voice is yours was not done: another person would then slowly count as you.
+29. **A number.** 0.9 beta: complete, but not yet tried on a second computer, with other voices, or with several real people in group mode. 1.0 comes after that. (tag `v0.9-beta`)
 
 ## Tried and dropped
 

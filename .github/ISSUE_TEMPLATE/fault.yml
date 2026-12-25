@@ -35,6 +35,6 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Windows, Python (`py -3 --version`), Claude Code (`claude --version`), and `git log --oneline -1`
+      description: Windows, Python (`py -3 --version`), Claude Code (`claude --version`), `friday --version`, and `git log --oneline -1`
     validations:
       required: true

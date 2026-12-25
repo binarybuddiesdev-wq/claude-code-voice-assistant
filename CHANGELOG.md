@@ -2,7 +2,9 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## 25 December 2026: a memory, a character and a livelier voice
+## 0.9 beta, 25 December 2026: a memory, a character and a livelier voice
+
+The first version with a number. Beta means: complete and in daily use, but until now on one computer and with one voice. Tell what does not work for you.
 
 **New**
 - **It remembers what you talk about, in every project and for up to three years.** With each spoken message Claude gets what fits: what it knows about you, earlier talks with the same words (also when they were
@@ -35,6 +37,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - A date in a spoken line, such as 2026-12-28, was taken for a long number and left out.
 
 **For whoever works on it**
+- The number is `VERSION` in `state.py`. The Help page, `friday status` and `friday --version` show it.
 - New: `memory.py`, `notes.py`, `private.py`, `feeling.py`, `lively.py`, and `fetch.py`, which now does the downloads of all models.
 - **A plug board** (`extras.py`): memory, notes, style, misheard words, diary, sorting and small talk can each be taken out or added without touching the others. Also new: `telling.py`, `words.py`, `sorting.py`, `small_talk.py`, `box.py`.
 

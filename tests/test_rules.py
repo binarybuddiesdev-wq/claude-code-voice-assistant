@@ -104,6 +104,12 @@ class LinesThatTestsRun(unittest.TestCase):
             with mock.patch.object(run_tests, 'PROGRAM', Path(folder)):
                 self.assertEqual(run_tests.shares({('x', 1), ('x', 2), ('other', 4)}), {'x': 20, 'all': 20})
 
+    def test_the_version_is_the_same_everywhere(self):
+        version = re.search(r"^VERSION = '([^']+)'", (ROOT / 'friday' / 'state.py').read_text(encoding='utf-8'), re.MULTILINE)[1]
+        newest = re.search(r'^## (\d\S*(?: beta)?),', (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), re.MULTILINE)[1]
+        self.assertEqual(newest, version)
+        self.assertIn(f'**Version {version}.**', (ROOT / 'README.md').read_text(encoding='utf-8'))
+
     def test_no_test_is_left_out(self):
         """tools/run_tests.py finds the classes by this line, so another way of writing it would be skipped without a word."""
         for file in (ROOT / 'tests').glob('test_*.py'):

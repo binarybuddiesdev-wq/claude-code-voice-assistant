@@ -126,7 +126,7 @@ friday on
 Restart Claude Code if the update changed how it is connected. **You moved the folder?** Double-click `install.cmd` in the new place, because the
 connection, the Start menu entry and the start with Windows point to the old one.
 
-**Go back to a version that worked:** `git tag -n` lists the saved ones. Then `friday off`, `git switch --detach working-2026-12-24`, `friday on`.
+**Go back to a version that worked:** `git tag -n` lists the saved ones. Then `friday off`, `git switch --detach v0.9-beta`, `friday on`.
 `git switch main` returns to the newest.
 
 ## Remove

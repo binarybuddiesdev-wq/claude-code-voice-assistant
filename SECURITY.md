@@ -11,7 +11,7 @@ Say, as far as you know it:
 
 - what somebody could do with it, and what they need for that (a program on the computer, a web page that Claude reads, a voice in the room)
 - the steps to see it, with made-up data
-- your version of Windows and Claude Code, and the first line of `git log --oneline -1`
+- your version of Windows and Claude Code, `friday --version`, and the first line of `git log --oneline -1`
 
 **Never send** anything from `%USERPROFILE%\.friday-voice`, a recording of a voice, a key or a password. If a line of the log is needed, copy only that line and read it first.
 

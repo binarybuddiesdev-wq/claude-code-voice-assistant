@@ -103,6 +103,7 @@ In any new terminal, or ask Claude to do it for you.
 | Command | What it does |
 |---|---|
 | `friday on` / `off` / `pause` / `resume` / `status` | Start, stop, take a break, look |
+| `friday --version` | Which version this is; also on the app's Help page |
 | `friday startup on` / `off` | Start when you sign in to Windows, unless you turned it off |
 | `friday name "Jarvis"` | Another wake word, in any language. You say it three times, once; every name stays saved, so going back is instant |
 | `friday names` | Every name you taught, and which ones work now (`friday name "Jarvis" --again` records one afresh) |

@@ -213,6 +213,7 @@ def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser(prog='friday', description='Voice assistant for Claude Code')
+    parser.add_argument('--version', action='version', version=state.VERSION)
     commands = parser.add_subparsers(dest='command', required=True)
     for command, text in {
         'setup': 'learn your wake phrase and connect Claude Code', 'on': 'start listening', 'off': 'stop and release the microphone',

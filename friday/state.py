@@ -28,6 +28,7 @@ GIVEN = HOME / 'given'   # empty, one file per Claude session: when it was last 
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
 WHO_SAID = HOME / 'who-said.json'   # the people in the message that is just being sent, see group.py
 MANNER = HOME / 'manner'   # what was special about the message that is just being sent, such as: faster than usual
+VERSION = '0.9 beta'   # its part in CHANGELOG.md and its tag in git have the same number, see the skill friday-release
 AUTOMATED = '<cross-session', '<task-notification', 'Another Claude session', '[Cross-session', '[SYSTEM'   # so begins a message that a program wrote, not you
 ON_IT, LAST = HOME / 'on-it', HOME / 'last-reply.txt'
 FRIENDS = HOME / 'friends'
