@@ -1,6 +1,5 @@
 """What is right for a terminal in the app: which folder, which name, which picture, how a path is written there, and whether Claude Code is in it. The page, a program in the terminal and a project choose most of these words."""
 import re
-import unicodedata
 from pathlib import PureWindowsPath
 
 from friday.rules.words import clean
@@ -72,8 +71,8 @@ def quoted(path, program, claude=False):
 
 
 def plain(path):
-    """The same for a program that is not known: only a name that means nothing else to any of them, or ''."""
-    return f'"{path}" ' if all(sign in ' _:\\.-' or unicodedata.category(sign)[0] in 'LMN' for sign in path) else ''   # letters with their vowel signs, and digits
+    """The same for a program that is not known: only a name that means nothing else to any of them, or ''. English letters only: others can become a quotation mark or a `|` in a program that is not made for them."""
+    return f'"{path}" ' if re.fullmatch(r'[A-Za-z0-9 _:\\.-]*[A-Za-z0-9 _.-]', path) else ''
 
 
 def working(title):
@@ -103,15 +102,12 @@ def claude_in(programs, shell):
     return best
 
 
-def alone(programs, shell):
-    """Whether nothing else runs in this terminal: another program there takes pasted lines and quotation marks in its own way."""
-    seen = set()
-    while shell not in seen:
-        seen.add(shell)
-        inside = [(pid, called) for pid, (parent, called) in programs.items() if parent == shell and called != 'conhost.exe']
-        if len(inside) == 1 and inside[0][1] == 'bash.exe' == programs.get(shell, (0, ''))[1]:   # Git Bash is a small program that starts the real one
-            shell = inside[0][0]
-    return not inside
+def alone(programs, shell, inside):
+    """Whether nothing else runs in this terminal: another program there takes pasted lines and quotation marks in its own way. `inside`: the numbers of all that was started in it, or None when that is not known, which means no."""
+    others = set(inside or ()) - {shell}
+    if shell not in (inside or ()):
+        return False
+    return not others or len(others) == 1 and programs.get(shell, (0, ''))[1] == 'bash.exe' and programs.get(*others) == (shell, 'bash.exe')   # Git Bash is a small program that starts the real one
 
 
 def jpeg(data):

@@ -5,7 +5,8 @@ import subprocess
 from ctypes import wintypes
 
 UNICODE_ENVIRONMENT, MORE_DETAILS = 0x400, 0x80000
-PSEUDO_CONSOLE, OWN_HANDLES = 0x20016, 0x100
+PSEUDO_CONSOLE, IN_A_JOB, OWN_HANDLES = 0x20016, 0x2000D, 0x100
+LIST_OF_PROGRAMS, MOST_PROGRAMS = 3, 1000   # JobObjectBasicProcessIdList
 MAY_ASK, ALL_AT_ONCE = 0x8, 65536   # TOKEN_QUERY; bytes read at once
 WAIT = 3000   # milliseconds for the programs in it to end by themselves
 
@@ -23,6 +24,10 @@ class _Program(ctypes.Structure):
     _fields_ = (('process', wintypes.HANDLE), ('thread', wintypes.HANDLE), ('pid', wintypes.DWORD), ('tid', wintypes.DWORD))
 
 
+class _Inside(ctypes.Structure):
+    _fields_ = (('all', wintypes.DWORD), ('listed', wintypes.DWORD), ('pids', ctypes.c_size_t * MOST_PROGRAMS))
+
+
 def _windows():
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     pointer, number = ctypes.c_void_p, wintypes.DWORD
@@ -38,6 +43,8 @@ def _windows():
     kernel.TerminateProcess.argtypes = wintypes.HANDLE, wintypes.UINT
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
     kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes, kernel.CreateJobObjectW.restype = (pointer, wintypes.LPCWSTR), wintypes.HANDLE
+    kernel.QueryInformationJobObject.argtypes = wintypes.HANDLE, ctypes.c_int, pointer, number, pointer
     return kernel
 
 
@@ -87,16 +94,26 @@ class Console:
 
     def _start(self, command, folder, environment):
         room = ctypes.c_size_t()
-        self.kernel.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(room))
+        self.kernel.InitializeProcThreadAttributeList(None, 2, 0, ctypes.byref(room))
         self.attributes = ctypes.create_string_buffer(room.value)
-        _sure(self.kernel.InitializeProcThreadAttributeList(self.attributes, 1, 0, ctypes.byref(room)))
+        _sure(self.kernel.InitializeProcThreadAttributeList(self.attributes, 2, 0, ctypes.byref(room)))
         _sure(self.kernel.UpdateProcThreadAttribute(self.attributes, 0, PSEUDO_CONSOLE, self.console, ctypes.sizeof(wintypes.HANDLE), None, None))
+        self.job = wintypes.HANDLE(self.kernel.CreateJobObjectW(None, None))   # Windows counts in it all that is started in this terminal, see `inside`
+        _sure(self.job)
+        _sure(self.kernel.UpdateProcThreadAttribute(self.attributes, 0, IN_A_JOB, ctypes.byref(self.job), ctypes.sizeof(wintypes.HANDLE), None, None))
         start, program = _Start(size=ctypes.sizeof(_Start), flags=OWN_HANDLES, attributes=ctypes.addressof(self.attributes)), _Program()
         block = ctypes.create_unicode_buffer('\0'.join(f'{name}={value}' for name, value in sorted(environment.items(), key=lambda pair: pair[0].upper())) + '\0')
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline(command))
         _sure(self.kernel.CreateProcessW(command[0], line, None, None, False, MORE_DETAILS | UNICODE_ENVIRONMENT, block, str(folder), ctypes.byref(start), ctypes.byref(program)))
         self.kernel.CloseHandle(program.thread)
         return program
+
+    def inside(self):
+        """The numbers of all programs that were started in here and still run, also when the one that started them has ended. None: not known."""
+        found = _Inside()
+        if not self.kernel.QueryInformationJobObject(self.job, LIST_OF_PROGRAMS, ctypes.byref(found), ctypes.sizeof(found), None) or found.listed < found.all:
+            return None
+        return list(found.pids[:found.listed])
 
     def read(self):
         """The next bytes for the screen; b'' when it is over."""

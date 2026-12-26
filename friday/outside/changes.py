@@ -13,13 +13,18 @@ SECONDS, LARGEST, MOST_NEW = 8, 3_000_000, 200_000   # for one look; bytes of al
 EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'   # what Git calls a project without any commit
 WITHOUT = '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=NUL', '-c', 'core.quotePath=false', '-c', 'core.untrackedCache=false', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.clean=', '-c', 'filter.lfs.required=false'   # Git LFS is in the settings of many computers, and a project can choose it
 ELSEWHERE = 'I cannot look into the Git folder of this project.'
-TOO_MANY, PATIENCE = 'This project has too many folders to compare them here.', 4   # seconds
-_looked_through = {}   # {project: (until when that counts, whether it had too many)}
+PATIENCE, REST = 4, 60   # seconds to look through all folders; until it is tried again when that was not enough
+MOST_LINKS = 20      # one behind the other
+_last = {}           # {project: (until when it is shown again, what was found or None for too many)}
 DEEPEST = 5   # stores that name one another; Git itself follows no more
 
 
 class NotKnown(Exception):
     """With words for you: why nothing can be compared."""
+
+
+class TooMany(NotKnown):
+    """Looking through all folders took too long."""
 
 
 def git():
@@ -28,26 +33,46 @@ def git():
     return next((str(place / 'git.exe') for place in places if (place / 'git.exe').is_file()), '')
 
 
-def _local(path):
-    """Only on a drive of this computer: see shells.folder."""
-    if not (good := shells.folder(os.path.normpath(path))):
+def _linked(path):
+    return os.path.islink(path) or os.path.isjunction(path)
+
+
+def _local(path, steps=0):
+    """The real place of it, only on a drive of this computer: see shells.folder. Step by step from the drive on, because only looking at something behind a link already goes where the link leads."""
+    if not (good := shells.folder(os.path.normpath(path))) or steps > MOST_LINKS:
         raise NotKnown(ELSEWHERE)
-    return Path(good)
+    here, *parts = Path(good).parts
+    here = Path(here)
+    for at, part in enumerate(parts):
+        here /= part
+        if _linked(here):
+            aim = os.readlink(here)
+            if aim.startswith('\\\\'):
+                if not re.match(r'\\\\\?\\[A-Za-z]:\\', aim):
+                    raise NotKnown(ELSEWHERE)
+                aim = aim[4:]
+            return _local(Path(here.parent, aim, *parts[at + 1:]), steps + 1)
+    return here
+
+
+def _text(file):
+    """What a file of Git says, or '' when it is not there."""
+    file = _local(file)
+    return file.read_text(encoding='utf-8', errors='replace') if file.is_file() else ''
 
 
 def _leads_to(mark):
     """(the Git folder, the one that holds its commits) of what is called .git in a folder, or None when that is nothing for Git."""
-    if mark.is_symlink():
+    if _linked(mark):
         raise NotKnown(ELSEWHERE)
-    if mark.is_dir():
-        own = _local(mark)
-    else:   # a second working folder of the same project, or a project inside of another one
-        text = mark.read_text(encoding='utf-8', errors='replace')[:1000]
+    own = _local(mark)
+    if not own.is_dir():   # a second working folder of the same project, or a project inside of another one
+        text = _text(mark)[:1000]
         if not text.startswith('gitdir:'):
             return None
         own = _local(mark.parent / text[7:].strip())
-    shared = own / 'commondir'
-    return own, _local(own / shared.read_text(encoding='utf-8', errors='replace')[:1000].strip()) if shared.is_file() else own
+    shared = _text(own / 'commondir')[:1000].strip()
+    return own, _local(own / shared) if shared else own
 
 
 def _store(folder):
@@ -60,30 +85,43 @@ def _store(folder):
     raise NotKnown('This folder is not under Git, so I have nothing to compare it with.')
 
 
-def _nothing_leads_away(top):
-    """Git also opens each project that lies inside of this one, and goes where its .git points. So all of them are looked at before. In a very large folder that takes seconds, so there it is done less often."""
-    began = time.monotonic()
-    until, too_many = _looked_through.get(top, (0, False))
-    if began < until and too_many:
-        raise NotKnown(TOO_MANY)
-    if began < until:
-        return
-    waiting = [top]
+def _stores(store, deep=0):
+    """This store and those that it names: in them lie commits, too, and they name others again. Git opens every one of them."""
+    if deep > DEEPEST:
+        raise NotKnown(ELSEWHERE)
+    found = [store]
+    for line in _text(store / 'info' / 'alternates').splitlines():
+        found += _stores(_local(line if os.path.isabs(line) else store / line), deep + 1)
+    return found
+
+
+def _nothing_leads_away(top, stores):
+    """Git walks through the whole project, also through junctions, opens each project that lies inside of it, and goes where its .git points. So all of that is looked at before; in a Git folder itself no link is right."""
+    until, waiting, seen = time.monotonic() + PATIENCE, [(top, False), *((store, True) for store in stores)], set()
     while waiting:
-        if time.monotonic() - began > PATIENCE:
-            _looked_through[top] = time.monotonic() + 60, True
-            raise NotKnown(TOO_MANY)
+        if time.monotonic() > until:
+            raise TooMany('This project has too many folders to compare them here.')
+        folder, of_git = waiting.pop()
+        if (str(folder).lower(), of_git) in seen:
+            continue
+        seen.add((str(folder).lower(), of_git))
         try:
-            inside = list(os.scandir(waiting.pop()))
-        except PermissionError:   # Git cannot open it either
+            inside = list(os.scandir(folder))
+        except (PermissionError, FileNotFoundError):   # Git cannot open it either
             continue
         for one in inside:
-            if one.name.lower() == '.git':
-                _leads_to(Path(one.path))
-            elif one.is_dir(follow_symlinks=False) and not one.is_junction():
-                waiting.append(one.path)
-    now = time.monotonic()
-    _looked_through[top] = now + 10 * (now - began), False
+            waiting += _further(one, of_git)
+
+
+def _further(one, of_git):
+    """[(folder, whether it belongs to Git)] that must be looked through because of this file or folder."""
+    if of_git and (one.is_symlink() or one.is_junction()):
+        raise NotKnown(ELSEWHERE)
+    if one.name.lower() == '.git' and not of_git:
+        return [(store, True) for store in _leads_to(Path(one.path)) or ()]
+    if one.is_junction():
+        return [(_local(one.path), of_git)]
+    return [(one.path, of_git)] if one.is_dir(follow_symlinks=False) else []   # Git goes through no other link
 
 
 def _last_commit(own, shared):
@@ -113,19 +151,7 @@ def _settings():
     return ours
 
 
-def _only_here(store, deep=0):
-    """A store can name others in which commits lie, and those name others again. Git opens every one of them."""
-    more = store / 'info' / 'alternates'
-    if not more.exists():
-        return
-    if deep >= DEEPEST:
-        raise NotKnown(ELSEWHERE)
-    for line in more.read_text(encoding='utf-8', errors='replace').splitlines():
-        _only_here(_local(line if os.path.isabs(line) else store / line), deep + 1)
-
-
 def _asked(program, top, own, shared, *what):
-    _only_here(shared / 'objects')
     environment = {name: value for name, value in os.environ.items() if not name.upper().startswith('GIT_')}
     environment |= {'GIT_DIR': str(_settings()), 'GIT_WORK_TREE': str(top), 'GIT_INDEX_FILE': str(own / 'index'), 'GIT_OBJECT_DIRECTORY': str(shared / 'objects'), 'GIT_OPTIONAL_LOCKS': '0', 'GIT_TERMINAL_PROMPT': '0', 'GIT_NO_LAZY_FETCH': '1'}
     try:
@@ -146,16 +172,27 @@ def _text_of(file):
 
 
 def since_last_commit(folder):
-    """[{file, new, lines, more}], see shells.changes. Raises NotKnown with the reason."""
+    """[{file, new, lines, more}], see shells.changes. Raises NotKnown with the reason. Where looking takes long, the last answer is shown again for a while; Git itself never runs on the strength of an earlier look."""
     if not (program := git()):
         raise NotKnown('Git is not on this computer, so I have nothing to compare with.')
     try:
         top, own, shared = _store(_local(folder))
-        _nothing_leads_away(top)
+        began = time.monotonic()
+        until, found = _last.get(top, (0, None))
+        if began < until:
+            if found is None:
+                raise TooMany('This project has too many folders to compare them here.')
+            return found
+        _nothing_leads_away(top, {own, shared, *_stores(_local(shared / 'objects'))})
+        took = time.monotonic() - began
         found = shells.changes(_asked(program, top, own, shared, 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--ignore-submodules=all', '--src-prefix=a/', '--dst-prefix=b/', '-U2', _last_commit(own, shared), '--'))
         new = _asked(program, top, own, shared, 'ls-files', '--others', '--exclude-standard', '-z').split('\0')
         for name in [name for name in new if name and not name.endswith('/')][:shells.MOST_FILES - len(found)]:
             found.append(shells.new_file(name, _text_of(top / name)))
+    except TooMany:
+        _last[top] = time.monotonic() + REST, None
+        raise
     except OSError:
         raise NotKnown('I cannot read this folder at the moment.') from None
+    _last[top] = time.monotonic() + 10 * took, found
     return found

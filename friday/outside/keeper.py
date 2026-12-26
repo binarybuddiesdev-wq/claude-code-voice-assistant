@@ -120,7 +120,7 @@ class Keeper:
 
     def facts(self, **_):
         cols, rows = self.memory.sizes[-1][1:]
-        return {'pid': self.console.pid, 'title': self.memory.title, 'place': self.memory.place, 'cols': cols, 'rows': rows}
+        return {'pid': self.console.pid, 'inside': self.console.inside(), 'title': self.memory.title, 'place': self.memory.place, 'cols': cols, 'rows': rows}
 
     def type(self, text='', **_):
         self.console.write(text.encode('utf-8', 'replace'))

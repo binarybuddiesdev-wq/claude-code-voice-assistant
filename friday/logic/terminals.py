@@ -143,7 +143,7 @@ class Terminals:
         elif one['id'] in self.was_busy and claude:
             self.done[one['id']] = time.strftime('%H:%M')
         (self.was_busy.add if busy else self.was_busy.discard)(one['id'])
-        return {**about, 'folder': shells.folder(facts['place']) or one['folder'], 'state': 'claude' if claude else 'shell', 'alone': shells.alone(programs, facts['pid']), 'busy': busy, 'asks': claude in asking, 'done': self.done.get(one['id'], '') if claude else ''}
+        return {**about, 'folder': shells.folder(facts['place']) or one['folder'], 'state': 'claude' if claude else 'shell', 'alone': shells.alone(programs, facts['pid'], facts.get('inside')), 'busy': busy, 'asks': claude in asking, 'done': self.done.get(one['id'], '') if claude else ''}
 
     # Opening and ending
 
@@ -207,8 +207,8 @@ class Terminals:
     def drop(self, number, paths):
         """Files that you let fall on a terminal: their names are written there, and nothing happens before you press Enter."""
         one = self._one(number)
-        inside, good = bool(aim.claude(number)), [path for path in paths[:MOST_DROPPED] if os.path.isabs(path) and path.isprintable()]
-        if inside or shells.alone(window.processes(), keeper.ask(number, 'facts')['pid']):
+        inside, facts, good = bool(aim.claude(number)), keeper.ask(number, 'facts'), [path for path in paths[:MOST_DROPPED] if os.path.isabs(path) and path.isprintable()]
+        if inside or shells.alone(window.processes(), facts['pid'], facts.get('inside')):
             written = [shells.quoted(path, one['shell'], inside) for path in good]
         else:
             written = [shells.plain(path) for path in good]

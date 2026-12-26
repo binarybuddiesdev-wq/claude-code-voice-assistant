@@ -1,4 +1,5 @@
 """The terminals of the app: what is decided about them, what a keeper remembers, and real ones in a copy of the data folder. Nothing here opens a window."""
+import _winapi
 import base64
 import json
 import os
@@ -68,13 +69,16 @@ class Rules(unittest.TestCase):
         self.assertEqual(shells.claude_in({}, 5), 0)
 
     def test_whether_something_else_runs_there(self):
-        programs = {5: (1, 'powershell.exe'), 6: (5, 'conhost.exe'), 7: (1, 'cmd.exe')}
-        self.assertTrue(shells.alone(programs, 5))
-        self.assertFalse(shells.alone({**programs, 8: (5, 'cmd.exe')}, 5))
-        bash = {5: (1, 'bash.exe'), 6: (5, 'bash.exe')}
-        self.assertTrue(shells.alone(bash, 5))
-        self.assertFalse(shells.alone({**bash, 7: (6, 'python.exe')}, 5))
-        self.assertFalse(shells.alone({5: (1, 'cmd.exe'), 6: (5, 'bash.exe')}, 5))
+        programs = {5: (1, 'powershell.exe'), 7: (1, 'cmd.exe'), 8: (99, 'python.exe')}
+        self.assertTrue(shells.alone(programs, 5, [5]))
+        self.assertFalse(shells.alone(programs, 5, [5, 8]), 'the one that started it has ended, but it is still there')
+        for unknown in (None, [], [7]):
+            self.assertFalse(shells.alone(programs, 5, unknown), 'not known means no')
+        bash = {5: (1, 'bash.exe'), 6: (5, 'bash.exe'), 7: (6, 'python.exe')}
+        self.assertTrue(shells.alone(bash, 5, [5, 6]))
+        self.assertFalse(shells.alone(bash, 5, [5, 6, 7]))
+        self.assertFalse(shells.alone(bash, 5, [5, 7]), 'a program in the place of the shell')
+        self.assertFalse(shells.alone({5: (1, 'cmd.exe'), 6: (5, 'bash.exe')}, 5, [5, 6]))
 
     def test_claude_code_shows_in_its_title_that_it_works(self):
         for title, works in (('◐ Fix the page', True), ('⠂ Fix', True), ('✳ Fix the page', False), ('Claude Code', False), ('', False), ('PS ◐', False)):
@@ -144,9 +148,7 @@ class Differences(unittest.TestCase):
         self.assertEqual(len(changes.since_last_commit(str(folder))), 2)
         for written in ('//server/share', near.as_posix()):   # another computer, and itself for ever
             (near / 'info' / 'alternates').write_text(written + '\n')
-            with mock.patch.object(changes.subprocess, 'run') as run, self.assertRaises(changes.NotKnown):
-                changes.since_last_commit(str(folder))
-            run.assert_not_called()
+            self.refused(folder)
 
     @unittest.skipUnless(changes.git(), 'Git is not here')
     def test_nor_one_of_a_project_inside(self):
@@ -155,25 +157,69 @@ class Differences(unittest.TestCase):
         inner.mkdir(parents=True)
         git('init', str(folder / 'fine'))
         self.assertIn('a.txt', [one['file'] for one in changes.since_last_commit(str(folder))], 'a project inside is no harm by itself')
-        away = {'.git': 'gitdir: //server/share/.git', '.GIT': 'gitdir: \\\\server\\share'}
-        for name, written in away.items():
-            changes._looked_through.clear()
+        for name, written in {'.git': 'gitdir: //server/share/.git', '.GIT': 'gitdir: \\\\server\\share'}.items():
             (inner / name).write_text(written)
-            with mock.patch.object(changes.subprocess, 'run') as run, self.assertRaises(changes.NotKnown):
-                changes.since_last_commit(str(folder))
-            run.assert_not_called()
+            self.refused(folder)
             (inner / name).unlink()
-        changes._looked_through.clear()
-        with mock.patch.object(changes, 'PATIENCE', -1), mock.patch.object(changes.subprocess, 'run') as run:
-            for _ in range(2):   # the second time without looking again
-                with self.assertRaisesRegex(changes.NotKnown, 'too many'):
-                    changes.since_last_commit(str(folder))
-            run.assert_not_called()
-        changes._looked_through.clear()
         (folder / 'fine' / '.git' / 'commondir').write_text('//server/share')
-        with mock.patch.object(changes.subprocess, 'run') as run, self.assertRaises(changes.NotKnown):
+        self.refused(folder)
+
+    def refused(self, folder, why=''):
+        """Without Git being started, also when a look a moment ago was good."""
+        for name in list(changes._last):
+            changes._last[name] = 0, None
+        with mock.patch.object(changes.subprocess, 'run') as run, self.assertRaisesRegex(changes.NotKnown, why):
             changes.since_last_commit(str(folder))
         run.assert_not_called()
+
+    @unittest.skipUnless(changes.git(), 'Git is not here')
+    def test_nor_one_behind_a_junction(self):
+        folder, _ = self.project()
+        near = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(__import__('shutil').rmtree, near, ignore_errors=True)
+        (near / 'inner').mkdir()
+        _winapi.CreateJunction(str(near), str(folder / 'way'))
+        _winapi.CreateJunction(str(folder), str(near / 'back'))
+        self.assertIn('a.txt', [one['file'] for one in changes.since_last_commit(str(folder))], 'a junction, also one in a circle, is no harm by itself')
+        (near / 'inner' / '.git').write_text('gitdir: //server/share')
+        self.refused(folder)
+        (near / 'inner' / '.git').unlink()
+        _winapi.CreateJunction(str(near / 'inner'), str(folder / '.git' / 'refs' / 'away'))
+        self.refused(folder)
+
+    @unittest.skipUnless(changes.git(), 'Git is not here')
+    def test_no_step_of_a_path_leads_to_another_computer(self):
+        """To make such a link needs rights that a test has not, so Windows' answers about it are stand-ins."""
+        folder, _ = self.project()
+        looked, is_link = [], os.path.islink
+        for way in ('is_file', 'is_dir', 'read_text'):
+            real = getattr(Path, way)
+            patch = mock.patch.object(Path, way, lambda path, *more, real=real, **others: looked.append(str(path)) or real(path, *more, **others))
+            patch.start()
+            self.addCleanup(patch.stop)
+        for leads in ('\\\\?\\UNC\\server\\share', '\\\\server\\share', '\\\\?\\Volume{1}\\x', '\\\\.\\pipe\\x'):
+            with mock.patch.object(changes.os.path, 'islink', side_effect=lambda path: str(path).endswith('\\link') or is_link(path)), mock.patch.object(changes.os, 'readlink', return_value=leads):
+                for written in ('gitdir: link', 'gitdir: link/deeper', f'gitdir: {folder.as_posix()}/link/x'):
+                    inner = folder / 'inner'
+                    inner.mkdir(exist_ok=True)
+                    (inner / '.git').write_text(written)
+                    self.refused(folder)
+        self.assertTrue(looked)
+        self.assertEqual([path for path in looked if 'link' in path], [], 'already looking would go there')
+
+    @unittest.skipUnless(changes.git(), 'Git is not here')
+    def test_an_earlier_look_does_not_allow_a_later_one(self):
+        folder, _ = self.project()
+        first = changes.since_last_commit(str(folder))
+        changes._last[folder] = time.monotonic() + 60, first
+        with mock.patch.object(changes.subprocess, 'run') as run:
+            self.assertEqual(changes.since_last_commit(str(folder)), first)
+        run.assert_not_called()
+        with mock.patch.object(changes, 'PATIENCE', -1):
+            self.refused(folder, 'too many')
+        with mock.patch.object(changes, '_nothing_leads_away') as looks, self.assertRaisesRegex(changes.NotKnown, 'too many'):
+            changes.since_last_commit(str(folder))
+        looks.assert_not_called()
 
     def test_without_git_it_says_why(self):
         with self.assertRaisesRegex(changes.NotKnown, 'not under Git'):
@@ -280,6 +326,20 @@ class ARealTerminal(unittest.TestCase):
         one = next(one for one in self.all.terminals()['list'] if one['id'] == self.id)
         self.assertEqual((one['name'], one['folder'], one['state'], one['busy'], one['asks']), ('shop', self.folder + '\\inside', 'shell', False, False))
         self.all.terminal_type(self.id, 'cd ..\r')
+
+    def test_a_program_is_seen_also_when_the_one_that_started_it_has_ended(self):
+        alone = lambda: next(one for one in self.all.terminals()['list'] if one['id'] == self.id)['alone']
+        self.until(b'>')
+        self.assertTrue(alone())
+        self.all.terminal_type(self.id, 'cmd /c start /b ping -n 4 127.0.0.1\r')
+        self.until(b'127.0.0.1:')   # its first answer; `cmd /c` is over by then
+        shell, inside = (keeper.ask(self.id, 'facts')[what] for what in ('pid', 'inside'))
+        self.assertFalse(alone())
+        self.assertEqual([pid for pid, (parent, _) in window.processes().items() if pid in inside and parent == shell], [], 'by its parent it would not be found')
+        end = time.monotonic() + 10
+        while not alone() and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertTrue(alone())
 
     def test_nobody_gets_in_without_the_key(self):
         door = json.loads((keeper.FOLDER / f'{self.id}.door').read_text())
@@ -559,7 +619,7 @@ class WhatThePageCanDo(unittest.TestCase):
             self.assertNotIn(bad, written)
 
     def alone(self, is_it):
-        keeper.ask.side_effect = lambda number, do, **more: self.typed.append((number, do, more)) or {'pid': 5}
+        keeper.ask.side_effect = lambda number, do, **more: self.typed.append((number, do, more)) or {'pid': 5, 'inside': [5] if is_it else [5, 6]}
         patch = mock.patch.object(terminals.window, 'processes', return_value={5: (1, 'cmd.exe'), **({} if is_it else {6: (5, 'powershell.exe')})})
         patch.start()
         self.addCleanup(patch.stop)
@@ -567,10 +627,10 @@ class WhatThePageCanDo(unittest.TestCase):
     def test_a_file_for_an_unknown_program_has_a_plain_name_or_none(self):
         aim.claude.return_value = 0
         self.alone(False)
-        self.all._terminals.drop(self.A, ['C:\\my shop\\రాము-1.txt'])
-        self.assertEqual(self.typed[-1][1:], ('type', {'text': '"C:\\my shop\\రాము-1.txt" '}))
+        self.all._terminals.drop(self.A, ['C:\\my shop\\a_b-1.txt'])
+        self.assertEqual(self.typed[-1][1:], ('type', {'text': '"C:\\my shop\\a_b-1.txt" '}))
         self.typed.clear()
-        for sign in "$`%^&()';!{}[]=,~#@+\u2018\u2019\u201c\u201d":
+        for sign in "$`%^&()';!{}[]=,~#@+\u2018\u2019\u201c\u201d\u02bc\u0300\u01c0\u01c3\uff06\uff5cé\u0c30":
             with self.assertRaises(Refused, msg=sign):
                 self.all._terminals.drop(self.A, ['C:\\good.txt', f'C:\\a{sign}b.txt'])
         self.assertNotIn('type', [do for _, do, _ in self.typed])
