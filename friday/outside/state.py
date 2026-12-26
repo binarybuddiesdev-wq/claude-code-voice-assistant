@@ -32,6 +32,7 @@ QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 TALKS = HOME / 'talks'   # what you just asked, one file per Claude session, until the answer is there and both go to the memory
 SMALL_TALK = 'small-talk'   # the name under which talks outside Claude Code are kept, see small_talk.py
 GIVEN = HOME / 'given'   # empty, one file per Claude session: when it was last told which commands there are
+QUEUED_FOR = 5   # seconds after the end of the work in which a message may be one that waited
 SEVERAL = HOME / 'several'   # conversations in which a question may still be on the screen that has no mark any more
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
 WHO_SAID = HOME / 'who-said.json'   # the people in the message that is just being sent, see group.py
@@ -240,14 +241,26 @@ def new_question(mark, claude):
 def lose_question(mark):
     """The work ended, but a helper in the background may still wait for its answer."""
     with one_at_a_time():
-        if mark.exists():
-            write_atomic(SEVERAL / mark.name, f'several {question_owner(mark)}')
-            remove(mark)
+        _lose(mark)
+
+
+def _lose(mark):
+    known = [one for one in (mark, SEVERAL / mark.name) if one.exists()]
+    if known:
+        write_atomic(SEVERAL / mark.name, f'several {question_owner(known[0])}')
+        remove(mark)
 
 
 def no_question(mark):
-    """You sent a message. That is possible only when no question stands in place of the input box."""
+    """You sent a message while nothing was going on. That is possible only when no question stands in place of the input box.
+    One that waited in the queue goes off by itself as soon as the work ends, and says nothing: so not in the first seconds."""
     with one_at_a_time():
+        ages = []
+        for one in (mark, SEVERAL / mark.name):
+            with suppress(FileNotFoundError):
+                ages.append(time.time() - one.stat().st_mtime)
+        if any(age < QUEUED_FOR for age in ages):
+            return _lose(mark)
         remove(mark)
         remove(SEVERAL / mark.name)
 

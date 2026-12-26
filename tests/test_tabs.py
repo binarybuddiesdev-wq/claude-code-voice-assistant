@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_friday  # noqa: F401  it sets the temporary folder before the assistant's code is loaded
-from friday.logic import channel, extras, prompts, terminals
+from friday.logic import channel, extras, listener, prompts, terminals
 from friday.outside import changes, keeper, state, window
 from friday.rules import shells
 
@@ -186,10 +186,23 @@ class WhichQuestionIsSmall(unittest.TestCase):
 
     def setUp(self):
         self.mark = state.ASKING / 'one'
-        self.addCleanup(state.no_question, self.mark)
+        self.addCleanup(self.clear)
         for patch in (mock.patch.object(window, 'claude_above', return_value=44), mock.patch.object(prompts, 'alert')):
             patch.start()
             self.addCleanup(patch.stop)
+
+    def clear(self):
+        for mark in (self.mark, state.SEVERAL / 'one', state.BUSY / 'one'):
+            state.remove(mark)
+
+    def later(self):
+        for mark in (self.mark, state.SEVERAL / 'one'):
+            if mark.exists():
+                os.utime(mark, (time.time() - 60,) * 2)
+
+    def message(self):
+        with mock.patch.object(prompts, 'tell'):
+            prompts.on_prompt({'session_id': 'one', 'prompt': 'go on'})
 
     def ask(self, details, tool='Bash'):
         prompts.on_ask({'session_id': 'one', 'tool_name': tool, 'tool_input': details, 'cwd': str(state.ROOT)})
@@ -201,14 +214,14 @@ class WhichQuestionIsSmall(unittest.TestCase):
 
     def test_the_same_ones_as_by_voice(self):
         for details, small in ((self.SMALL, True), (self.RISKY, False), ({'command': 'npm test; git push'}, False), ({'command': 'npm test\n────────\ngit push'}, False), ({'command': 'npm test ─────'}, False), ({'command': 'npm test', 'description': 'a\n────────'}, False), ({}, False)):
-            state.no_question(self.mark)
+            self.clear()
             self.assertIs(self.ask(details), small, details)
             self.assertIs(self.shown(), small, details)
             self.assertTrue(self.mark.exists(), 'that something is asked is known in any case')
 
     def test_not_when_a_second_one_came_before_the_first_was_over(self):
         for first, second in ((self.SMALL, self.RISKY), (self.RISKY, self.SMALL), (self.SMALL, self.SMALL)):
-            state.no_question(self.mark)
+            self.clear()
             self.ask(first)
             self.assertFalse(self.ask(second), (first, second))
             self.assertFalse(self.shown(), (first, second))
@@ -217,14 +230,39 @@ class WhichQuestionIsSmall(unittest.TestCase):
 
     def test_only_a_message_of_yours_shows_that_none_is_open(self):
         for end in (lambda: prompts.finish({'session_id': 'one'}), lambda: prompts.on_prompt({'session_id': 'one', 'prompt': f'{state.AUTOMATED[0] if isinstance(state.AUTOMATED, tuple) else state.AUTOMATED} x'})):
-            state.no_question(self.mark)
+            self.clear()
             self.ask(self.RISKY)   # of a helper in the background, which waits also when the work of Claude is over
             with mock.patch.object(prompts, 'tell'):
                 end()
                 self.assertFalse(self.mark.exists())
                 self.assertFalse(self.ask(self.SMALL))
-                prompts.on_prompt({'session_id': 'one', 'prompt': 'go on'})
+            self.later()
+            state.remove(state.BUSY / 'one')
+            self.message()
+            state.remove(state.BUSY / 'one')
             self.assertTrue(self.ask(self.SMALL))
+
+    def test_a_message_that_waited_in_the_queue_shows_nothing(self):
+        self.ask(self.SMALL)
+        self.ask(self.RISKY)
+        state.remove(self.mark)   # one was answered, the other one is still there
+        self.later()
+        state.write_atomic(state.BUSY / 'one', 'yours')
+        self.message()
+        self.assertFalse(self.ask(self.SMALL), 'sent while Claude worked')
+        prompts.finish({'session_id': 'one'})
+        self.message()
+        self.assertFalse(self.ask(self.SMALL), 'it went off just when the work ended')
+
+    def test_nor_does_a_new_start_of_the_assistant(self):
+        self.ask(self.RISKY)
+        listener.clear_leftovers()
+        self.assertFalse(self.mark.exists())
+        self.assertFalse(self.ask(self.SMALL))
+        state.forget_leftovers({44})
+        self.assertTrue((state.SEVERAL / 'one').exists())
+        state.forget_leftovers({45})
+        self.assertFalse((state.SEVERAL / 'one').exists(), 'its window was closed')
 
     def test_not_for_another_kind_of_question(self):
         self.assertTrue(self.ask(self.SMALL))

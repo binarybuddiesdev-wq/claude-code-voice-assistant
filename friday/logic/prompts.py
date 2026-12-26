@@ -173,7 +173,8 @@ def tell_who(who, others):
 
 def on_prompt(data):
     automated = str(data.get('prompt', '')).lstrip().startswith(state.AUTOMATED)
-    (state.lose_question if automated else state.no_question)(state.session_file(state.ASKING, data))
+    at_work = state.session_file(state.BUSY, data).exists()   # then it waited in the queue, or goes into the work
+    (state.lose_question if automated or at_work else state.no_question)(state.session_file(state.ASKING, data))
     moment, others = understood(data, automated)
     who, config, turn = moment.who, moment.config, turn_file(data)
     if moment.damaged:

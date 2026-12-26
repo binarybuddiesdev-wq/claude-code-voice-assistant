@@ -405,7 +405,9 @@ def clear_leftovers(by_itself=False):
         state.remove(state.PAUSED)
     for old in (state.STOP, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.BUTTON, state.AIMED, state.NAMED, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
         state.remove(old)
-    for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.SEVERAL, state.ANSWERS, state.HANDED):
+    for mark in state.ASKING.glob('*'):   # it may still be on the screen; `forget_leftovers` drops those of closed windows
+        state.lose_question(mark)
+    for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ANSWERS, state.HANDED):
         for old in folder.glob('*'):
             # A restart in the middle of a task must not make its reply silent.
             try:
