@@ -27,6 +27,7 @@ Look first, then change. Nearly every fault so far left a line in the log.
 | `the small talk was not ready` | Claude Code got it instead. Internet, or the plan is used up |
 | `sent`, but no answer | Claude is busy, or the hooks are not connected: `friday check` |
 | `your words wait in the input box for your Enter` | The same, after the user's own call: Claude Code has the words, unsent |
+| `a terminal did not start`, `a terminal could not go on`, `a terminal of the app did not take a key` | The Terminal page. The words behind it name the kind of fault; is the folder still there? Each open terminal is a program `run.py keeper`: never stop one that the user opened |
 | `the key to talk is used by another program` | The key that the user chose is taken; another one on the Listening page |
 | `you were still talking when I sent it` | It already waits longer by itself. Otherwise `friday silence 5` |
 | `the update to ... did not work` / `was interrupted` | The version from before is back. The words behind it say why; after `was interrupted` the assistant is off until the user turns it on |

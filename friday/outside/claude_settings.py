@@ -1,6 +1,7 @@
 """Adds the assistant to your Claude Code user settings, which apply to every project, and takes it out again."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,23 @@ EVENTS = {   # event: (what hook.py is told, which kinds of the event)
     'Interrupt': ('interrupted', None), 'SessionEnd': ('interrupted', None), 'PermissionRequest': ('ask', None),
     'Notification': ('shown', 'permission_prompt|elicitation_dialog|elicitation_url_dialog'),
 }
+
+
+def projects():
+    """[(folder, when it was used last)] of the projects that Claude Code knows on this computer; only the names of the folders are read."""
+    folder = SETTINGS.parent
+    listed = folder / '.claude.json' if os.environ.get('FRIDAY_HOME') or os.environ.get('CLAUDE_CONFIG_DIR') else Path.home() / '.claude.json'
+    try:
+        known = list(json.loads(listed.read_text(encoding='utf-8'))['projects'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    found = []
+    for project in known:
+        try:
+            found.append((project, (folder / 'projects' / re.sub('[^A-Za-z0-9]', '-', project)).stat().st_mtime))
+        except OSError:
+            found.append((project, 0.0))
+    return found
 
 
 def _is_ours(hook):

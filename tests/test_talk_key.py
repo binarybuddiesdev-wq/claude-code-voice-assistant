@@ -172,7 +172,7 @@ class Pressed(unittest.TestCase):
     def setUp(self):
         tidy(self)
         self.window = mock.MagicMock(TYPING_KEYS=(), ANSWER_KEYS=())
-        for patch in (mock.patch('friday.logic.listener.window', self.window), mock.patch('friday.logic.sending.window', self.window), mock.patch('friday.logic.listener.voice'), mock.patch('friday.logic.sending.voice'),
+        for patch in (mock.patch('friday.logic.listener.window', self.window), mock.patch('friday.logic.sending.window', self.window), mock.patch('friday.logic.aiming.window', self.window), mock.patch('friday.logic.listener.voice'), mock.patch('friday.logic.sending.voice'),
                       mock.patch('friday.logic.listener.in_background'), mock.patch('friday.logic.sending.in_background'), mock.patch('friday.logic.sending.recording.programs', return_value={1})):
             patch.start()
             self.addCleanup(patch.stop)
@@ -408,7 +408,7 @@ class NotCertain(unittest.TestCase):
             patch = mock.patch.object(sending, name)
             setattr(self, name, patch.start())
             self.addCleanup(patch.stop)
-        for patch in (mock.patch.object(listener.stt, 'ready', return_value=False), mock.patch.object(sending, 'in_background'), mock.patch.object(sending.recording, 'programs', return_value={5})):
+        for patch in (mock.patch('friday.logic.aiming.window', self.window), mock.patch.object(listener.stt, 'ready', return_value=False), mock.patch.object(sending, 'in_background'), mock.patch.object(sending.recording, 'programs', return_value={5})):
             patch.start()
             self.addCleanup(patch.stop)
         self.window.claude_above.return_value, self.window.belongs_to.return_value, self.asked = 42, True, []

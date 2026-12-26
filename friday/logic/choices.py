@@ -23,7 +23,8 @@ SWITCHES = {
     'private': 'turn speech into text on this computer',
     'group': 'several people talk to me together',
 }
-JUST_SWITCHED = {*SWITCHES, 'by_key', 'quiet'} - {'startup', 'private', 'group'}   # nothing else has to happen with them
+TERMINAL = tuple(setting for setting in settings.DEFAULTS if setting.startswith('terminal_'))   # `friday terminal`, and the settings on that page
+JUST_SWITCHED = {*SWITCHES, *(setting for setting in TERMINAL if isinstance(settings.DEFAULTS[setting], bool)), 'by_key', 'quiet'} - {'startup', 'private', 'group'}   # nothing else has to happen with them
 
 
 def switch(setting, on):
@@ -102,6 +103,28 @@ def change(setting, value):
         quiet(None, **{'begins' if setting == 'quiet_from' else 'ends': str(value)})
     else:
         pick(setting, value)
+
+
+def terminal(what, value):
+    """One setting of the terminals, as it is typed: `friday terminal size 16`."""
+    setting = f'terminal_{what}'
+    if setting not in TERMINAL:
+        raise Refused(f'Choose one of: {", ".join(name.removeprefix("terminal_") for name in TERMINAL)}')
+    usual, words = settings.DEFAULTS[setting], str(value).strip()
+    try:
+        wanted = {'on': True, 'off': False}[words] if isinstance(usual, bool) else float(words) if isinstance(usual, float) else words
+        if setting in settings.OPTIONS:
+            wanted = next(one for one in settings.OPTIONS[setting] if str(one).lower() == str(wanted).lower())
+    except (KeyError, ValueError, StopIteration):
+        possible = ('on', 'off') if isinstance(usual, bool) else settings.OPTIONS.get(setting) or settings.LIMITS[setting]
+        raise Refused(f'Choose one of: {", ".join(map(str, possible))}' if setting not in settings.LIMITS else 'Choose between {} and {}'.format(*possible)) from None
+    change(setting, wanted)
+    if setting in settings.LIMITS:   # the others say it themselves
+        tell(f'Terminal {what}: {wanted}')
+
+
+def usual_terminal():
+    state.save_config(**{setting: settings.DEFAULTS[setting] for setting in TERMINAL})
 
 
 # Voices and languages

@@ -21,6 +21,8 @@ VOICE_LOST = HOME / 'voice-lost'   # when a spoken message was given up, see sen
 WANTED = HOME / 'wanted'   # the assistant should be on; the hooks start it again if it is not
 ON_AFTER = HOME / 'on-after-update'   # it was on when an update began, and nobody turned it off since; see swap.py. Every way of turning off or pausing takes it away, and only updating.py writes it, once
 SEND_NOW = HOME / 'send-now'   # your spoken message is waiting behind the work Claude is doing
+BUTTON = HOME / 'button'   # what you clicked in the app while you were speaking: send or cancel
+AIMED = HOME / 'aimed'   # the terminal of the app to which your message goes, or nothing when it is another window, see aiming.py
 HUSH = HOME / 'hush'   # the widget's stop button
 KEY_TAKEN = HOME / 'key-taken'   # another program has the key that should make the assistant listen, see talk_key.py
 HANDED = HOME / 'handed'   # one file per Claude session: what you said to it in another window, see projects.py
@@ -42,9 +44,9 @@ SPEAKING = HOME / 'speaking'   # touched all the time while any part of the assi
 QUEUED = itertools.count()   # Windows' clock can stand still for 15 milliseconds, so it alone does not make a name that nothing else has
 
 
-def python(part, *arguments, window=False):
-    """The command line that starts one part of the assistant, see run.py."""
-    program = Path(sys.executable).with_name('pythonw.exe' if window else 'python.exe')
+def python(part, *arguments, window=False, lasting=False):
+    """The command line that starts one part of the assistant, see run.py. `lasting`: with the Python outside of venv, for a part that needs no library and goes on while an update puts another venv there."""
+    program = Path(sys._base_executable if lasting else sys.executable).with_name('pythonw.exe' if window else 'python.exe')
     return [str(program), '-I', '-X', 'utf8', str(ROOT / 'friday' / 'run.py'), part, *arguments]
 
 

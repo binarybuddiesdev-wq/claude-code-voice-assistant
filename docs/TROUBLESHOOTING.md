@@ -58,6 +58,18 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `hook failed` | A fault in the part between the assistant and Claude Code. Claude still gets your message, but is told that it is not known who said it, so it may ask you once more. If it comes again, ask Claude to look at the rest of that line |
 | Its voice suddenly sounds plain | No internet, or Microsoft's voice service did not answer. The voice on this computer takes over |
 
+## Terminals in the app
+
+| What happens | What to do |
+|---|---|
+| "Voice works here as soon as Claude Code is running" | Type `claude` in that terminal. Without it your words would be commands, so nothing is written |
+| "The terminal did not start" | `friday status` shows the reason. Is the folder still there? For Git Bash, Git has to be on this computer |
+| "This terminal is closed" | Windows was shut down or its program ended. **Open it again** starts a new one in the same folder. What stood on the screen is gone; Claude Code's conversation is not: press Enter behind `claude --continue` |
+| "This would run 5 lines at once" | The Command Prompt, or a program in the terminal, runs each pasted line at once. Look at them, and paste again within six seconds if you want that |
+| "I have nothing to compare it with" under What changed | The project has no Git folder. "I cannot look into the Git folder": its commits lie on another computer or drive that the app does not touch |
+| No Yes and No buttons, although Claude asks | The question has other answers. Choose in the terminal itself |
+| The ring makes the text hard to read | Background: make it darker, or choose Plain |
+
 ## Microphone
 
 | What happens | What to do |

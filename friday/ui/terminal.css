@@ -1,0 +1,307 @@
+/* The Terminal page, and the three windows in the middle of it. Everything of it stands below #terminals, #sheet or #chooser. */
+[data-tab=terminal] #panel{display:none}
+[data-tab=terminal] .shade{opacity:.3!important}
+#terminals{position:fixed;z-index:2;inset:92px 40px 24px;display:grid;grid-template:minmax(0,1fr) auto/236px minmax(0,1fr);gap:12px 28px;transition:opacity .5s .15s,transform .9s .1s cubic-bezier(.16,1,.3,1)}
+body:not([data-tab=terminal]) #terminals{opacity:0;transform:translateX(60px);visibility:hidden;pointer-events:none;transition-delay:0s}
+#terminals aside{grid-row:1/3;display:flex;flex-direction:column;text-shadow:0 0 14px var(--deep)}
+#terminals aside h3{font:500 17px 'Funnel Display','Anek Telugu';margin:0 0 8px}
+#list{display:flex;flex-direction:column;gap:4px;overflow:auto;scrollbar-width:none;max-height:46%}
+.t{display:flex;align-items:center;border-radius:13px;transition:background .25s}
+.t:hover{background:#ffffff17}
+.t.on{background:#ffffff2b}
+.t>button:first-child{flex:1;text-align:left;padding:10px 4px 10px 14px}
+.t b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t small{display:block;color:var(--soft);font-size:14px;line-height:1.3}
+.t .ask{color:#ffe0a8}
+.end{width:34px;height:34px;border-radius:9px;opacity:0;transition:opacity .2s;font-size:19px;line-height:1}
+.t:hover .end,.end:focus-visible{opacity:.85}
+.end:hover{background:#ffffff2b}
+#more{align-self:flex-start;margin-top:10px}
+#terminals aside p{margin-top:auto;color:var(--soft);font-size:14px;line-height:1.4}
+.glass{background:color-mix(in srgb,color-mix(in srgb,var(--deep),#000 42%),transparent 14%);backdrop-filter:blur(26px);border-radius:18px;box-shadow:inset 0 0 0 1px #ffffff2e,0 30px 80px -30px #000a;padding:16px 8px 12px 18px;overflow:hidden;transition:box-shadow .3s}
+.glass:focus-within,.glass.on{box-shadow:inset 0 0 0 1.5px #ffffff8c,0 30px 80px -30px #000a}
+.term{height:100%}
+.term .xterm-viewport,.term .xterm-scrollable-element,.term .xterm-screen{background:transparent!important}
+#bar{display:flex;align-items:center;gap:14px;min-height:54px}
+#bar>span{flex:1;font-size:17px;line-height:1.35;text-shadow:0 0 14px var(--deep)}
+#bar small{display:block;color:var(--soft);font-size:14.5px}
+#bar .main{background:#fff;color:var(--deep)}
+#wave{display:flex;gap:3px;align-items:center;height:36px}
+#wave i{width:3px;height:100%;border-radius:2px;background:#fff;transform:scaleY(.12)}
+@media(max-width:860px){#terminals{inset:84px 20px 20px;grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
+#terminals aside{grid-row:auto}
+#terminals aside p{display:none}
+#list{flex-direction:row}
+}
+.term .xterm-viewport{overflow:hidden!important;scrollbar-width:none}
+#terminals{transition:opacity .5s .15s,transform .9s .1s cubic-bezier(.16,1,.3,1),grid-template-columns .5s cubic-bezier(.16,1,.3,1),inset .5s cubic-bezier(.16,1,.3,1),gap .5s}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:34px}
+#terminals aside{overflow:hidden}
+#terminals aside .top{margin-bottom:8px}
+#terminals aside .top h3{margin:0;white-space:nowrap}
+.ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;opacity:.8;flex:none;transition:.2s}
+.ic:hover{opacity:1;background:#ffffff26}
+.ic svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.full #full .a{display:none}
+.glass{display:flex;flex-direction:column;padding:8px 10px 12px 18px}
+.glass .top{margin-bottom:6px}
+.glass .top b{font:500 15px 'Funnel Sans','Anek Telugu';color:var(--soft)}
+.term{height:auto;flex:1;min-height:0}
+#more i{display:none;font-style:normal;font-size:22px;line-height:1}
+.t .ch{display:none}
+/* the sidebar folded away: only the first letters and what each one does */
+@media(min-width:861px){.slim #terminals{grid-template-columns:52px minmax(0,1fr);gap:12px 20px}
+.slim #terminals aside .top h3,.slim #terminals aside p,.slim #more span,.slim .t b,.slim .t small,.slim .t .end{display:none}
+.slim #terminals aside .top{justify-content:center}
+.slim #fold svg{transform:scaleX(-1)}
+.slim .t>button:first-child{padding:0;height:46px;width:52px;text-align:center}
+.slim .t .ch{display:inline-block;position:relative;font:500 18px 'Funnel Display','Anek Telugu'}
+.slim .t .ch::after{content:'';position:absolute;top:-1px;right:-10px;width:8px;height:8px;border-radius:50%;background:transparent}
+.slim .t .ch.busy::after{background:#a9c0ff;animation:beat 1.2s infinite alternate}
+.slim .t .ch.wants::after{background:#ffd36b}
+.slim .t .ch.done::after{background:#8ff0bd}
+.slim #more{width:52px;padding:0;height:46px;align-self:center}
+.slim #more i{display:inline}
+}
+@keyframes beat{to{opacity:.3}}
+/* full screen: the terminal and the line that says what the assistant does, nothing else */
+.full header,.full #terminals aside{display:none}
+.full .glass .top{min-height:38px}
+.full #terminals{inset:0;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:0}
+.full .glass{border-radius:0;box-shadow:none;padding:8px 14px 8px 22px}
+.full #bar{padding:0 22px;min-height:58px}
+#panes{position:relative;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
+#panes.two{grid-template-columns:calc(var(--a,54%) - 7px) minmax(0,1fr);gap:14px}
+.glass{position:relative;min-height:0}
+#grip{display:none;position:absolute;inset:0 auto 0 calc(var(--a,54%) - 7px);width:14px;cursor:ew-resize;touch-action:none;z-index:2}
+.two #grip{display:block}
+#grip::after{content:'';position:absolute;inset:42% 6px;border-radius:2px;background:#ffffff80;transition:.2s}
+#grip:hover::after{inset:34% 5px;background:#fff}
+.two .glass:not(.on):not(.changes) .term{opacity:.72}
+.t.also{box-shadow:inset 0 0 0 1px #ffffff2e}
+[hidden]{display:none!important}
+.tools{display:flex;gap:2px;align-items:center}
+.glass .top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{height:28px;padding:0 11px;border-radius:9px;background:#ffffff24;font-size:14px;margin-inline-end:6px;white-space:nowrap}
+.pill:hover{background:#ffffff40}
+.rail{position:absolute;inset:52px 5px 14px auto;width:4px;pointer-events:none;transition:opacity .3s}
+.rail i{position:absolute;width:100%;border-radius:2px;background:#ffffff66}
+.latest{position:absolute;bottom:16px;right:22px;z-index:3;background:#fff!important;color:var(--deep)}
+.finder{display:flex;align-items:center;gap:4px;margin:0 6px 8px 0}
+.finder input,#where,.name{flex:1;height:36px;padding:0 13px;border-radius:10px;background:#ffffff1c;width:100%}
+.finder input::placeholder,#where::placeholder{color:#ffffffb0}
+.finder span{font-size:14px;color:var(--soft);min-width:66px;text-align:right;padding-inline-end:6px}
+.menu{position:absolute;top:44px;right:12px;width:290px;z-index:4;padding:8px;border-radius:14px;background:color-mix(in srgb,var(--deep),#000 20%);box-shadow:inset 0 0 0 1px #ffffff33,0 20px 50px #000a}
+.menu>button,.menu .line{display:flex;width:100%;justify-content:space-between;align-items:center;height:38px;padding:0 10px;border-radius:9px}
+.menu>button:hover{background:#ffffff21}
+.menu .line span{display:flex;align-items:center;gap:4px}
+.menu .size{min-width:24px;text-align:center}
+.menu p{font-size:13.5px;line-height:1.4;color:var(--soft);padding:8px 10px 4px;border-top:1px solid var(--rule);margin-top:6px}
+kbd{font:inherit;font-size:13px;color:var(--soft)}
+.t kbd{display:none;padding:2px 8px;border-radius:7px;background:#fff;color:var(--deep);font-weight:500;margin-inline-end:10px}
+.alt .t kbd{display:block}
+.alt .t .end{display:none}
+.slim .t kbd{position:absolute;margin:0}
+.name{margin:9px 4px;background:#fff!important;color:var(--deep)}
+#chooser{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#0006;backdrop-filter:blur(6px)}
+.card{width:min(560px,90vw);padding:24px;border-radius:20px;background:color-mix(in srgb,var(--deep),#000 18%);box-shadow:inset 0 0 0 1px #ffffff33,0 40px 90px #000b;animation:up .4s cubic-bezier(.16,1,.3,1)}
+.card h3{font-size:24px;font-weight:400;margin:0 0 16px}
+#where{height:46px}
+#folders{margin:12px 0;min-height:290px}
+#folders button{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;padding:8px 13px;border-radius:11px}
+#folders button:hover{background:#ffffff14}
+#folders .at{background:#ffffff26!important}
+#folders b{font-weight:500}
+#folders small{grid-row:2;color:var(--soft);font-size:14px}
+#folders time{grid-row:1/3;grid-column:2;align-self:center;color:var(--soft);font-size:14px}
+.foot{display:flex;justify-content:space-between}
+.changes{overflow:hidden}
+.sum{font-size:14.5px;color:var(--soft);padding:2px 0 8px}
+.sum i,.l i{font-style:normal}
+.sum .plus{color:#8ff0bd}
+.sum .minus{color:#ff9d9d}
+.files{flex:1;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent;padding-inline-end:6px}
+details{margin-bottom:12px;border-radius:12px;background:#ffffff0f}
+details.seen{box-shadow:inset 0 0 0 1.5px #ffffff80}
+summary{padding:9px 13px;cursor:pointer;font-weight:500;font-size:15px}
+summary small{margin-inline-start:9px;padding:2px 7px;border-radius:6px;background:#8ff0bd2e;color:#b9ffd9}
+.code{overflow-x:auto;padding-bottom:8px;font:13.5px/1.6 'Cascadia Mono',Consolas,'Nirmala UI',monospace;scrollbar-width:none}
+.l{display:flex;min-width:100%;width:max-content;text-align:left;white-space:pre;padding-inline-end:14px}
+.l i:first-child{width:42px;text-align:right;opacity:.65}
+.l i:nth-child(2){width:26px;text-align:center}
+.l.plus{background:#2fd68a2e}
+.l.minus{background:#ff5b5b2e}
+.l:hover{box-shadow:inset 0 0 0 100px #ffffff1a}
+.full #panes{gap:0}
+.full #panes.two .glass+.glass{border-left:1px solid var(--rule)}
+@media(max-width:860px){#panes.two{grid-template:calc(var(--a,54%) - 7px) minmax(0,1fr)/minmax(0,1fr)}
+#grip{inset:calc(var(--a,54%) - 7px) 0 auto;width:auto;height:14px;cursor:ns-resize}
+#grip::after,#grip:hover::after{inset:6px 42%}
+}
+.wall{position:absolute;inset:0;z-index:-1;border-radius:inherit}
+.glass.pic,.glass.plain{backdrop-filter:none;background:#0b0d12}
+.pic .xterm{text-shadow:0 1px 3px #000c}
+.pic .top b{color:#fff}
+.menu{max-height:calc(100% - 56px);overflow:auto;scrollbar-width:none}
+.menu .line b{font:500 16px 'Funnel Sans','Anek Telugu'!important;color:#fff!important}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 10px 8px}
+.kinds button{display:flex;align-items:center;gap:10px;padding:7px;border-radius:11px;background:#ffffff14}
+.kinds i{width:44px;height:30px;border-radius:7px}
+.kinds .app{background:linear-gradient(160deg,#081b45,#5f8bd0)}
+.kinds .none{background:#0b0d12;box-shadow:inset 0 0 0 1px #ffffff4d}
+.menu [aria-pressed=true]{box-shadow:0 0 0 2.5px #fff}
+.gone{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:7px;background:#fff;color:#0b1a3a;line-height:1}
+.dark{display:block;padding:4px 10px 8px;font-size:15px}
+.dark input{width:100%;accent-color:#fff;display:block;margin-top:6px}
+.glass{isolation:isolate}
+.menu.small{width:240px;right:auto}
+.menu.wide{width:min(390px,calc(100% - 24px));padding:10px 14px 14px;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
+.menu.wide .line{padding:0}
+.menu h4{font:500 15px 'Funnel Display','Anek Telugu';margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--rule)}
+.set{padding:6px 0;font-size:15px}
+.set small{display:block;color:var(--soft);font-size:13.5px}
+.step{display:flex;align-items:center;gap:6px}
+.menu dl{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:14px}
+.menu dt{color:var(--soft)}
+.menu.wide>[data-act=usual]{margin-top:14px;background:#ffffff1f;justify-content:center}
+/* the terminal that shows the app: a clear pane before the large ring, darker on the left, where the text is */
+.glass.app{backdrop-filter:none;background:linear-gradient(90deg,color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(80% - var(--dim,66%))),color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(100% - var(--dim,66%))) 75%)}
+.app .xterm{text-shadow:0 0 5px #000a,0 1px 2px #000c}
+.away #list{max-height:calc(100% - 170px)}
+.menu{left:12px;right:auto;top:12px;max-height:calc(100% - 24px)}
+#terminals aside .top h3{flex:1}
+.paper{display:none}
+.t:hover .paper,.t.on .paper,.paper:focus-visible{display:grid}
+.t.on .end{opacity:.85}
+.alt .paper{display:none!important}
+.slim #terminals aside .top{flex-direction:column-reverse}
+.slim .paper{display:none!important}
+/* ---- the windows in the middle ---- */
+#sheet{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100dvh - 32px);width:min(900px,calc(100vw - 32px));padding:0;border:0;color:#fff;border-radius:28px;overflow:hidden;outline:0;background:color-mix(in srgb,color-mix(in srgb,var(--deep),#000 35%),transparent 12%);backdrop-filter:blur(40px) saturate(1.3);box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff24,0 50px 120px -20px #000c;opacity:0;transform:translateY(22px) scale(.965);transition:opacity .28s,transform .5s cubic-bezier(.16,1,.3,1),overlay .3s allow-discrete,display .3s allow-discrete}
+#sheet[open]{display:flex;flex-direction:column;opacity:1;transform:none}
+@starting-style{#sheet[open]{opacity:0;transform:translateY(22px) scale(.965)}
+}
+#sheet::backdrop{background:radial-gradient(#0006,#000a);opacity:0;transition:opacity .35s,overlay .3s allow-discrete,display .3s allow-discrete}
+#sheet[open]::backdrop{opacity:1}
+@starting-style{#sheet[open]::backdrop{opacity:0}
+}
+#sheet header{position:static;inset:auto;padding:0;display:flex;align-items:flex-start;justify-content:space-between}
+#sheet h2{font:300 34px/1.1 'Funnel Display','Anek Telugu';letter-spacing:-.025em;margin:0}
+#sheet header p{color:var(--soft);font-size:15px;margin-top:4px}
+#sheet header .ic{background:#0005;width:38px;height:38px;border-radius:12px}
+#sheet header .ic:hover{background:#fff3}
+#sheet footer{position:static;inset:auto;padding:18px 28px 24px;display:flex;gap:10px;align-items:center;color:#fff}
+#sheet footer button{height:44px;padding:0 20px;border-radius:13px}
+#sheet .main{background:#fff;color:var(--deep)}
+#sheet .main:hover{background:#ffffffd9}
+.hero{position:relative;height:min(330px,40dvh);overflow:hidden;flex:none;isolation:isolate}
+.hero header{position:absolute!important;inset:auto 28px 22px!important;align-items:flex-end!important;text-shadow:0 1px 12px #000c}
+#sheet .hero>.ic{position:absolute;top:18px;right:18px;z-index:2;width:40px;height:40px;border-radius:13px;background:#0006}
+#sheet .hero>.ic:hover{background:#fff3}
+.hero h2{font-size:44px!important}
+.layers,.layers div,.ringview,.dusk{position:absolute;inset:0;width:100%;height:100%}
+.layers div{animation:come .5s}
+@keyframes come{from{opacity:0}}
+.ringview{opacity:0;transition:opacity .5s}
+.hero.app .ringview{opacity:1}
+.dusk{background:rgb(0 0 0/var(--dim));transition:background .2s}
+.hero.app .dusk{background:linear-gradient(90deg,color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(80% - var(--dim))),color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(100% - var(--dim))) 75%)}
+.hero::after{content:'';position:absolute;inset:55% 0 0;background:linear-gradient(transparent,#0009)}
+.hero header{z-index:1}
+.hero pre{position:absolute;inset:24px 90px auto 28px;font:13.5px/1.5 'Cascadia Mono',Consolas,'Nirmala UI',monospace;overflow:hidden;text-shadow:0 1px 3px #000c}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:16px 14px;padding:24px 28px 4px;overflow:auto;max-height:260px;scrollbar-width:none}
+.tile{position:relative;text-align:center}
+.tile>button:first-child{display:block;width:100%;aspect-ratio:1.55;border-radius:16px;overflow:hidden;position:relative;background:#0b0d12;box-shadow:inset 0 0 0 1px #ffffff2e;transition:transform .45s cubic-bezier(.16,1,.3,1),box-shadow .25s}
+.tile>button:first-child:hover{transform:translateY(-3px)}
+.tile [aria-checked=true]{box-shadow:0 0 0 2px color-mix(in srgb,var(--deep),#000 35%),0 0 0 4.5px #fff,0 14px 30px -10px #000!important}
+.tile img,.tile canvas{width:100%;height:100%;object-fit:cover;display:block}
+.tile small{display:block;margin-top:9px;font-size:14px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile:has([aria-checked=true]) small{color:#fff;font-weight:500}
+.plain_{font:500 17px 'Cascadia Mono',Consolas,monospace;opacity:.75}
+.tile .add{background:#ffffff12!important;box-shadow:none!important;border:1.5px dashed #ffffff73}
+.tile .add:hover{background:#ffffff26!important}
+.add svg{width:26px;stroke:#fff;stroke-width:1.6;stroke-linecap:round;fill:none}
+.tile .gone{opacity:0;top:-7px;right:-7px;transition:opacity .2s}
+.tile:hover .gone,.gone:focus-visible{opacity:1}
+.shade_{flex:1;display:grid;grid-template-columns:auto minmax(80px,200px) 1fr;align-items:center;gap:14px;font-size:15px;transition:opacity .3s}
+.shade_.no{opacity:.35}
+#read{font-size:14px;color:#ffe0a8;line-height:1.25}
+#sheet input[type=range]{appearance:none;width:100%;height:26px;border-radius:13px;background:linear-gradient(90deg,var(--lamp),#000 96%) center/100% 100%;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px #ffffff47;cursor:pointer}
+#sheet input[type=range]::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border-radius:50%;border:6px solid #fff;background:transparent;box-shadow:0 2px 8px #000a;transition:border-width .2s}
+#sheet input[type=range]:active::-webkit-slider-thumb{border-width:4px}
+#sheet input:disabled{cursor:default}
+.sets{width:min(760px,calc(100vw - 32px))!important}
+.sets>header{padding:28px 22px 0 30px!important}
+.tabs{position:relative;display:flex;gap:26px;margin:18px 30px 0;border-bottom:1px solid var(--rule)}
+.tabs button{padding:10px 0 13px;color:var(--soft);transition:color .25s;font-size:16.5px}
+.tabs button:hover,.tabs [aria-selected=true]{color:#fff}
+.tabs i{position:absolute;bottom:-1px;height:2.5px;border-radius:2px;background:#fff;transition:left .45s cubic-bezier(.16,1,.3,1),width .45s cubic-bezier(.16,1,.3,1)}
+#setpage{max-height:calc(100dvh - 262px);overflow:auto;padding:20px 30px 6px;scrollbar-width:none;animation:come .35s}
+.p0{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 22px;align-content:start}
+.p0 .sample,.p0 .wide_,.p0 .yes{grid-column:1/4}
+#sheet h3{font:500 15px 'Funnel Sans','Anek Telugu';margin:0 0 9px;text-shadow:none}
+.sample{height:118px;border-radius:16px;background:#0006;box-shadow:inset 0 0 0 1px #ffffff1f;overflow:hidden;display:flex;align-items:center;padding:0 20px}
+.sample b{color:#ffe45c;font-weight:inherit}
+.sizes{display:flex;align-items:center;gap:14px}
+.sizes span:first-child{font-size:14px}
+.sizes span:nth-of-type(2){font-size:26px;line-height:1}
+.sizes output{width:30px;text-align:right;font-variant-numeric:tabular-nums}
+#sheet #size{height:8px;background:linear-gradient(90deg,#fff var(--at),#ffffff2e 0)!important;box-shadow:none}
+#sheet #size::-webkit-slider-thumb{background:var(--deep)}
+.cards{display:flex;gap:7px}
+.cards button{flex:1;min-width:0;border-radius:14px;background:#ffffff12;padding:10px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:background .25s,box-shadow .25s,color .25s}
+.cards button:not([aria-checked=true]):hover{background:#ffffff24}
+.cards small{font-size:13px;color:var(--soft);white-space:nowrap}
+.cards em{font-style:normal;font-size:23px;line-height:32px;height:32px;display:flex;align-items:center}
+.cards [aria-checked=true]{background:#fff;color:var(--deep);box-shadow:0 8px 24px -8px #000a}
+.cards [aria-checked=true] small{color:inherit;font-weight:500}
+.cards .gap{flex-direction:column;justify-content:center}
+.gap i{width:26px;height:2.5px;border-radius:2px;background:currentColor}
+.cur{display:inline-block;width:.56em;height:1.12em;background:currentColor;vertical-align:-.2em;margin-left:1px}
+.cur.bar{width:2px}
+.cur.underline{height:2.5px;vertical-align:-.15em}
+.cards .cur.underline{align-self:flex-end;margin-bottom:4px}
+#sheet[data-blink=true] .sample .cur{animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.yes{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 0;border-top:1px solid var(--rule);cursor:pointer}
+.p2 .yes:first-child{border:0}
+.yes b{font-weight:500;font-size:16.5px;display:block}
+.yes small{color:var(--soft);font-size:14.5px}
+.p0 .yes{padding:12px 0 4px}
+.p1 .group{margin-bottom:26px}
+.p1 .cards{gap:12px}
+.p1 .cards button{padding:20px 8px 16px;gap:10px}
+.p1 .cards small{font-size:15px}
+.p1 .p{font:18px 'Cascadia Mono',Consolas,monospace}
+.p1 svg{width:46px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.hint{color:var(--soft);font-size:14.5px}
+.p3 dl{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}
+.p3 dl div{display:flex;justify-content:space-between;align-items:center;height:58px;border-bottom:1px solid var(--rule)}
+.p3 dd{display:flex;gap:5px}
+.p3 kbd{min-width:34px;height:32px;padding:0 10px;display:grid;place-items:center;border-radius:9px;background:#ffffff1c;box-shadow:inset 0 -2px 0 #0005,inset 0 1px 0 #ffffff40;font-size:14px;color:#fff}
+.sets footer{justify-content:space-between}
+.card{border-radius:28px;padding:28px;box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff24,0 50px 120px -20px #000c}
+.card h3{font-size:30px;font-weight:300;letter-spacing:-.02em}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(3,1fr)}
+.p0{grid-template-columns:1fr}
+.p0 .sample,.p0 .wide_,.p0 .yes{grid-column:auto}
+.p3 dl{grid-template-columns:1fr}
+#sheet footer{flex-wrap:wrap}
+.shade_{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){#sheet,.tabs i{transition-duration:.01s}
+}
+.tile>button:first-child{padding:0}
+.tile canvas{position:absolute;inset:0}
+#sheet{background:radial-gradient(90% 60% at 12% 0,color-mix(in srgb,var(--lamp),transparent 76%),transparent),color-mix(in srgb,color-mix(in srgb,var(--deep),#000 35%),transparent 10%)}
+.cards .cur{flex:none;height:1.1em}
+.cards .cur.bar{width:2.5px}
+.p2,.p1{padding-bottom:14px!important}
+.p3 dl div:nth-last-child(-n+2),.p2 .yes:last-child{border-bottom:0}
+.cards .cur.underline{height:3px;width:.6em;margin-bottom:5px}
+/* what is said for a moment stands at the top here: below is the line that you type in */
+[data-tab=terminal] #toast{position:fixed;inset:26px auto auto 50%;translate:-50% -12px;z-index:7;max-width:min(560px,90vw);text-align:center;box-shadow:0 14px 40px #0007}[data-tab=terminal] #toast.on{translate:-50% 0}#sheet #toast{position:absolute!important;top:16px!important}
+/* no terminal, or one that Windows closed */
+#nothing{align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px;--dim:66%}#nothing h2{font:300 34px/1.1 'Funnel Display','Anek Telugu';letter-spacing:-.025em}#nothing p,.asleep p{color:var(--soft);max-width:44ch}
+.asleep{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+.term .scrollbar{display:none!important}details{content-visibility:auto;contain-intrinsic-size:auto 200px}#terminals .main,#chooser .main{background:#fff;color:var(--deep)}#terminals .main:hover{background:#ffffffd9}#folders{user-select:none}#terminals input,#chooser input{user-select:text;border:0}

@@ -2,7 +2,22 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a path as Bash reads it
+## After 0.9 beta: terminals in the app
+
+**New**
+- **A Terminal page.** Real terminals inside the app: PowerShell, the Command Prompt or Git Bash. Type `claude`, and Claude Code opens there; you need not sign in again. Say the name, and your words go into the terminal that you see.
+- **They go on when you close the app.** Open it again, and everything is still there. After Windows was shut down, a terminal opens again in its folder with one click; if Claude Code ran in it, `claude --continue` waits there for your Enter.
+- **What changed:** beside a terminal you see each changed line of its project since the last commit. Click a line to tell Claude something about it.
+- **Two side by side,** full screen (F11), search (Ctrl+F), a sidebar that folds, names of your own, and Yes, No and Stop as buttons when Claude asks or works.
+- **Behind each terminal** the glass ring, nothing, one of three pictures, or a picture of your own, as dark as you like.
+- **Settings of their own** for the terminals: text, font, cursor, what a new one starts. Also with `friday terminal`.
+- **Pasting is safer than in a usual terminal:** several lines never run by themselves. PowerShell shows them and waits for Enter; where that is not possible, the app asks first.
+- **Switches look different** in the whole app: a ring that lights up.
+
+**Better**
+- In private mode the assistant does not press Enter any more when a permission question comes while it writes your words.
+
+## After 0.9 beta: a path as Bash reads it (`77cab93`)
 
 - **A spoken yes to a command in Bash opens only the file that was checked.** Bash reads some paths differently from Windows: it drops each `\`, writes `C:/` as `/c/`, and goes back out of a linked folder on the other side of the link. So a command could be written to show another file, a secret one included, or to run tests from outside the project. Such paths need the keyboard now. PowerShell is as before.
 

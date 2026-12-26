@@ -85,7 +85,7 @@ class TurningOff(unittest.TestCase):
             patch = mock.patch.object(sending, name)
             setattr(self, name, patch.start())
             self.addCleanup(patch.stop)
-        for patch in (mock.patch.object(listener.stt, 'ready', return_value=True), mock.patch.object(sending, 'in_background', lambda work, *details: work(*details))):
+        for patch in (mock.patch('friday.logic.aiming.window', self.window), mock.patch.object(listener.stt, 'ready', return_value=True), mock.patch.object(sending, 'in_background', lambda work, *details: work(*details))):
             patch.start()
             self.addCleanup(patch.stop)
 

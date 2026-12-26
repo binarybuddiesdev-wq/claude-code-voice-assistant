@@ -47,7 +47,9 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 | The conversation file | `notes.py` | Only what is certainly typed or said by the user counts as theirs. Everything that is not understood counts as read: Claude Code adds new kinds of entries without telling, so never a list of the kinds that are foreign |
 | 📝 lines | `notes.py`, `memory.py`, `style.py`, `heard.py` | Cleaned, short, no commands, addresses, secrets or permissions, checked in the form in which they are kept |
 | The small Claude's answer | `small_talk.py` | Only `COMMANDS`, `WISHES` and reminders. Nothing personal beside another voice, no notes after `LOOK` |
-| What the page asks | `desk.py`, `app.py` (`Asked`) | A fixed list of methods; type, choice, limit and length of every value |
+| What the page asks | `desk.py`, `terminals.py`, `app.py` (`Asked`) | A fixed list of methods; type, choice, limit and length of every value. **The page can type into a terminal**, so anything foreign that becomes a part of it is High |
+| What a terminal of the app shows | `keeper.py`, `terminal.js`, `shells.py` | Any program chooses it: title, folder, links, modes such as pasting, words that look like a question. It is drawn or compared, never believed: a folder only on a drive of this computer, an address only `http` and only after you saw it, a mode only where the program can really have set it |
+| A project's files and Git folder | `changes.py`, `shells.py` | None of its settings, filters or hooks; no store on another computer, also not by way of a second one; names and lines as text |
 | Names of projects, friends, wake names | `words.py`, `private.py`, `speaker.py`, `teaching.py` | Cleaned before Claude reads them; a project's name allows nothing (`project_name`); no friend becomes "me", and no two become one; Claude reads a friend's name through `whose.person` |
 | Reminders | `reminders.py`, `small_talk.py`, `cli.py` | Anybody in the room can set one. A Claude reads its words only through `reminders.for_claude`; saved and spoken as they are |
 | A backup, a download | `backup.py`, `fetch.py` | Everything checked before anything is written; no path from inside the file is used |
@@ -58,10 +60,11 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 
 | What | Files | What must hold |
 |---|---|---|
-| Starts a program | `box.py`, `claude_settings.py`, `identity.py`, `programs.py`, `run.py`, `small_claude.py`, `swap.py` | A list, never a shell. Everybody else starts something only through `programs.py`: its own parts through `run.py` with `-I` and the program's folder as `cwd`, Windows' own by `system_program`. So look at who calls it, and with what (`Grep` for `programs.`). Foreign words only after `--`, in the environment or through stdin |
+| Starts a program | `box.py`, `changes.py`, `claude_settings.py`, `console.py`, `identity.py`, `programs.py`, `run.py`, `small_claude.py`, `swap.py` | A list, never a shell. Everybody else starts something only through `programs.py`: its own parts through `run.py` with `-I` and the program's folder as `cwd`, Windows' own by `system_program`. So look at who calls it, and with what (`Grep` for `programs.`). Foreign words only after `--`, in the environment or through stdin |
 | Loads code by a name | `extras.py`, `run.py`, `shim.py`, `updating.py` | The name comes from a fixed list or the program itself |
 | Goes online | `fetch.py`, `sarvam.py`, `voice.py` | `https`, a fixed address, nothing that is said with `local_voice` on; a look for a newer version only when it was asked for or `update_check` is on, with nothing about the user in it; a model only with its fingerprint; words only through `spoken.for_voice` or fixed sentences |
 | Asks for a key | `talk_key.py` | One key that you chose, by `RegisterHotKey`, so nothing else that you type is seen; never one that answers a question. It says nothing about who speaks |
+| Types into a terminal of the app | `aim.py`, `terminals.py` | Voice only through `aim.py`: Claude Code is there now, its box is seen, no question came between two parts. The number names one terminal, never "whatever is in front" |
 | Presses keys | `window.py`, `box.py` | Asked just before: right window, no open question, a real recording. Text only in private mode, one sign and Ctrl+U for your own waiting words, and into the window of a project that you named: only into an empty box, sent only when all of it was read there |
 | Opens the microphone | `microphone.py` | Not while off or paused, and closed again on every way out |
 | Reads arrays | `backup.py`, `speaker.py`, `voice.py`, `wake.py` | `allow_pickle` stays off, else a file is a program |
@@ -109,6 +112,7 @@ with at least five other ways to the same end; only the old example failing now 
 - **Time:** off, pause or a permission question in each gap: before the key, between two keys, while it starts, while it stops. Two programs that write the same file.
 - **What stands for something else:** the number of a program that Windows has given to another one since; an environment variable as proof of who calls; what the screen shows instead of what arrived; a look at the window from some seconds ago.
 - **The page:** `<b id=x>`, `" on="`, `${1}` in every value it shows; a value of the wrong type or length to every method; what it says when a change was refused.
+- **Terminals:** pasted text with ESC, U+009B, `\x1b[201~`, several lines, into each shell and into a program inside it; a file that prints `\x1b[?2004h` first; a folder, a link and a title that a program sends; a Git folder with filters, hooks, `alternates` that name one another; a question that opens between two letters.
 - **Failing:** each `except`, `suppress`, `or` and usual value on the way. For who, allowed, private and off it must end in "no".
   Also a full disk (`write_atomic` raises) and a file that is gone in the middle of a change: "gone" must not look like "nothing chosen".
 - **What Claude Code really writes:** count the kinds of entries in a conversation file of today, only the kinds and never the words. A planted line in each of them, near the end and far back.

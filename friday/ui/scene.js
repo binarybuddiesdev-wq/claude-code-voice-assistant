@@ -19,12 +19,17 @@ function start(options) {
   try { return new Engine($('#sky'), options); } catch (problem) { console.warn('no 3D here', problem); $('#sky').remove(); return null; }
 }
 const loudness = () => mood == 'listening' ? level : mood == 'speaking' && pitches.length ? Math.min(1, pitches.reduce((sum, one) => sum + one, 0) / pitches.length * 2.2) : 0;
-function colour() { root.style.setProperty('--deep', MOODS[mood][2]); }
+const LAMPS = {   // the second lamp and the glow of each state, as in the engine: the switches shine in them
+  off: ['#5a616e', '#3a3f48'], waiting: ['#8fb8ff', '#dbe9ff'], listening: ['#ff4f86', '#ffb27a'], thinking: ['#7d6bff', '#a9c0ff'], speaking: ['#2fd6c4', '#b9ffe4'], asking: ['#ffb648', '#ffdf9e'], paused: ['#7f8ea8', '#8794ab'],
+};
+const shining = () => page.shines?.() ?? mood;   // the state whose colours are shown
+function colour() { const now = shining(); root.style.setProperty('--deep', MOODS[now][2]); ['--lamp', '--glow'].forEach((name, i) => root.style.setProperty(name, LAMPS[now][i])); page.coloured?.(now); }
 
 // What the assistant tells the page
 const friday = {
   live(...news) { const before = mood; [mood, level, pitches] = [news[0], news[1] / 255, news[2].map(v => v / 255)]; if (before != mood) { colour(); page.mood(before); } },
   picture(p) { P = p; document.body.classList.toggle('calm', calm()); page.picture(); },
+  terminals(...news) { page.terminals?.(...news); },
   busy(b) { page.busy?.(b); },
   done(...news) { page.done?.(...news); },
 };

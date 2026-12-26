@@ -16,6 +16,8 @@ Four layers in `friday/`: `ui` (looks), `logic` (steps), `rules` (decisions, tou
 - Words are sent without the user's Enter when the voice was not certain, or land in the wrong window or in a permission question: `sending.py`, `box.py`, `projects.py`. The mark in `handed` makes a message count as the user's own, only for these very words in that conversation.
 - Anything but the user adds a lasting command: `own_commands.py`. A word, name or path gets into the report: `report.py`.
 - A spoken yes does more than the spoken question said: `permission.py`, `disk.py`. The shell (Bash or PowerShell) must open the same file that was checked.
+- Something foreign becomes a part of the app's page: that page can type into a terminal, so it could run commands (`terminal.js`, `sheets.js`, `window.js`: `esc()` or `textContent` only). Words from the voice reach a shell in place of Claude Code (`aim.py`). Pasted text runs without Enter (`paste` in `terminal.js`).
+- A project's Git settings, filters, hooks or stores start a program or reach another computer: `changes.py`.
 - An error, a missing or damaged file, or a late result ends in "yes", "it was the user", "not private" or "on".
 - A newer version is put in that does not have the signature of the makers, that is older, or that reaches outside the program folder: `updating.py`, `swap.py`. The secret key of `tools/release.py` gets into the project, the log or the output.
 - Names, spoken words or keys get into the log or to an online service.

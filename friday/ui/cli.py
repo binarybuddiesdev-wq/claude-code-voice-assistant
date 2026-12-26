@@ -222,6 +222,9 @@ def parsed():
     saving.add_argument('folder', nargs='?', default='.')
     saving.add_argument('--stay', action='store_true', help=argparse.SUPPRESS)
     commands.add_parser('restore', help='bring them back from such a file').add_argument('file')
+    typing = commands.add_parser('terminal', help='a setting of the terminals in the app')
+    typing.add_argument('what', choices=[setting.removeprefix('terminal_') for setting in choices.TERMINAL])
+    typing.add_argument('value')
     commands.add_parser('say', help='speak a sentence').add_argument('text')
     commands.add_parser('export', help='make a zip for another computer').add_argument('folder', nargs='?', default='.')
     return parser.parse_args()
@@ -246,7 +249,7 @@ def run(options):
               'me': teaching.me, 'names': teaching.names, 'repeat': teaching.repeat, 'answers': teaching.learn_answers, 'sarvam-key': terminal.sarvam_key, 'settings': upkeep.open_window, 'protect': upkeep.protect,
               'pause': upkeep.pause, 'resume': upkeep.resume}
     notes = {'heard': lambda: misheard(options.wrong, options.right), 'style': lambda: your_style(options.note, options.forget),
-             'key': lambda: key(options.choice),
+             'key': lambda: key(options.choice), 'terminal': lambda: choices.terminal(options.what, options.value),
              'memory': lambda: what_is_remembered(options.about, options.remember, options.forget), 'update': lambda: update(options.look, options.window)}
     if options.command in notes:
         notes[options.command]()

@@ -82,7 +82,7 @@ def patient(test):
     """The program gives up after a few seconds, because you are waiting. On a computer that is busy with all the tests that is right, too, but it says nothing about the keys, so here it gets a minute and a half."""
     code = (f'import importlib, sys; sys.path.insert(0, {str(state.ROOT)!r}); from friday.outside import box; from friday.logic import projects\n'
             'projects.WAIT = box.SECONDS = box.KEEP_SECONDS = 90; {"box": box, "projects": projects}[sys.argv.pop(1)].main()')
-    for patch in (mock.patch.object(state, 'python', lambda part, *given, window=False: [sys.executable, '-c', code, part, *given]), mock.patch('friday.outside.box.HELPER_SECONDS', 100)):
+    for patch in (mock.patch.object(state, 'python', lambda part, *given, window=False, lasting=False: [sys.executable, '-c', code, part, *given]), mock.patch('friday.outside.box.HELPER_SECONDS', 100)):
         patch.start()
         test.addCleanup(patch.stop)
 
@@ -90,7 +90,7 @@ def patient(test):
 def replaced(test, name):
     """One stand-in for `window` or `voice` in both halves of the background program."""
     fake = mock.MagicMock()
-    for half in ('listener', 'speaking', 'sending'):
+    for half in ('listener', 'aiming' if name == 'window' else 'speaking', 'sending'):
         patch = mock.patch(f'friday.logic.{half}.{name}', fake)
         patch.start()
         test.addCleanup(patch.stop)
@@ -360,7 +360,7 @@ class FollowUp(unittest.TestCase):
     def after_reply(self, spoke=True, same_window=True, mine=True, **settings):
         from friday.logic.listener import Listener
         screen = mock.MagicMock()
-        with mock.patch('friday.logic.listener.window', screen), mock.patch('friday.logic.sending.window', screen), mock.patch('friday.logic.listener.voice'), mock.patch('friday.logic.sending.voice'), \
+        with mock.patch('friday.logic.listener.window', screen), mock.patch('friday.logic.aiming.window', screen), mock.patch('friday.logic.sending.window', screen), mock.patch('friday.logic.listener.voice'), mock.patch('friday.logic.sending.voice'), \
                 mock.patch('friday.logic.listener.in_background'), mock.patch('friday.logic.sending.in_background'), mock.patch('friday.logic.sending.recording.programs', return_value={1}):
             screen.claude_window.return_value, screen.press.return_value = 7, True
             listener = Listener()
@@ -835,7 +835,7 @@ class CancelThat(unittest.TestCase):
 
     def test_escape_goes_only_to_the_window_you_spoke_to(self):
         from friday.logic.listener import Listener
-        with mock.patch('friday.logic.speaking.window') as screen, mock.patch('friday.logic.speaking.time.sleep'):
+        with mock.patch('friday.logic.aiming.window') as screen, mock.patch('friday.logic.speaking.time.sleep'):
             screen.claude_window.return_value, screen.press.return_value = 7, True
             listener = Listener()
             listener.target = 7
@@ -1553,9 +1553,9 @@ class YourWay(unittest.TestCase):
         self.assertFalse(self.judge(8, 0.50, 0.58).heard)           # a long one has enough moments of its own
 
     def test_not_sure_is_said_aloud_and_a_clear_stranger_gets_a_tone(self):
-        from friday.logic import listener, sending
+        from friday.logic import aiming, listener, sending
         for best, said in ((0.54, True), (0.2, False)):
-            with self.subTest(best=best), mock.patch.object(sending, 'window') as window, mock.patch.object(sending, 'voice') as voice, \
+            with self.subTest(best=best), mock.patch.object(sending, 'window') as window, mock.patch.object(aiming, 'window', window), mock.patch.object(sending, 'voice') as voice, \
                     mock.patch.object(state, 'queue_speech') as queue:
                 chat = mock.Mock(called=True, yours=False, call_voice=0.2, only_the_name=False, owner=mock.Mock(best=best))
                 chat.called_again.return_value = False
@@ -1824,6 +1824,11 @@ class Safety(unittest.TestCase):
         send()
         self.window.type_text.assert_called_once_with('hello there')
         self.assertEqual(self.keys(), [('VK_RETURN',)])
+        self.window.press.reset_mock()
+        self.addCleanup(state.remove, state.ASKING / 's')
+        self.window.type_text.side_effect = lambda _: state.write_atomic(state.ASKING / 's', 'asked') or True   # a question comes while the words are written
+        send()
+        self.window.press.assert_not_called()
 
     def test_talking_over_friday_stops_it_and_listens(self):
         self.listener.talking_over.heard_in = lambda _: True

@@ -8,7 +8,7 @@ import numpy as np
 
 from friday.logic import choices, reminders
 from friday.logic.channel import Refused
-from friday.outside import programs, state, voice, window
+from friday.outside import programs, state, voice
 from friday.outside.state import open_questions
 from friday.rules import settings
 from friday.rules.languages import LANGUAGES
@@ -139,11 +139,11 @@ class Speaking:
             return
         if age < SEND_NOW_AFTER:
             return
-        ready = window.claude_window() == self.target and self.target and not open_questions() and not self.conversation.capturing
+        ready = self.within_reach() == self.target and self.target and not open_questions() and not self.conversation.capturing
         if ready or age > SEND_NOW_UNTIL:
             state.remove(state.SEND_NOW)
         if ready:
-            state.log('Claude was busy; asked it to read your message now' if window.press_with_control('X', 'S') else 'Windows refused the keys for "send now"')
+            state.log('Claude was busy; asked it to read your message now' if self.press_send_now(self.target) else 'Windows refused the keys for "send now"')
 
     def ask(self, item, audio):
         yield audio
@@ -169,11 +169,11 @@ class Speaking:
     def cancel_work(self, working):
         """Escape stops Claude, as if you had pressed it. Only in the window you just spoke to, and never into a question."""
         time.sleep(CLAUDE_TAKES_IT_BACK)
-        if not working or open_questions() or window.claude_window() != self.target:
+        if not working or open_questions() or self.within_reach() != self.target:
             return False
         state.log('you cancelled the work')
         self.sent_at = None
-        return window.press(window.VK_ESCAPE)
+        return self.press_stop(self.target)
 
     def obey(self, command, working=False):
         if command == 'repeat' and state.LAST.exists():

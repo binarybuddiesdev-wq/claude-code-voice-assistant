@@ -45,6 +45,8 @@ EVENTS = (   # (what the log says, kind, title, explanation)
     (r'Claude Code did not record', 'ignored', 'Not sent', 'Something may have been in the input box already. Send it or clear it first.'),
     (r'your message does not count as sent', 'ignored', 'Not sent', 'Claude Code did not take the message.'),
     (r'you cancelled the work', 'sent', 'Cancelled', 'I stopped what Claude was doing.'),
+    (r'you cancelled your message', 'ignored', 'Cancelled', 'You pressed Cancel while you were speaking, so nothing was sent.'),
+    (r'a terminal (did not start|could not go on)', 'ignored', 'A terminal did not start', 'Is its folder still there? Try another program in the terminal settings.'),
     (r'a reminder was due', 'answered', 'Reminder', 'I said it aloud.'),
     (r'learned from a message that you said', 'learned', 'Learned your voice', 'You told me that it was you.'),
     (r'learned from a call that you said', 'learned', 'Learned your call', 'You told me that it was you.'),

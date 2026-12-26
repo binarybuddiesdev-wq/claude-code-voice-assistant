@@ -34,14 +34,14 @@ class Sending:
     def open_microphone(self):
         """In private mode the assistant records by itself, so Claude Code's voice input stays closed."""
         self.recorded, self.since_key = None, 0.0
-        return self.private or window.press()
+        return self.private or self.press(self.target)
 
     # Does Claude Code really record?
 
     def records_now(self):
         """Whether Claude Code in the window you talk to has a microphone open. None when Windows does not tell."""
         programs = recording.programs()
-        return None if programs is None else any(window.belongs_to(self.target, program) for program in programs)
+        return None if programs is None else any(self.belongs_to(self.target, program) for program in programs)
 
     def records_by_now(self):
         """The same, but a recording that you asked for only just now gets the time to begin. Otherwise it would begin after the assistant looked, and nobody would end it."""
@@ -77,13 +77,13 @@ class Sending:
         """Claude Code records until a key ends it, for up to ten minutes and also behind another window, so it is not simply left alone."""
         if self.records_by_now() is False:   # Escape would stop Claude's work instead
             return
-        here = window.claude_window() == self.target
+        here = self.within_reach() == self.target
         if not here and self.target and self.config['any_window'] and not window.touched(window.TYPING_KEYS):
-            here = window.go_to_claude(self.target) == self.target
+            here = self.bring(self.target) == self.target
         if self.asked_meanwhile():   # it ended the recording, and Escape would answer it
             return
         if here:
-            window.press(window.VK_ESCAPE)
+            self.press(self.target, window.VK_ESCAPE)
         else:   # you are typing somewhere else: do not take the keyboard away
             state.log('Claude Code may still be recording; look for its red REC')
 
@@ -102,14 +102,14 @@ class Sending:
         again = chat.called and chat.called_again()
         if again or chat.called and not mine and (not spoke or chat.only_the_name):
             return self.only_called(again)
-        if not self.private and window.claude_window() != self.target:
+        if not self.private and self.within_reach() != self.target:
             return self.other_window(spoke and mine)
         if spoke and not mine:
             return self.not_yours(stopped)
         if spoke:
             self.pass_on(stopped)
         elif not self.private and not stopped:
-            window.press()   # nothing was said, so this only ends the recording
+            self.press(self.target)   # nothing was said, so this only ends the recording
         voice.tone(660)
 
     def leave_the_question(self):
@@ -140,7 +140,7 @@ class Sending:
         chat = self.conversation
         if self.private or stopped or not (chat.called and chat.yours) or self.config['group']:
             return ''
-        claude = {window.claude_above(program) for program in recording.programs() or () if window.belongs_to(self.target, program)}
+        claude = {window.claude_above(program) for program in recording.programs() or () if self.belongs_to(self.target, program)}
         if len(claude) != 1 or 0 in claude or self.asked_meanwhile():
             return ''
         claude, = claude
@@ -155,7 +155,7 @@ class Sending:
     def take_back_kept(self):
         """You called again instead of pressing Enter: what waits in the box makes room, but only if it is still exactly what was left there."""
         kept, self.kept = self.kept, None
-        if kept and window.belongs_to(self.target, kept[0]):
+        if kept and self.belongs_to(self.target, kept[0]):
             box.take_back(*kept)
 
     def not_yours(self, stopped):
@@ -165,7 +165,7 @@ class Sending:
         word = chat.said if chat.called and chat.yours and stt.ready() and chat.owner.seconds <= SHORT_COMMAND else None   # perhaps "turn off"
         kept = self.keep_words(stopped) if word is None else ''
         if not self.private and not stopped and not kept:   # with a recording that is over, Escape would stop Claude's work
-            window.press(window.VK_ESCAPE)
+            self.press(self.target, window.VK_ESCAPE)
         in_background(self.keep_refused, chat.owner, chat.said)
         if kept == 'kept':
             state.log('your words wait in the input box for your Enter')
@@ -230,7 +230,7 @@ class Sending:
         began = time.monotonic()
         while state.VOICE_TURN.exists() and self.message == number:
             waited = time.monotonic() - began
-            if window.touched(window.WRITING_KEYS) and window.claude_window() == target:
+            if window.touched(window.WRITING_KEYS) and self.looking_at() == target:
                 self.message_is_lost('you are typing in Claude Code')
             elif waited >= TAKEN_SECONDS:
                 self.message_is_lost('Claude Code did not take it')
@@ -241,8 +241,8 @@ class Sending:
                 if open_questions():   # Enter would answer it
                     self.message_is_lost('a permission question came first')
                     state.queue_speech(phrase='answer_first')
-                elif window.claude_window() == target:
-                    window.press(window.VK_RETURN)
+                elif self.within_reach() == target:
+                    self.press(target, window.VK_RETURN)
             time.sleep(0.05)
 
     @staticmethod
@@ -269,12 +269,16 @@ class Sending:
             state.queue_speech(phrase=why, again=why != 'answer_first')   # it was your voice, so you should know
             return
         number, target = self.message_goes(who), self.target
-        if not window.type_text(text):
-            self.message_is_lost('Windows refused the keys')
+        if not self.write(target, text):
+            self.message_is_lost('the keys were refused')
             voice.tone(300)
             return
         time.sleep(0.15)  # a terminal takes an Enter that comes at once for part of a pasted text
-        window.press(window.VK_RETURN)
+        if open_questions():   # it came while your words were written, and Enter would answer it
+            self.message_is_lost('a permission question came first')
+            state.queue_speech(phrase='answer_first')
+            return
+        self.press(target, window.VK_RETURN)
         self.follow_message(number, target)
 
     def send(self, chat, stopped):
@@ -286,5 +290,5 @@ class Sending:
             return
         number = self.message_goes(chat.owner.who)
         if not stopped:
-            window.press(window.VK_SPACE)
+            self.press(self.target, window.VK_SPACE)
         in_background(self.follow_message, number, self.target, stopped or chat.owner.seconds < SHORT_ANSWER and self.recorded is True)

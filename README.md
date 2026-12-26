@@ -28,7 +28,15 @@ A ring of 168 glass blades moves with the real sound, and the sky has another co
 | **It answers** | **Claude needs a yes or no** |
 | ![A green sky with the answer in large words, and a Stop button](docs/images/speaking.jpg) | ![A golden sky, and the words Yes, or no?](docs/images/asking.jpg) |
 
-It has four places: **Now** (above), **Today**, **People** and **Settings**. The glass takes another shape in each, and every change works at once.
+It has five places: **Now** (above), **Terminal**, **Today**, **People** and **Settings**. The glass takes another shape in each, and every change works at once.
+
+**Your terminals are in the app, too.** They are real ones (PowerShell, the Command Prompt or Git Bash): type `claude`, and Claude Code opens there with the sign-in that you have. Talk to it, see what changed in the project, and close the window: the work goes on.
+
+![The Terminal page: a list of terminals at the left, Claude Code in a terminal at the right, the glass ring behind it](docs/images/terminal.jpg)
+
+| Two side by side, or beside one what changed in its project | A picture of your own behind each terminal |
+|---|---|
+| ![A terminal, and beside it the changed lines of two files in green and red](docs/images/changes.jpg) | ![The window for the background, with the ring, three pictures and a place for your own](docs/images/background.jpg) |
 
 | See what was finished, and add reminders | Whose voice counts, and what it knows about you |
 |---|---|
@@ -47,6 +55,7 @@ It has four places: **Now** (above), **Today**, **People** and **Settings**. The
 - **Talk:** say the name, wait for the tones and the red REC in Claude Code's input box, then speak. The assistant sends your message when you
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
 - **No name, if you like:** switch on a key of your choice on the Listening page, and press it instead. The name goes on working.
+- **Work in the app, if you like:** the Terminal page holds your terminals. Closing the window ends none of them; the × beside a name does.
 - **Talk while Claude is working:** you need not wait. The assistant asks Claude to read your message at once, and says so when an answer takes long.
 - **"How far are you?"** is answered at once, and the work goes on. **"Tell the shop project to run the tests"** goes to the window of that project. **"Good morning"** sums up where you stopped.
 - **Your own commands:** "ship it" can mean "run the tests, then show me the changes". Add them on the People page.
@@ -107,6 +116,7 @@ These parts in this folder were made by others and keep their own terms. The tex
 | Voice without internet, Telugu | Piper voices, padmavathi, from IndicVoices-R by AI4Bharat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Voice without internet, Hindi | Piper voices, priyamvada | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): **not for commercial use** |
 | The glass in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
+| The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm.css` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
 | Icons | [Lucide](https://lucide.dev) | ISC |
 | Fonts | [Funnel Display and Funnel Sans](https://github.com/Dicotype/Funnel), Anek Telugu | OFL 1.1 |
 

@@ -6,6 +6,7 @@ import time
 
 
 from friday.logic import answers, group, missed, tuning
+from friday.logic.aiming import Aiming
 from friday.logic.learning import LEARN_AGAIN, Learning
 from friday.logic.progress import Progress
 from friday.logic.sending import in_background, Sending
@@ -28,7 +29,7 @@ SILENT, SILENT_AGAIN = 10, 60   # seconds of digital silence, which no working m
 STUCK = 60              # a voice that made no progress for so long will not go on
 
 
-class Listener(Sending, Learning, Speaking):
+class Listener(Aiming, Sending, Learning, Speaking):
     def __init__(self):
         self.missed, self.from_elsewhere = [], False   # when your messages were not taken; whether you called from another program
         self.recorded, self.since_key, self.message = None, 0.0, 0   # did Claude Code really record; seconds since the key; the number of your message
@@ -90,11 +91,7 @@ class Listener(Sending, Learning, Speaking):
             state.log('woke up, but private mode is not ready on this computer: friday private on')
             voice.tone(300)
             return False
-        previous, self.target, elsewhere = self.target, window.claude_window(), False
-        if not self.target and self.config['any_window'] and not open_questions(('shown',)):
-            self.target = window.go_to_claude(previous)
-            elsewhere = bool(self.target)
-            state.log('brought Claude Code to the front' if self.target else 'no Claude Code window could be opened')
+        elsewhere = self.choose_target()
         if not self.target:
             state.log('woke up, but the active window is not running Claude Code')
             self.explain('open_claude', again=False)
@@ -142,17 +139,30 @@ class Listener(Sending, Learning, Speaking):
             self.again = False
             chat.call_by_key()
 
+    def heed_the_page(self):
+        """You clicked "Send now" or "Cancel" in the app while you were speaking."""
+        try:
+            wish = state.BUTTON.read_text(encoding='utf-8')
+        except OSError:
+            return
+        state.remove(state.BUTTON)
+        if self.conversation.capturing and wish == 'send':
+            self.conversation.over('your click')
+        elif self.conversation.capturing and wish == 'cancel':
+            state.log('you cancelled your message')
+            self.let_go(by_you=True)
+
     def back_to_target(self):
         """In private mode your words are still here when another window came to the front, so nothing needs to be lost."""
-        if window.claude_window() == self.target:
+        if self.within_reach() == self.target:
             return True
         if not self.private or not self.config['any_window'] or not self.target or window.touched(window.TYPING_KEYS):
             return False   # you are typing somewhere else: do not take the keyboard away
-        return window.go_to_claude(self.target) == self.target
+        return self.bring(self.target) == self.target
 
     def asked_meanwhile(self):
         """A permission question came in this window while you spoke. Claude Code stops recording then, and a key would answer the question."""
-        return any(self.asked_before.get(file) != at and window.holds(self.target, state.question_owner(file)) for file, at in question_times().items())
+        return any(self.asked_before.get(file) != at and self.holds(self.target, state.question_owner(file)) for file, at in question_times().items())
 
     def explain(self, phrase, again=True):
         """Says why nothing happened, and listens once more. When it was not you who called, a tone is enough."""
@@ -320,13 +330,14 @@ class Listener(Sending, Learning, Speaking):
         """Stopped in the middle of your message: it is thrown away. When you paused or switched off, Claude Code's own recording must
         end too, even though the click brought another window to the front."""
         if self.conversation.capturing and not self.private and self.target and self.records_by_now() is not False and not self.asked_meanwhile():
-            if window.claude_window() == self.target or by_you and window.go_to_claude(self.target) == self.target:
-                window.press(window.VK_ESCAPE)
+            if self.within_reach() == self.target or by_you and self.bring(self.target) == self.target:
+                self.press(self.target, window.VK_ESCAPE)
         self.conversation.capturing = self.talking = False
 
     def hear(self, block):
         self.watch_questions()
         self.heed_the_key()
+        self.heed_the_page()
         if self.conversation.capturing or self.speaking.is_set():
             self.after_sending = None
         self.watch_for_more(block)
@@ -367,9 +378,9 @@ class Listener(Sending, Learning, Speaking):
         before the question, such as the Enter that sent your prompt, so the first look at a new one does not count."""
         questions, known = open_questions(), self.watched
         self.watched = set(questions)
-        if questions and window.touched(window.ANSWER_KEYS) and (front := window.claude_window()):
+        if questions and window.touched(window.ANSWER_KEYS) and (front := self.looking_at()):
             for question in questions:
-                if question in known and window.holds(front, state.question_owner(question)):
+                if question in known and self.holds(front, state.question_owner(question)):
                     state.remove(question)
 
     def report_near_miss(self):
@@ -392,7 +403,7 @@ def clear_leftovers(by_itself=False):
     """What the last run left lying: marks, and questions that nobody will answer any more. But when you had paused it, and it starts again `by_itself` after a crash or when you sign in, the microphone stays closed."""
     if not by_itself or state.paused_by():
         state.remove(state.PAUSED)
-    for old in (state.STOP, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
+    for old in (state.STOP, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.BUTTON, state.AIMED, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
         state.remove(old)
     for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS, state.HANDED):
         for old in folder.glob('*'):

@@ -116,7 +116,7 @@ friday restore "D:\friday-....backup"    # on the new one, then: friday on
 ```
 
 The file is locked. Without the password nobody can open it, not even you. Restoring first copies what was there to `before-restore` in the assistant's own folder, and names
-taught on the new computer stay in the list. Not in the file: the Sarvam key (enter it again), the log, reminders, the notes of what was finished, and files that are damaged; `friday backup` names those.
+taught on the new computer stay in the list. Not in the file: the Sarvam key (enter it again), the log, the terminals of the app and their background pictures, reminders, the notes of what was finished, and files that are damaged; `friday backup` names those.
 Even locked, do not put the file in Git or a chat.
 
 ## Update
@@ -141,4 +141,5 @@ connection, the Start menu entry and the start with Windows point to the old one
 ## Remove
 
 `friday uninstall` stops the assistant, takes it out of Claude Code, the Start menu and the start with Windows, and puts Claude Code's earlier voice setting back.
+Terminals that are open in the app go on: end them there first, with the × beside each name.
 Then delete `C:\friday-voice`, and `%USERPROFILE%\.friday-voice` if you also want your voice data gone.

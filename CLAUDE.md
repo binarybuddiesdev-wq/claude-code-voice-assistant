@@ -72,6 +72,8 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - The parts in `EXTRAS` (`extras.py`) can each be taken out. No file imports one of them at its top; ask the plug board. A new part that adds something to the talk goes there, too.
 - Talk beside the project (`small_talk.py`): not sure, late or a fault means that Claude Code gets the message. Nothing decides "just talk" without the small Claude, and it gets no tools that touch files.
 - Words in a voice that was not certain may wait in the box, but only the user's own Enter sends them. A message goes to another window only when exactly one is meant and its box was seen to be empty; never guess (`projects.py`).
+- **The app's page can type into a terminal.** So nothing foreign becomes a part of it: `esc()` or `textContent`, and `tests/test_terminal_page.py` tries it. Your voice reaches a terminal only through `aim.py`, and only while Claude Code runs in it. Pasted lines never run by themselves.
+- A terminal goes on when the app is closed or updated: only the user ends one. End those that you opened for a trial, and no others.
 - The key to talk is off until the user switches it on, and is asked for with `RegisterHotKey` only: nothing here ever listens to all keys.
 - The memory (`memory.py`) takes in and gives out only what is certainly between the user and Claude: nothing of a friend, a group, an unknown voice or a program, and no secrets.
 - Never write one user's name for the assistant into guides, texts or examples: "the assistant", and "Nova" where an example needs a name.

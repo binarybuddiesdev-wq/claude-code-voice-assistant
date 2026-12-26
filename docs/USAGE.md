@@ -39,7 +39,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 
 - **Widget (off unless you switch it on: `friday widget on`):** a small window in the corner that shows what the assistant is doing. Drag it anywhere. Its microphone button switches the
   microphone off and on; while the assistant speaks there is a stop button. Click its picture to open the large window.
-- **Its four places:** *Now* says what is going on, with the answer in large words while it is spoken. *Today* has reminders, finished work and the History page. *People* has the People, Names and Permissions pages. *Settings* has Listening, Voice, Privacy, General and Help.
+- **Its five places:** *Now* says what is going on, with the answer in large words while it is spoken. *Terminal* holds your terminals, see [below](#terminals-in-the-app). *Today* has reminders, finished work and the History page. *People* has the People, Names and Permissions pages. *Settings* has Listening, Voice, Privacy, General and Help.
 - **Its colour says what it does:** blue waits for your name, orange listens, violet means that Claude works, green speaks, gold needs a yes or no from you, grey is paused, nearly black is off. The same words stand beside the name at the top.
 - **Little battery:** the glass moves only while there is something to see, and stands still when the assistant is off or paused. "Movement: Calm" (General page) lets it stand still while it waits, too. A slower computer gets a softer picture by itself.
 - **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type the name you gave it, click the
@@ -48,6 +48,23 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
   wake name, in any script ("Hey Jarvis" becomes Jarvis). Press the Windows key and type the *new* name. Only the command stays `friday`. If you had pinned
   the app to the task bar, unpin the old one and pin it again. An added name (`friday also`) changes nothing here.
 - A change in the window works at once, and a change by voice or command shows up in the window.
+
+## Terminals in the app
+
+The Terminal page. **New terminal** asks for the folder: one of your projects, one that you type, or **Choose another folder**. Type `claude` there, as in every terminal; it knows your sign-in.
+
+- **Talk to it:** say the name. While the app is in front, your words go into the terminal that you see, also with two side by side: into the one with the bright edge. While you look at another program without Claude, they go into the one you talked to last. The line below the terminal says which.
+  Without Claude Code in it nothing is written there, because your words would be commands.
+- **Close the window** and everything goes on. The **×** beside a name ends that terminal; while Claude works in it you have to press twice. Signing out of Windows or shutting it down ends all of them. They stay in the list: **Open it again** starts one in its folder, and if Claude Code ran in it, `claude --continue` is written there and waits for your Enter.
+- **Claude asks something?** Press **Yes** or **No** below the terminal, type the number, or say it (`friday answers`). **Stop** presses Escape for you.
+- **What changed** (the button "2 files changed", or Alt+C): each line that is different from the last commit, in projects with Git. Click a line, and its place stands in Claude's input box; write the rest.
+- **Background** (the picture above the list): the ring, plain, three pictures, or your own, for the terminal in use or for all. A picture is made smaller and saved again in your data folder, without the place where a photo was taken. Darkness keeps the text readable.
+- **Terminal settings** (beside it, or Ctrl+,): text size, font, lines and cursor; what a new terminal starts and where; copy what you select; ask before ending one that works; let the ring rest while you type.
+- **Paste** (Ctrl+V, or a right click): several lines are written and nothing runs before you press Enter. The Command Prompt and programs that cannot do that would run each line, so you have to paste them twice.
+- **Pull a file** onto a terminal, and its name with the folder is written there.
+- **Addresses** open in your browser with a click. When a program shows other words for an address, you see first where it leads.
+- **Keys:** Alt+N new, Alt+1 to 9 the terminals in the list, Alt+S two side by side, Alt+C what changed, Ctrl+F search, F2 another name, F11 full screen, Ctrl+Plus and Ctrl+Minus the text size, Shift+Enter a new line. Ctrl+C copies when something is selected, otherwise it stops the program, as always. Hold Alt to see the numbers.
+- Up to twelve at a time. Pictures and terminals are not in a backup.
 
 ## Turning it off
 
@@ -144,6 +161,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday local-voice on` / `off` | Speak only with a voice on this computer (luna or leo in English once you have chosen one of them, otherwise a plainer one); nothing the assistant says goes online. Only Telugu, English and Hindi: in Tamil and Kannada the assistant then stays silent, with two low tones |
 | `friday movement calm` / `text-size large` / `corner left` | How the window and the widget look. The three looks of before (`friday material`) are gone: the colour now shows what the assistant does |
 | `friday protect` | Let no other account on this computer change the assistant's program files, administrators excepted (done by the installer) |
+| `friday terminal size 16` | A setting of the terminals in the app. Also `font Consolas`, `gap 1.5`, `cursor bar`, `blink off`, `shell cmd` (or `powershell`, `bash`), `where same` (a new one opens in the folder you are in), `copy on`, `warn off`, `rest off` |
 | `friday sensitivity easy` / `normal` / `strict` | Wake up more readily, or avoid false wake-ups |
 | `friday silence 5` / `friday smart-end off` | The longest silence before sending; always wait that long |
 | `friday follow-up 20` | How many seconds it listens for you after an answer (5 to 30) |

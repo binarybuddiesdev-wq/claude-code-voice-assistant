@@ -11,7 +11,7 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-from friday.logic import desk
+from friday.logic import desk, terminals
 
 UI = Path(__file__).resolve().parent
 PAGES = {name: (UI / f'{name}.html').as_uri() for name in ('widget', 'window')}
@@ -24,17 +24,45 @@ SKY = {'off': '#16181d', 'waiting': '#081b45', 'listening': '#4a0a2c', 'thinking
 user32 = ctypes.windll.user32
 
 
-class Asked(desk.Asked):
+class Asked(desk.Asked, terminals.Asked):
     """Everything that the page can call. These need the windows themselves."""
 
     def backup(self):
         """You choose the folder here and type the password in a terminal of your own, where neither this page nor Claude can see it."""
-        import webview
-        chosen = self._work.windows['window'].create_file_dialog(webview.FileDialog.FOLDER)
-        if chosen:
-            folder = chosen if isinstance(chosen, str) else chosen[0]
+        if folder := self._folder():
             desk.begin_backup(folder)
             return 'Type a password in the black window.'
+
+    def _folder(self):
+        import webview
+        chosen = self._work.windows['window'].create_file_dialog(webview.FileDialog.FOLDER)
+        return chosen if isinstance(chosen, str) else chosen[0] if chosen else ''
+
+    def terminal_browse(self):
+        """Windows' own window for choosing a folder."""
+        return self._folder()
+
+    def terminal_dropped(self, number):
+        """The page is told only the names of files that you let fall on it. Where they are goes from the browser part straight to pywebview."""
+        from webview.dom import _dnd_state
+        paths = [str(path) for _, path in _dnd_state['paths']]
+        _dnd_state['paths'].clear()
+        return self._written(number, paths)
+
+    @terminals.answers
+    def _written(self, number, paths):
+        self._terminals.drop(str(number), paths)
+
+    def full_screen(self, on):
+        window = self._work.windows.get('window')
+        if window and on is not self._work.full:
+            self._work.full = on is True
+            window.toggle_fullscreen()
+
+    def colour(self, mood):
+        """The page has another colour than the assistant alone would give it: the terminal you see asks you something, or works."""
+        if str(mood) in SKY:
+            self._work.paint(str(mood))
 
     def open(self):
         self._work._open()
@@ -43,7 +71,7 @@ class Asked(desk.Asked):
         self._work._remember_place()
 
 
-ALLOWED = {name for part in (desk.Asked, Asked) for name in vars(part) if not name.startswith('_')} | {'pywebviewMoveWindow'}   # the last one is for dragging the widget
+ALLOWED = {name for part in (desk.Asked, terminals.Asked, Asked) for name in vars(part) if not name.startswith('_')} | {'pywebviewMoveWindow'}   # the last one is for dragging the widget
 
 
 def only_allowed(answer):
@@ -61,7 +89,7 @@ def only_allowed(answer):
 class App(desk.Work):
     def __init__(self):
         super().__init__()
-        self.windows, self.asked, self.shown = {}, Asked(self), None
+        self.windows, self.asked, self.shown, self.full = {}, Asked(self), None, False
         self.opening, self.told, self.looked_at = threading.Lock(), None, 0.0
 
     def create(self, name):
@@ -88,7 +116,10 @@ class App(desk.Work):
     def guard(self, name, window):
         """The window shows this one page and nothing else, whatever is clicked or dropped on it."""
         view = window.native.browser.webview
-        view.AllowExternalDrop = False
+        view.AllowExternalDrop = name == 'window'   # a file can be let fall on a terminal; the page itself never becomes another one
+        if name == 'window':
+            from webview.dom import _dnd_state
+            _dnd_state['num_listeners'] += 1   # else pywebview does not note where the files are, see terminal_dropped
 
         def only_our_page(_sender, about):
             if str(about.Uri).split('#')[0].lower() != PAGES[name].lower():
@@ -96,8 +127,9 @@ class App(desk.Work):
                 desk.note('the window refused to open another page')
 
         def no_permissions(_sender, about):
-            from Microsoft.Web.WebView2.Core import CoreWebView2PermissionState
-            about.State = CoreWebView2PermissionState.Deny
+            from Microsoft.Web.WebView2.Core import CoreWebView2PermissionKind, CoreWebView2PermissionState
+            paste = name == 'window' and about.PermissionKind == CoreWebView2PermissionKind.ClipboardRead and str(about.Uri).lower().startswith('file:')
+            about.State = CoreWebView2PermissionState.Allow if paste else CoreWebView2PermissionState.Deny
 
         def ready(sender, about):
             if about.IsSuccess:
@@ -167,6 +199,9 @@ class App(desk.Work):
 
     def closed(self, name):
         self.windows.pop(name, None)
+        if name == 'window':
+            self.full = False
+            self.asked.terminal_shown('', False)
 
     def tell(self, what, *details):
         script = f'friday.{what}({", ".join(json.dumps(detail) for detail in details)})'   # plain ASCII, so nothing in it can end the script
@@ -177,8 +212,22 @@ class App(desk.Work):
                 except Exception as error:   # the window is closing
                     desk.note(f'the window did not answer: {type(error).__name__}')
 
+    def watch_terminals(self):
+        """Beside the rest: a look at them takes longer than the picture of your voice may wait."""
+        known, failed = self.asked._terminals, ''
+        while self.windows:
+            try:
+                if 'window' in self.windows and (news := known.news()):
+                    self.tell('terminals', *news)
+            except Exception as error:
+                if failed != repr(error):
+                    failed = repr(error)
+                    desk.note(f'the window could not look at the terminals: {failed}')
+            time.sleep(terminals.EVERY if known.seen else terminals.SELDOM)
+
     def watch(self):
         """One failed look must not end it: the window would then show an old picture for ever."""
+        threading.Thread(target=self.watch_terminals, daemon=True).start()
         failed, mood = None, ''
         while self.windows:
             try:
@@ -235,6 +284,7 @@ class App(desk.Work):
             self.create('widget')
         elif not wanted and widget and time.monotonic() - self.off_since > (0 if not looks['widget'] else 6):   # it may just be starting
             widget.destroy()
+
 
 def _handle(window):
     return window.native.Handle.ToInt64()

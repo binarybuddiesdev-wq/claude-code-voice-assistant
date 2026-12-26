@@ -1,0 +1,128 @@
+"""A text window without a window: Windows' own pseudo console (ConPTY), in which PowerShell, Claude Code and every other program run as in a terminal. keeper.py holds one of these."""
+import contextlib
+import ctypes
+import subprocess
+from ctypes import wintypes
+
+UNICODE_ENVIRONMENT, MORE_DETAILS = 0x400, 0x80000
+PSEUDO_CONSOLE, OWN_HANDLES = 0x20016, 0x100
+MAY_ASK, ALL_AT_ONCE = 0x8, 65536   # TOKEN_QUERY; bytes read at once
+WAIT = 3000   # milliseconds for the programs in it to end by themselves
+
+
+class _Size(ctypes.Structure):
+    _fields_ = (('x', ctypes.c_short), ('y', ctypes.c_short))
+
+
+class _Start(ctypes.Structure):
+    _fields_ = (('size', wintypes.DWORD), ('reserved', wintypes.LPWSTR), ('desktop', wintypes.LPWSTR), ('title', wintypes.LPWSTR), ('place', wintypes.DWORD * 7), ('flags', wintypes.DWORD),
+                ('show', wintypes.WORD), ('more', wintypes.WORD), ('pointer', ctypes.c_void_p), ('input', wintypes.HANDLE), ('output', wintypes.HANDLE), ('errors', wintypes.HANDLE), ('attributes', ctypes.c_void_p))
+
+
+class _Program(ctypes.Structure):
+    _fields_ = (('process', wintypes.HANDLE), ('thread', wintypes.HANDLE), ('pid', wintypes.DWORD), ('tid', wintypes.DWORD))
+
+
+def _windows():
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    pointer, number = ctypes.c_void_p, wintypes.DWORD
+    kernel.CreatePipe.argtypes = pointer, pointer, pointer, number
+    kernel.CreatePseudoConsole.argtypes, kernel.CreatePseudoConsole.restype = (_Size, wintypes.HANDLE, wintypes.HANDLE, number, pointer), ctypes.HRESULT   # raises OSError itself
+    kernel.ResizePseudoConsole.argtypes, kernel.ResizePseudoConsole.restype = (wintypes.HANDLE, _Size), ctypes.HRESULT
+    kernel.ClosePseudoConsole.argtypes, kernel.ClosePseudoConsole.restype = (wintypes.HANDLE,), None
+    kernel.InitializeProcThreadAttributeList.argtypes = pointer, number, number, pointer
+    kernel.UpdateProcThreadAttribute.argtypes = pointer, number, ctypes.c_size_t, pointer, ctypes.c_size_t, pointer, pointer
+    kernel.CreateProcessW.argtypes = wintypes.LPCWSTR, wintypes.LPWSTR, pointer, pointer, wintypes.BOOL, number, pointer, wintypes.LPCWSTR, pointer, pointer
+    kernel.ReadFile.argtypes = kernel.WriteFile.argtypes = wintypes.HANDLE, pointer, number, pointer, pointer
+    kernel.WaitForSingleObject.argtypes = wintypes.HANDLE, number
+    kernel.TerminateProcess.argtypes = wintypes.HANDLE, wintypes.UINT
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    return kernel
+
+
+def _sure(worked):
+    if not worked:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def fresh_environment(**more):
+    """What Windows gives a program that you start from the Start menu. Not our own: the app may have been started from inside Claude Code, and a second one refuses to run in there."""
+    advapi, userenv, kernel = ctypes.WinDLL('advapi32', use_last_error=True), ctypes.WinDLL('userenv', use_last_error=True), _windows()
+    advapi.OpenProcessToken.argtypes = wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p
+    userenv.CreateEnvironmentBlock.argtypes = ctypes.c_void_p, wintypes.HANDLE, wintypes.BOOL
+    userenv.DestroyEnvironmentBlock.argtypes = (ctypes.c_void_p,)
+    token, block, found = wintypes.HANDLE(), ctypes.c_void_p(), {}
+    _sure(advapi.OpenProcessToken(kernel.GetCurrentProcess(), MAY_ASK, ctypes.byref(token)))
+    try:
+        _sure(userenv.CreateEnvironmentBlock(ctypes.byref(block), token, False))
+        place = block.value
+        while line := ctypes.wstring_at(place):
+            name, _, value = line[1:].partition('=')   # the first sign may be = itself: "=C:=C:\\"
+            found[line[0] + name] = value
+            place += 2 * (len(line.encode('utf-16-le')) // 2 + 1)
+        userenv.DestroyEnvironmentBlock(block)
+    finally:
+        kernel.CloseHandle(token)
+    return {**found, **more}
+
+
+class Console:
+    """`command` is a list; its first word is the program with its full folder. Raises OSError when it cannot be started."""
+
+    def __init__(self, command, folder, environment, cols=100, rows=30):
+        self.kernel, self.console, self.closed = _windows(), wintypes.HANDLE(), False
+        reads, self.keys, self.screen, writes = (wintypes.HANDLE() for _ in range(4))
+        _sure(self.kernel.CreatePipe(ctypes.byref(reads), ctypes.byref(self.keys), None, 0))
+        _sure(self.kernel.CreatePipe(ctypes.byref(self.screen), ctypes.byref(writes), None, 0))
+        self.kernel.CreatePseudoConsole(_Size(cols, rows), reads, writes, 0, ctypes.byref(self.console))
+        for handle in (reads, writes):   # the console has its own now; with ours still open the end would never be noticed
+            self.kernel.CloseHandle(handle)
+        try:
+            self.program = self._start(command, folder, environment)
+        except OSError:
+            self._shut()
+            raise
+        self.pid = self.program.pid
+
+    def _start(self, command, folder, environment):
+        room = ctypes.c_size_t()
+        self.kernel.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(room))
+        self.attributes = ctypes.create_string_buffer(room.value)
+        _sure(self.kernel.InitializeProcThreadAttributeList(self.attributes, 1, 0, ctypes.byref(room)))
+        _sure(self.kernel.UpdateProcThreadAttribute(self.attributes, 0, PSEUDO_CONSOLE, self.console, ctypes.sizeof(wintypes.HANDLE), None, None))
+        start, program = _Start(size=ctypes.sizeof(_Start), flags=OWN_HANDLES, attributes=ctypes.addressof(self.attributes)), _Program()
+        block = ctypes.create_unicode_buffer('\0'.join(f'{name}={value}' for name, value in sorted(environment.items(), key=lambda pair: pair[0].upper())) + '\0')
+        line = ctypes.create_unicode_buffer(subprocess.list2cmdline(command))
+        _sure(self.kernel.CreateProcessW(command[0], line, None, None, False, MORE_DETAILS | UNICODE_ENVIRONMENT, block, str(folder), ctypes.byref(start), ctypes.byref(program)))
+        self.kernel.CloseHandle(program.thread)
+        return program
+
+    def read(self):
+        """The next bytes for the screen; b'' when it is over."""
+        some, count = ctypes.create_string_buffer(ALL_AT_ONCE), wintypes.DWORD()
+        return some.raw[:count.value] if self.kernel.ReadFile(self.screen, some, ALL_AT_ONCE, ctypes.byref(count), None) else b''
+
+    def write(self, keys):
+        count = wintypes.DWORD()
+        while keys:
+            _sure(self.kernel.WriteFile(self.keys, keys, len(keys), ctypes.byref(count), None))
+            keys = keys[count.value:]
+
+    def resize(self, cols, rows):
+        self.kernel.ResizePseudoConsole(self.console, _Size(cols, rows))
+
+    def wait(self):
+        """Until the program that was started has ended."""
+        self.kernel.WaitForSingleObject(self.program.process, 0xFFFFFFFF)
+
+    def _shut(self):
+        if not self.closed:
+            self.closed = True
+            self.kernel.ClosePseudoConsole(self.console)   # tells everything in it to end, as when you close a terminal
+
+    def close(self):
+        with contextlib.suppress(OSError):
+            self._shut()
+        if self.kernel.WaitForSingleObject(self.program.process, WAIT):
+            self.kernel.TerminateProcess(self.program.process, 1)

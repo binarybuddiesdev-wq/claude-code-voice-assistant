@@ -1,6 +1,6 @@
 # What was built, and why
 
-23 to 25 December 2026. Every step is also in `git log`; `git tag -n` lists the versions to go back to.
+23 to 26 December 2026. Every step is also in `git log`; `git tag -n` lists the versions to go back to.
 
 1. **First version.** Goal: talk to Claude Code hands-free, in Telugu mixed with English, for free, and hear short natural answers. Wake word,
    voice check, Claude Code's own voice input for speech to text, Microsoft's voices for speaking. (tag `before-ten`)
@@ -106,6 +106,12 @@
     and the sky says what is happening. The eleven pages became four places with their pages below them, and no setting was lost. The light through the glass is worked out for red, green and blue alone, without drawing the scene twice, so the graphics chip of a usual laptop manages 60 pictures a second at 1920 x 1080. It draws nothing while the assistant is off or paused.
     How well each word can be read was measured on the finished picture in every colour. The three looks went, because the colour has a meaning now; the setting stays in the file, so that nothing saved is lost.
 
+41. **Terminals in the app.** The user wanted to see in the app what Claude does, and to work there. First idea: show Claude's answers in our own way. Dropped, because each new thing in Claude Code would have been missing; a real terminal shows all of it, with the sign-in that is there.
+    Several open-source ones were tried in a throw-away folder; xterm.js, which VS Code uses, too, was the lightest that runs in the window we have. The look was agreed on in a clickable design before a line was built.
+    A terminal must outlive the app, so each lives in a small program of its own; Windows has the console for it since version 10. One key needs 4 milliseconds to the screen, 20,000 lines 2.7 seconds, with 61 pictures a second beside it.
+    Its page can type commands, which no page of the app could before, so the review looked for ways into it. Five things were repaired: lines pasted into a program inside PowerShell would have run at once; text on the screen could switch on a way of pasting that PowerShell does not know; a Git store could lead to another computer by way of a second one;
+    Git LFS could be started by a project; and a question that opened while words were written could have got a digit out of them as its answer. A code editor in the app is an idea for later.
+
 ## Tried and dropped
 
 | Idea | Why it was dropped |
@@ -130,7 +136,9 @@
 - The list of misheard words refuses yes, no, "not" and the usual opposites. A pair of other words that changes the sense of a sentence can still be saved; `friday heard` shows them all.
 - Without group mode, somebody who speaks hardly louder than the noise of the room is not noticed in your message, and their words then count as yours.
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
-- With several tabs or panes in one window, the assistant cannot tell which one is in front.
+- With several tabs or panes in one window, the assistant cannot tell which one is in front. In the terminals of the app it can.
+- A terminal of the app ends when you sign out of Windows, and what stood on its screen is not kept.
+- The app sees that Claude Code works or asks by its title and its marks. A large change there can need a change here.
 - Whether a message is for the project is a judgement, so now and then one goes to the wrong place. Each doubtful message uses a little of your Claude plan and about 1.5 seconds.
 - The memory finds other words for the same thing only in talks for which Claude noted some, so not in typed ones.
 - Another project gets your message only in a text window (Windows Terminal, PowerShell), not in the panel of an editor, and only after you used that window once.

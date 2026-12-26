@@ -5,15 +5,16 @@ import subprocess
 
 from friday.outside import state
 from friday.outside.window import system_program
+from friday.rules import shells
 
 NOTHING = {'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
 ALONE = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP   # it goes on when this program ends
 UNSEEN = subprocess.CREATE_NO_WINDOW
 
 
-def begin(part, *arguments, given=None):
-    """Starts a part in the background and does not wait. Its folder is the assistant's, or it would hold on to your project's. `given`: bytes that it reads; other programs cannot see them, as they could a command line."""
-    helper = subprocess.Popen(state.python(part, *arguments, window=True), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL if given is None else subprocess.PIPE, creationflags=ALONE, **NOTHING)
+def begin(part, *arguments, given=None, lasting=False):
+    """Starts a part in the background and does not wait. Its folder is the assistant's, or it would hold on to your project's. `given`: bytes that it reads; other programs cannot see them, as they could a command line. `lasting`: see state.python."""
+    helper = subprocess.Popen(state.python(part, *arguments, window=True, lasting=lasting), cwd=state.ROOT, close_fds=True, stdin=subprocess.DEVNULL if given is None else subprocess.PIPE, creationflags=ALONE, **NOTHING)
     if given is not None:
         with helper.stdin as pipe:
             pipe.write(given)
@@ -63,3 +64,11 @@ def only_you_may_change(folder):
     """Folders outside your user folder can be changed by every account on the computer."""
     user = f'{os.environ["USERDOMAIN"]}\\{os.environ["USERNAME"]}'
     return went_well([system_program('icacls.exe'), str(folder), '/inheritance:r', '/grant:r', f'{user}:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '/Q'], 600)
+
+
+def open_address(address):
+    """In your own browser. Returns whether it was an address: Windows would start a file or a program here as well."""
+    good = shells.address(address)
+    if good:
+        os.startfile(good)   # noqa: S606  only http and https come through `address`
+    return bool(good)

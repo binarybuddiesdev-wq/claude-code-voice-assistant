@@ -7,6 +7,7 @@ For the first day after [INSTALL.md](INSTALL.md). Ten minutes are enough; the re
 You need not do anything for it. The installer adds the assistant to your own Claude Code settings, for every project.
 
 - **No second sign-in.** The assistant has no account of its own. It uses the Claude Code that you use already, with the sign-in that is there.
+- **In the app, too.** Its Terminal page holds real terminals. Type `claude` there: it is the same Claude Code with the same sign-in, and it goes on when you close the window.
 - **No restart.** Claude Code notices the new connection by itself, also in windows that are open.
 - **Claude Code comes later?** Install it and sign in once; the connection is there already.
 - **Lost, for example after you set up Claude Code afresh?** Turn the assistant off and on: it connects itself again.

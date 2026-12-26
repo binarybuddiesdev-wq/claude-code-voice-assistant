@@ -16,7 +16,8 @@ The assistant works without them. A reason is a security hole, a fault that hurt
 | `sounddevice` | Calling, talking, plugging in a headset, after sleep |
 | `onnxruntime`, `numpy` | Wake name and voice check: distances and likeness in the log must stay as they were |
 | `edge-tts`, `miniaudio`, `piper-tts` | Hearing an answer, also without internet |
-| `pywebview`, `pythonnet` | The window opens, and its buttons work |
+| `pywebview`, `pythonnet` | The window opens, and its buttons work. A file pulled onto a terminal is named there: that uses `_dnd_state`, a name inside pywebview that can change |
+| `xterm.js`, `xterm-fit.js`, `xterm.css` in `friday/ui` (not from pip) | All three from the npm packages of the same day, without the source map line; the version in `README.md` and `docs/HOW-IT-WORKS.md`. Then a real PowerShell and a real Claude Code in the page, see `friday-test` |
 | `cryptography` | Restoring an **older** backup |
 | `sherpa-onnx`, `onnxruntime` | Private mode, group mode, a short "turn off", the voices luna and leo |
 

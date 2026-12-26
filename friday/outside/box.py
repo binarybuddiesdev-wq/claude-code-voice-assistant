@@ -3,7 +3,7 @@ voice input. Run as a program of its own: `run.py box <number of the Claude Code
 the box holds nothing but that text, so it needs no window in front and takes away nothing that you wrote.
 
 `run.py box <number> keep` does the opposite for a message in a voice that was not certain: it ends the recording so that the words stay there, unsent, and says by which mark they can be found again.
-`run.py box <number> back <mark>` takes them away when you say it once more. Nothing here ever presses Enter for words that are not certainly yours."""
+`run.py box <number> back <mark>` takes them away when you say it once more. Nothing here ever presses Enter for words that are not certainly yours. `run.py box <number> look` only says whether the box is there."""
 import ctypes
 import hashlib
 import subprocess
@@ -237,6 +237,11 @@ def keep(program):
     return _asked(program, 'keep')
 
 
+def is_there(program):
+    """Whether Claude Code shows its input box, empty or not, and no question."""
+    return bool(program) and _asked(program, 'look') == 'there'
+
+
 def take_back(program, mark):
     return _asked(program, 'back', mark) == 'done'
 
@@ -269,6 +274,9 @@ def main():
     try:
         if what[:1] == ['keep']:
             print(keep_here(Terminal(int(program))))
+            return
+        if what[:1] == ['look']:
+            print('there' if written(Terminal(int(program)).lines()) is not None else 'not')
             return
         if what[:1] == ['back']:
             print('done' if take_back_here(Terminal(int(program)), what[1]) else 'left')

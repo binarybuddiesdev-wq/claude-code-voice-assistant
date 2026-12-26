@@ -1,8 +1,8 @@
 // The large window: every setting, connected to the real ones. A change here is saved at once; a change by voice shows up here.
 let tab = 'home', filter = 'all', log = [], busy = null, teaching = null, waiting = false;
-const NAV = {home: 'Now', today: 'Today', names: 'Names', voice: 'Voice', people: 'People', listening: 'Listening', permissions: 'Permissions', history: 'History', privacy: 'Privacy', general: 'General', help: 'Help'};
-// The four places of the engine, and which pages are in each
-const PLACES = {now: ['home'], today: ['today', 'history'], people: ['people', 'names', 'permissions'], settings: ['listening', 'voice', 'privacy', 'general', 'help']};
+const NAV = {home: 'Now', terminal: 'Terminal', today: 'Today', names: 'Names', voice: 'Voice', people: 'People', listening: 'Listening', permissions: 'Permissions', history: 'History', privacy: 'Privacy', general: 'General', help: 'Help'};
+// The places of the engine, and which pages are in each
+const PLACES = {now: ['home'], terminal: ['terminal'], today: ['today', 'history'], people: ['people', 'names', 'permissions'], settings: ['listening', 'voice', 'privacy', 'general', 'help']};
 const placeOf = page => Object.keys(PLACES).find(place => PLACES[place].includes(page));
 const LISTEN = {me: 'Only me', friends: 'Me and friends', everyone: 'Everyone'};
 const DAYS = {today: 'Today', yesterday: 'Yesterday', week: 'This week'};
@@ -150,10 +150,10 @@ function draw(fresh) {
   if (!$('#nav').children.length) $('#nav').innerHTML = Object.entries(PLACES).map(([place, [first]]) => `<button data-to="${first}" data-place="${place}">${cap(place)}</button>`).join('');
   $$('#nav button').forEach(e => e.dataset.place == placeOf(tab) ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
   $('#nav [data-place=settings]').textContent = P.update.news ? 'Settings •' : 'Settings';   // a newer version is ready
-  $('#panel').inert = tab == 'home'; $('#home').inert = tab != 'home';
-  p.style.zoom = $('#home').style.zoom = {normal: 1, large: 1.12, largest: 1.25}[P.text_size];
+  $('#panel').inert = !PAGES[tab]; $('#home').inert = tab != 'home'; $('#terminals').inert = tab != 'terminal';
+  p.style.zoom = $('#home').style.zoom = $('#list').style.zoom = $('#bar').style.zoom = {normal: 1, large: 1.12, largest: 1.25}[P.text_size];
   if (!calm()) for (const k of $$('.keys')) { const e = $('[aria-pressed=true]', k), x = old.get(k.ariaLabel); if (e && x != null && x != e.offsetLeft) e.animate([{translate: `${x - e.offsetLeft}px 0`}, {translate: '0 0'}], {duration: 420, easing: EASE}); }
-  wake();
+  terms.settled(); wake();
 }
 const arrive = () => calm() || [...$('#panel').children].forEach((e, i) => e.animate([{opacity: 0, translate: '0 26px'}, {opacity: 1, translate: '0 0'}], {duration: 620, delay: 60 + Math.min(i, 8) * 38, easing: EASE, fill: 'backwards'}));
 let gone;
@@ -166,7 +166,7 @@ function loop(ms) {
   const sound = audible();
   if (document.hidden) { sky.running = false; return; }
   engine.calm = calm(); engine.level = sound ? Math.min(1, sound.reduce((sum, one) => sum + one, 0) / sound.length * 2.2) : loudness();
-  engine.show(sound ? 'speaking' : mood); engine.go(placeOf(tab)); engine.size(innerWidth, innerHeight);
+  engine.show(sound ? 'speaking' : shining()); engine.go(placeOf(tab)); engine.stand(tab == 'terminal' ? terms.ring() : null); engine.size(innerWidth, innerHeight); terms.wave();
   sky.running = engine.frame(ms) || !!sound;
   if (sky.running) requestAnimationFrame(loop);
 }
@@ -222,7 +222,7 @@ async function check() {
   page_.checking = false; page_.check = Array.isArray(found) ? found : [['The check', false, 'It did not finish.']];
   if (tab == 'help') draw();
 }
-function go(to) { if (to == tab || !NAV[to]) return; hush(); teaching = null; choosing = false; tab = to; seen = ''; read(); draw(1); arrive(); }
+function go(to) { if (to == tab || !NAV[to]) return; hush(); teaching = null; choosing = false; tab = to; seen = ''; colour(); read(); draw(1); arrive(); terms.shown(); }
 async function turn(on) {
   if (busy) return say('One moment, I am still busy.');
   busy = [on ? 'on' : 'off', '']; draw();
@@ -244,10 +244,11 @@ const ACT = {
   'copy-report': () => { const text = $('#report'); if (!text) return; page_.report = text.value; text.select(); say(document.execCommand('copy') ? 'Copied. Paste it where you want.' : 'Press Ctrl+C now.'); },
   snooze: () => told('snooze'), 'was-me': v => told('was_me', +v), check, easier: () => { P.sensitivity = 'easy'; draw(); change('sensitivity', 'easy'); }, backup: () => told('backup'), 'look-update': () => told('look_for_update'), update: () => ask('update').then(say),
 };
+const TERMINALS = '#terminals,#sheet,#chooser';
 const RECORDS = ['name', 'also', 'me', 'answers', 'friend'];
 document.addEventListener('click', e => {
   const t = e.target.closest('button');
-  if (!t) return;
+  if (!t || t.closest(TERMINALS)) return;   // those are in terminal.js
   const d = t.dataset;
   if (['on', 'off', 'pause', 'hush'].includes(d.act) && justChanged()) return;
   if (d.to) go(d.to);
@@ -257,6 +258,7 @@ document.addEventListener('click', e => {
   else if (d.act) ACT[d.act]?.(d.v);
 });
 document.addEventListener('change', e => {
+  if (e.target.closest(TERMINALS)) return;
   const {dataset: d, checked, value} = e.target;
   if (d.clock) { if (value) { P[d.clock] = value; change(d.clock, value); } }
   else if (d.flip) { P[d.flip] = checked; setTimeout(draw, 300); change(d.flip, checked); }
@@ -264,6 +266,7 @@ document.addEventListener('change', e => {
   else if (d.slide) { holding = false; P[d.slide] = +value; change(d.slide, +value); }
 });
 document.addEventListener('input', e => {
+  if (e.target.closest(TERMINALS)) return;
   const t = e.target, k = t.dataset.slide;
   if (k) { holding = true; t.style = fill(+t.value, +t.min, +t.max); t.nextElementSibling.textContent = reads[k](+t.value); }
   else if (t.id == 'report') page_.report = t.value;   // what you add stays when the page is drawn again
@@ -286,7 +289,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('keydown', e => {
   if (tab == 'listening' && P?.by_key && (choosing || !P.talk_key) && !['Tab', 'Escape', 'Enter', ' '].includes(e.key) && !e.repeat && !/^(Control|Alt|AltGraph|Shift|Meta)$/.test(e.key)) { e.preventDefault(); return void takeKey(keyName(e)); }
   if (e.key == 'Escape' && choosing) { choosing = false; return draw(); }
-  if (!/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,select,textarea')) return;
+  if (!/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,select,textarea') || e.target.closest(TERMINALS)) return;
   const all = Object.keys(NAV), to = all[all.indexOf(tab) + (e.key == 'ArrowRight' ? 1 : -1)];
   if (to) { go(to); ($(`#panel [data-to=${to}]`) ?? $(`#nav [data-to=${to}]`)).focus({preventScroll: true}); }
 });
@@ -294,9 +297,12 @@ addEventListener('resize', wake);
 setInterval(() => document.hidden || read(), 3000);
 
 const page = {
-  begin() { draw(1); },
-  mood(before) { said = ''; if (mood == 'speaking' && before != 'speaking') ask('said').then(words => { if (typeof words == 'string') { said = words; now(); } }); draw(); },
+  begin() { terms.begin(); draw(1); },
+  mood(before) { said = ''; if (mood == 'speaking' && before != 'speaking') ask('said').then(words => { if (typeof words == 'string') { said = words; now(); terms.settled(); } }); draw(); },
   picture: () => draw(),
+  terminals: (list, aimed) => terms.news(list, aimed),
+  shines: () => tab == 'terminal' ? terms.shines() : mood,   // see scene.js
+  coloured: now => ask('colour', now),
   busy(b) { busy = b; if (b) b.at = performance.now(); draw(); },
   done(what, good, words) { busy = teaching = null; draw(); if (!good || RECORDS.includes(what) || what == 'private' || what == 'group') say(words); },
 };

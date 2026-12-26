@@ -80,15 +80,18 @@ const PLACES = {
     o.at.set(Math.cos(a) * r, Math.sin(a) * r, (u - .5) * 6.4); o.up.set(Math.cos(a), Math.sin(a), -.5).normalize(); o.face.set(-Math.sin(a) * .5, Math.cos(a) * .5, 1); o.long = .55 + amp * .7; o.wide = 1.05; o.glow = .06 + amp;
   },
 };
+PLACES.terminal = PLACES.now;   // the same rings; the page says where they stand, see `stand`
 const EYES = {   // where the camera is, and what it looks at
   now: [vector(-1.4, .35, 9), vector(-1.16, -.06, 0)], today: [vector(0, .55, 8.6), vector(-1, -.1, 0)], people: [vector(-1.4, .7, 7.2), vector(-1.25, 0, 0)], settings: [vector(-4.6, 1.9, 7.2), vector(-1.7, .1, 0)],
   small: [vector(0, .1, 9.4), vector(0, -.78, 0)],
 };
+EYES.terminal = EYES.now;
+const MIDDLE = [.64, .52, .79];   // where the rings stand by themselves in a window: across, down, and how high they are
 const slot = () => ({at: vector(), up: vector(), face: vector(), long: 1, wide: 1, glow: 0});
 
 class Engine {
   constructor(canvas, {count = 168, dust = 6000, small = false, sharpest = 1.6} = {}) {
-    Object.assign(this, {count, small, sharpest, state: 'off', place: 'now', before: 'now', flip: 1, born: 0, time: 0, level: 0, energy: 0, soft: 0, since: 0, turned: [0, 0], heard: new Float32Array(PAST), head: 0, rest: 0, calm: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, lit: .12});
+    Object.assign(this, {count, small, sharpest, state: 'off', place: 'now', before: 'now', flip: 1, born: 0, time: 0, level: 0, energy: 0, soft: 0, since: 0, turned: [0, 0], heard: new Float32Array(PAST), head: 0, rest: 0, calm: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, lit: .12, still: 0, typing: false, stands: null, wanted: null, moved: 0, onDrawn: null});
     this.lean = vector(); this.leaning = vector();
     const [air, lamps, glow] = STATES.off;
     this.mix = {a: color(air[0]), b: color(air[1]), l1: color(lamps[0]), l2: color(lamps[1]), g: color(glow)};
@@ -125,7 +128,15 @@ class Engine {
 
   // What the page tells it
   show(state) { if (STATES[state] && state != this.state) { this.state = state; this.since = 0; this.rest = 0; } }
-  go(place) { if (PLACES[place] && place != this.place) { this.before = this.place; this.place = place; this.flip = 0; this.rest = 0; } }
+  go(place) {
+    if (!PLACES[place] || place == this.place) return;
+    if (PLACES[place] != PLACES[this.place]) { this.before = this.place; this.flip = 0; }   // the same rings only move over
+    this.place = place; this.rest = 0;
+  }
+  /** Where the rings stand: [middle across, middle down, height] in the window, or null for their own place. */
+  stand(at) { if (at && this.wanted?.every((one, i) => Math.abs(one - at[i]) < 1) || !at && !this.wanted) return; this.wanted = at; this.rest = 0; }
+  /** You are typing: less movement, and less work for the battery. */
+  hush(on) { this.typing = on; }
   look(x, y) { this.leaning.set(x, y, 0); this.rest = 0; }
   size(wide, high) {
     if (wide == this.wide && high == this.high && this.shape == this.slower) return;
@@ -146,10 +157,12 @@ class Engine {
   get pace() {
     if (this.flip < 1 || this.born < 1 || this.since < 3 || this.level > .02 || ['listening', 'speaking'].includes(this.state)) return 60;
     if (RESTING.includes(this.state) || this.calm) return this.rest > 1.5 ? 0 : 60;
+    if (this.still > .6) return 20;
     return this.state == 'thinking' ? 40 : this.rest < 4 ? 60 : 24;
   }
   step(dt) {
-    const still = this.calm ? .25 : 1;
+    this.still += ((this.typing ? 1 : 0) - this.still) * (1 - Math.exp(-dt * 5));
+    const still = (this.calm ? .25 : 1) * (1 - .88 * this.still);
     this.time += dt * still; this.since += dt; this.rest += dt; this.flip = this.calm ? 1 : Math.min(1, this.flip + dt / 1.9); this.born = this.calm ? 1 : Math.min(1, this.born + dt / 2.6);
     this.ticks = (this.ticks ?? 0) + dt * SECOND;
     for (; this.ticks >= 1; this.ticks--) {   // always sixty moments a second, however often it is drawn
@@ -161,6 +174,9 @@ class Engine {
     this.lit += ((this.state == 'off' ? .12 : this.state == 'paused' ? .45 : 1) - this.lit) * (1 - Math.exp(-dt * 3.6));
     const [eye, aim] = EYES[this.small ? 'small' : this.place], c = this.calm ? 1 : 1 - Math.exp(-dt * 2.3);
     this.eye.lerp(eye, c); this.aim.lerp(aim, c); this.lean.lerp(this.calm ? vector() : this.leaning, 1 - Math.exp(-dt * 3));
+    this.moved += ((this.wanted ? 1 : 0) - this.moved) * (this.calm ? 1 : 1 - Math.exp(-dt * 3.4));
+    if (this.wanted) this.stands = this.stands ? this.stands.map((one, i) => one + (this.wanted[i] - one) * (this.calm ? 1 : 1 - Math.exp(-dt * 4.4))) : [...this.wanted];
+    if (this.moved < .002) this.stands = null;
   }
   turn(o, q) { const {side} = this; side.crossVectors(o.up, o.face).normalize(); o.face.crossVectors(side, o.up); q.setFromRotationMatrix(this.m.makeBasis(side, o.up, o.face)); }
   arrange() {
@@ -182,13 +198,20 @@ class Engine {
     }
     this.glow.needsUpdate = this.blades.instanceMatrix.needsUpdate = this.cores.instanceMatrix.needsUpdate = this.cores.instanceColor.needsUpdate = true;
   }
+  /** Moves the picture and not the rings, so the light stays the same. */
+  frameRings() {
+    const {camera, stands: at, wide, high} = this;
+    if (!at) { if (camera.view) camera.clearViewOffset(); return; }
+    const f = this.moved ** 2 * (3 - 2 * this.moved), x = wide * MIDDLE[0], y = high * MIDDLE[1], size = 1 + (at[2] / (high * MIDDLE[2]) - 1) * f;
+    camera.setViewOffset(wide, high, x - (x + (at[0] - x) * f) / size, y - (y + (at[1] - y) * f) / size, wide / size, high / size);
+  }
   draw() {
     const dust = this.dust.material.uniforms, {camera, lean} = this;
     this.arrange();
     this.glass.uniforms.on.value = this.lit; this.air.t.value = dust.t.value = this.lens.uniforms.t.value = this.time; this.air.e.value = dust.e.value = this.energy;
     dust.f.value = ease(this.born); this.dust.visible = !RESTING.includes(this.state); this.lens.uniforms.k.value = Math.sin(Math.min(1, this.flip) * Math.PI) + (1 - ease(this.born)) * .6;
-    this.rig.rotation.set(-.06 + lean.y * .13, (this.small ? -.2 : this.place == 'now' ? -.34 : -.1) + lean.x * .2, 0);
-    camera.position.copy(this.eye); camera.position.x += lean.x * .25; camera.lookAt(this.aim); this.picture.render();
+    this.rig.rotation.set(-.06 + lean.y * .13, (this.small ? -.2 : ['now', 'terminal'].includes(this.place) ? -.34 : -.1) + lean.x * .2, 0);
+    camera.position.copy(this.eye); camera.position.x += lean.x * .25; camera.lookAt(this.aim); this.frameRings(); this.picture.render(); this.onDrawn?.(this.renderer.domElement, this.stands);
   }
   /** A slow computer gets a softer picture, not a jerky one: one step at a time, and the last one is taken back when it did not help (a screen may simply show only 30 pictures a second). */
   tune(passed) {

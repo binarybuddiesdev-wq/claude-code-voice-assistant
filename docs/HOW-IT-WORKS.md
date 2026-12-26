@@ -48,6 +48,17 @@ and the message is shown to the small Claude as an example from then on. What so
 
 Friends, groups, unknown voices and typed messages always go to Claude Code. When you spoke but somebody else was heard in it, too, the small Claude answers without anything personal, nothing is kept or learned, and it can only set a reminder or change the speed.
 
+## A terminal in the app
+
+1. The page shows what a terminal writes with **xterm.js**. The terminal itself does not live in the app: `run.py keeper <number>` (**keeper.py**) is a program of its own for each, started with the Python outside of `venv`, so that an update can exchange the libraries meanwhile. It holds a console of Windows (**console.py**), in which PowerShell runs, and remembers the last four million bytes.
+2. So closing the app ends nothing. The app comes back through a pipe of this computer whose key lies in `terminals` in your data folder, asks for everything from the first byte it does not know, and goes on.
+3. **aim.py** sees by the programs that run whether Claude Code is in a terminal, and types there by its number. Before every key it looks again: without Claude Code your words would be commands for PowerShell. **aiming.py** is the one place that knows the difference between a window and a terminal of the app; everything about
+   sending and speaking uses it.
+4. The app writes down which terminal is on its page. While its window is in front, only that one counts, and never another behind it.
+5. PowerShell, the Command Prompt and Git Bash say after each command in which folder they are, with a sign that you do not see. The app reads the folder there, and from the title whether Claude Code is working.
+6. **changes.py** asks Git what changed. A project's own Git settings can name programs that Git then starts, so Git gets an empty settings folder of our own and of the project only its list of files and its commits.
+7. The page can type into a terminal, so whatever became a part of it could run commands. Names, folders, lines of files and titles are written there as text only, and pasted text loses every sign that is a key.
+
 ## The plug board
 
 `extras.py` has the list `EXTRAS`: `notes`, `heard`, `style`, `memory`, `diary`, `morning`, `sorting`, `own_commands`, `how_far`, `projects`, `small_talk`. hook.py, the window and these parts themselves call "whoever has something to say to this" and do not know who answers.
@@ -121,13 +132,15 @@ These hold, too:
 
 | Doors, in `friday/` | What it does |
 |---|---|
-| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `small_talk`, `box`, `projects`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `keeper`, `small_talk`, `box`, `projects`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
 | `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question. The work is in `prompts.py` |
 
 | `ui/` | What it does |
 |---|---|
 | `app.py` | The app window and the optional widget: opens them, passes on what the page asks, colours the title bar |
-| The page: `window.html`, `window.js`, `style.css`; the widget: `widget.html`, `widget.js` | The four places and every setting; the small window |
+| The page: `window.html`, `window.js`, `style.css`; the widget: `widget.html`, `widget.js` | The five places and every setting; the small window |
+| The Terminal page: `terminal.js`, `terminal.css`; `sheets.js`, `walls.js` | The terminals, their list and what changed; the windows for the background, the settings and a new terminal, and the pictures behind them |
+| `xterm.js`, `xterm-fit.js`, `xterm.css` | Draws a terminal; made by others, see below |
 | `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is; without it the page works as well |
 | `ring.jpg`, `friday.ico` | A picture of the glass ring, into which `outside/identity.py` draws the first letter of your name for it; the icon without a letter, for the day on which that does not work |
 | `cli.py`, `terminal.py` | The `friday` command: its words and how its answers look; the first setup, and everything that is typed unseen |
@@ -146,6 +159,7 @@ These hold, too:
 | `projects.py` | Which project is open in which window, and a message for another one of them. The program `projects` writes it there: one letter first to see that the box is empty, Enter only when all the words are seen. Its mark in `handed` tells the hook there that they are yours, and lets it refuse them when letters were lost on the way |
 | `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
+| `terminals.py`, `aiming.py` | The terminals of the app, and all that their page can ask; where your words and keys go, a window or a terminal |
 | `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
 | `report.py` | The report of a problem: names from fixed lists and numbers, never a line of the log |
 | `updating.py` | Looks for a newer version, gets and checks it |
@@ -156,6 +170,7 @@ These hold, too:
 | `voices.py`, `together.py`, `whose.py` | Whose voice it is; who said what among several people; whose word a message is, and what follows from that |
 | `private.py`, `words.py` | What must not be spoken or kept: addresses, keys, told secrets, sentences that allow something; short texts cleaned, read without disguises (`bare`) and compared |
 | `conversation.py`, `matching.py`, `sound.py` | From your call to the end of your message; whether two sounds are the same word; how sound is counted |
+| `shells.py` | What is right for a terminal: its folder, name and picture, how a dropped file is written there, which address may be opened, and how Git's answer is read |
 | `settings.py` | Which settings there are, what each can be, and what follows from them |
 | `languages.py`, `feeling.py`, `spoken.py` | Everything that differs per language, the voices included; how a line should sound; which line is spoken, and what must not be in it |
 | `asked.py`, `manner.py`, `when.py` | Whether you only ask how far it is; what is special about the way you talk just now; when a reminder is due |
@@ -166,6 +181,8 @@ These hold, too:
 | `state.py` | Reads and writes your settings, and the small files the parts use to talk to each other |
 | `disk.py`, `programs.py` | Where a path really leads; starts other programs, the assistant's own parts included |
 | `window.py`, `box.py`, `talk_key.py` | Windows and keys; Claude Code's input box: empties it, leaves words there that wait for your Enter, reads whether it is empty; the key that makes it listen |
+| `keeper.py`, `console.py`, `aim.py` | Keeps one terminal alive while the app is closed; a console of Windows; whether Claude Code is in it, and keys for it |
+| `changes.py` | What changed in a project since its last commit, from Git, without the project's own Git settings |
 | `microphone.py`, `recording.py`, `live.py` | The microphone; which programs have one open now, from Windows' sound system; the live picture of the sound |
 | `wake.py`, `speaker.py`, `turn.py`, `stt.py` | The models for the wake name and speech, for voices, for the end of a sentence, and speech to text on this computer: private mode, group mode, and a short "turn off" that the voice check was not certain of |
 | `voice.py`, `offline.py`, `lively.py`, `sarvam.py` | Speaking: Microsoft online, plain on this computer, lively on this computer, Sarvam |
@@ -207,4 +224,5 @@ These hold, too:
   `npm install --ignore-scripts three@0.180.0 esbuild@0.28.2`, copy `src/engine.js` there as `src.js`, then in Git Bash
   `npx esbuild src.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline --banner:js="/* built from src/engine.js, sha256 $(sha256sum src.js | cut -d' ' -f1), see docs/HOW-IT-WORKS.md */"`, and copy `out.js` over `friday/ui/engine.js`.
   The first line then names what it was built from; a test compares it.
+- `xterm.js`, `xterm-fit.js` and `xterm.css` are the files of the npm packages `@xterm/xterm` 6.0.0 and `@xterm/addon-fit` 0.11.0, without the last line that names a source map. Exchange them only for a newer version as a whole.
 - A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones, also of its own tools for the tests (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.

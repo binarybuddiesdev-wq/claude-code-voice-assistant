@@ -11,6 +11,7 @@ VK_ESCAPE = 0x1B    # while recording, Claude Code throws the recording away
 KEY_UP, UNICODE = 0x0002, 0x0004
 VK_RETURN = 0x0D
 SW_RESTORE = 9
+STILL_RUNNING = 259
 ANSWER_KEYS = (VK_RETURN, VK_ESCAPE, *range(0x31, 0x3A), *range(0x61, 0x6A))   # Enter, Esc, 1 to 9
 SENDING_KEYS = (VK_RETURN, VK_SPACE)
 WRITING_KEYS = (0x08, *range(0x30, 0x5B), *range(0x60, 0x70), *range(0xBA, 0xE0))
@@ -52,6 +53,7 @@ kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.Process32FirstW.argtypes = kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Process)]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
 kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE, *[ctypes.POINTER(ctypes.c_uint64)] * 4]
 
 
@@ -75,11 +77,12 @@ def processes():
 
 
 def born(pid):
-    """When this program was started, as Windows counts, or 0 when that is not known. Windows gives the number of a closed program to another one, so only both together name one."""
+    """When this program was started, as Windows counts, or 0 when that is not known or it has ended. Windows gives the number of a closed program to another one, so only both together name one."""
     handle, times = kernel32.OpenProcess(0x1000, False, pid), [ctypes.c_uint64() for _ in range(4)]   # it may only ask, not touch
+    result = wintypes.DWORD()
     if not handle:
         return 0
-    known = kernel32.GetProcessTimes(handle, *map(ctypes.byref, times))
+    known = kernel32.GetProcessTimes(handle, *map(ctypes.byref, times)) and kernel32.GetExitCodeProcess(handle, ctypes.byref(result)) and result.value == STILL_RUNNING   # it can be asked for a while after its end
     kernel32.CloseHandle(handle)
     return times[0].value if known else 0
 
@@ -102,6 +105,11 @@ def _process_of(window):
     pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
     return pid.value
+
+
+def front_program():
+    """The program whose window is in front."""
+    return _process_of(user32.GetForegroundWindow())
 
 
 def claude_window():

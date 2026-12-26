@@ -1,0 +1,401 @@
+"""The terminals of the app: which there are, what goes on in each, and all that the page can ask about them. A terminal itself lives in a program of its own (outside/keeper.py), so it goes on when the app is closed."""
+import base64
+import binascii
+import json
+import os
+import re
+import secrets
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from friday.logic import choices
+from friday.logic.channel import Refused
+from friday.outside import aim, changes, claude_settings, keeper, programs, state, window
+from friday.rules import shells
+from friday.rules.words import clean
+
+LIST = keeper.FOLDER / 'list.json'
+WALLS = state.HOME / 'wallpapers'   # <number>.jpg, <number>-small.jpg, and list.json with their names
+MOST, MOST_WALLS, MOST_FOLDERS = 12, 24, 30
+LARGEST_WALL, SMALL_WALL = 6_000_000, 100_000   # bytes
+LONGEST_TEXT, LONGEST_WAIT = 1_000_000, 15   # letters of one paste; seconds for one look
+LONGEST_NOTE, MOST_DROPPED = 2000, 20   # letters that the page writes for you into Claude's box; files at a time
+EVERY, SELDOM = 0.7, 3   # seconds between two looks at what goes on: with their page open, and with another one
+GONE = 'This terminal is not open any more.'
+
+
+# What is kept
+
+def _kept():
+    """{'terminals': [{id, name, folder, shell, ground, claude}], 'usual': what is behind a new one, 'folders': {folder: when it was used}}. Whatever cannot be right is left out."""
+    try:
+        saved = json.loads(state.patiently(LIST.read_text, encoding='utf-8'))
+        found = [{'id': str(one['id']), 'name': shells.name(one['name']), 'folder': shells.folder(one['folder']), 'shell': one['shell'] if one['shell'] in shells.PROGRAMS else 'powershell',
+                  'ground': shells.ground(one.get('ground')) or shells.USUAL_GROUND, 'claude': one.get('claude') is True} for one in saved['terminals'] if keeper.NUMBER.fullmatch(str(one['id']))]
+        return {'terminals': [one for one in found if one['folder']], 'usual': shells.ground(saved.get('usual')) or shells.USUAL_GROUND,
+                'folders': {folder: used for folder, used in saved.get('folders', {}).items() if shells.folder(folder) and type(used) in (int, float)}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {'terminals': [], 'usual': shells.USUAL_GROUND, 'folders': {}}
+
+
+def _save(kept):
+    state.before_change(LIST, dict)
+    state.write_atomic(LIST, json.dumps(kept, ensure_ascii=False, indent=1))
+
+
+def _program(shell):
+    """Its full path. Never by its name alone: a project could have a file with that name."""
+    if shell == 'bash':
+        git = changes.git()
+        found = Path(git).parents[1] / 'bin' / 'bash.exe' if git else None
+        if not (found and found.is_file()):
+            raise Refused('Git Bash is not on this computer. Choose another program in the terminal settings.')
+        return str(found)
+    return window.system_program('cmd.exe' if shell == 'cmd' else r'WindowsPowerShell\v1.0\powershell.exe')
+
+
+def recent():
+    """[[name, folder, when]]: where you worked with Claude Code, and where you opened a terminal, the newest first."""
+    now, passing = time.time(), tuple(os.path.normcase(folder) + os.sep for folder in (tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir())))   # Windows may name it in a short form (RUNNER~1), too
+    found = {}
+    for folder, used in [*claude_settings.projects(), *_kept()['folders'].items()]:
+        if (good := shells.folder(folder)) and not (os.path.normcase(good) + os.sep).startswith(passing):
+            key = os.path.normcase(good)
+            found[key] = max(found.get(key, (0, '')), (used, good))
+    lines = []
+    for used, folder in sorted(found.values(), reverse=True):
+        if len(lines) < MOST_FOLDERS and os.path.isdir(folder):
+            days = (time.mktime(time.localtime(now)[:3] + (0,) * 5 + (-1,)) - time.mktime(time.localtime(used)[:3] + (0,) * 5 + (-1,))) / 86400
+            lines.append([Path(folder).name or folder, folder, shells.when(round(days), time.strftime('%A', time.localtime(used)))])
+    return lines
+
+
+# What goes on
+
+class Terminals:
+    """All of them, for the app. One thing after the other: the page asks from many threads."""
+
+    def __init__(self):
+        self.lock, self.done, self.was_busy, self.now = threading.RLock(), {}, set(), []
+        self.seen, self.told = False, None   # whether their page is open; what the page knows
+
+    def _one(self, number):
+        return next((one for one in _kept()['terminals'] if one['id'] == number), None) or self._refuse(GONE)
+
+    @staticmethod
+    def _refuse(words):
+        raise Refused(words)
+
+    def _change(self, number, **what):
+        with self.lock:
+            kept = _kept()
+            for one in kept['terminals']:
+                if one['id'] == number:
+                    one.update(what)
+            _save(kept)
+
+    def look(self):
+        """[{id, name, folder, shell, ground, state: shell, claude or closed, alone, busy, asks, done}] at this moment."""
+        with self.lock:
+            kept = _kept()
+            programs = window.processes() if kept['terminals'] else {}
+            asking = {state.question_owner(mark) for mark in state.open_questions()} - {0}
+            found, changed = [], False
+            for one in kept['terminals']:
+                about = self._about(one, programs, asking)
+                if about is None:   # it ended by itself, such as with `exit`
+                    changed = True
+                    continue
+                if about['state'] != 'closed' and one['claude'] != (about['state'] == 'claude'):
+                    one['claude'], changed = about['state'] == 'claude', True
+                found.append(about)
+            if changed:
+                kept['terminals'] = [one for one in kept['terminals'] if any(one['id'] == about['id'] for about in found)]
+                _save(kept)
+            self.now = found
+            return found
+
+    def news(self):
+        """(the list, the terminal your spoken message goes to) for the page, or None when it knows that already."""
+        try:
+            aimed = state.AIMED.read_text(encoding='utf-8')
+        except OSError:
+            aimed = ''
+        now = self.look(), aimed
+        if now != self.told:
+            self.told = now
+            return now
+
+    def _about(self, one, programs, asking):
+        about = {'id': one['id'], 'name': one['name'], 'folder': one['folder'], 'shell': one['shell'], 'ground': one['ground'], 'state': 'closed', 'alone': False, 'busy': False, 'asks': False, 'done': ''}
+        if not keeper.alive(one['id']):
+            return about if (keeper.FOLDER / f'{one["id"]}.json').exists() else None
+        try:
+            facts = keeper.ask(one['id'], 'facts')
+        except OSError:
+            return {**about, 'state': 'shell'}
+        claude = shells.claude_in(programs, facts['pid'])
+        busy = bool(claude) and shells.working(facts['title'])
+        if busy:
+            self.done.pop(one['id'], None)
+        elif one['id'] in self.was_busy and claude:
+            self.done[one['id']] = time.strftime('%H:%M')
+        (self.was_busy.add if busy else self.was_busy.discard)(one['id'])
+        return {**about, 'folder': shells.folder(facts['place']) or one['folder'], 'state': 'claude' if claude else 'shell', 'alone': shells.alone(programs, facts['pid']), 'busy': busy, 'asks': claude in asking, 'done': self.done.get(one['id'], '') if claude else ''}
+
+    # Opening and ending
+
+    def _begin(self, number, shell, folder):
+        if not os.path.isdir(folder):
+            raise Refused('This folder is not there.')
+        command, environment = shells.starts(shell, _program(shell))
+        try:
+            keeper.begin(number, {'command': command, 'folder': folder, 'environment': {'COLORTERM': 'truecolor', 'TERM_PROGRAM': 'friday', **environment}, 'size': [100, 30]})
+        except OSError as problem:
+            state.log(f'a terminal did not start: {type(problem).__name__}')
+            raise Refused('The terminal did not start. The reason is in the log.') from None
+
+    def new(self, folder, name=''):
+        good = shells.folder(folder) or self._refuse('Give a folder on this computer, such as C:\\projects\\shop.')
+        with self.lock:
+            kept = _kept()
+            if len(kept['terminals']) >= MOST:
+                raise Refused(f'{MOST} terminals are open. End one of them first.')
+            number, shell = secrets.token_hex(6), state.load_config()['terminal_shell']
+            self._begin(number, shell, good)
+            one = {'id': number, 'name': shells.name(name or Path(good).name or good[:2], [other['name'] for other in kept['terminals']]), 'folder': good, 'shell': shell, 'ground': kept['usual'], 'claude': False}
+            kept['terminals'].append(one)
+            kept['folders'] = dict(sorted({**kept['folders'], good: time.time()}.items(), key=lambda used: -used[1])[:MOST_FOLDERS])
+            _save(kept)
+            return number
+
+    def again(self, number):
+        """Windows was shut down, and the terminal with it. It opens in the same folder; the command that goes on with the old conversation is written there, and you press Enter."""
+        one = self._one(number)
+        if keeper.alive(number):
+            return
+        self._begin(number, one['shell'], one['folder'])
+        if one['claude']:
+            until = time.monotonic() + 8
+            while not keeper.ask(number, 'facts')['place'] and time.monotonic() < until:   # the first prompt is there
+                time.sleep(0.05)
+            keeper.ask(number, 'type', text='claude --continue')
+
+    def end(self, number):
+        self._one(number)
+        with self.lock:
+            if keeper.alive(number):
+                keeper.ask(number, 'end')
+            else:
+                state.remove(keeper.FOLDER / f'{number}.json')
+            kept = _kept()
+            kept['terminals'] = [one for one in kept['terminals'] if one['id'] != number]
+            _save(kept)
+
+    def answer(self, number, choice):
+        """You clicked Yes or No. The question is over then, like after a key of yours, see `watch_questions` in listener.py."""
+        claude = aim.claude(number)
+        if not claude or not re.fullmatch('[1-9]', choice):
+            raise Refused('Claude does not ask here any more.')
+        keeper.ask(number, 'type', text=choice)
+        for mark in state.open_questions():
+            if state.question_owner(mark) == claude:
+                state.remove(mark)
+
+    def drop(self, number, paths):
+        """Files that you let fall on a terminal: their names are written there, and nothing happens before you press Enter."""
+        one = self._one(number)
+        inside = bool(aim.claude(number))
+        keeper.ask(number, 'type', text=''.join(shells.quoted(path, one['shell'], inside) for path in paths[:MOST_DROPPED] if os.path.isabs(path) and path.isprintable()))
+
+    def rename(self, number, name):
+        self._change(number, name=shells.name(name, [one['name'] for one in _kept()['terminals'] if one['id'] != number]))
+
+    # What is behind them
+
+    def ground(self, number, asked):
+        """`number` '' means all of them, and those that come."""
+        good = shells.ground(asked) or self._refuse('That is not possible.')
+        if number:
+            return self._change(number, ground=good)
+        with self.lock:
+            kept = _kept()
+            kept['usual'] = good
+            for one in kept['terminals']:
+                one['ground'] = good
+            _save(kept)
+
+    def forget_wall(self, number):
+        with self.lock:
+            kept = _kept()
+            for one in kept['terminals']:
+                if one['ground'].get('pic') == number:
+                    one['ground'] = shells.USUAL_GROUND
+            if kept['usual'].get('pic') == number:
+                kept['usual'] = shells.USUAL_GROUND
+            _save(kept)
+            known = _walls()
+            known.pop(number, None)
+            state.write_atomic(WALLS / 'list.json', json.dumps(known, ensure_ascii=False))
+            for file in (WALLS / f'{number}.jpg', WALLS / f'{number}-small.jpg'):
+                state.remove(file)
+
+
+def _walls():
+    try:
+        saved = json.loads((WALLS / 'list.json').read_text(encoding='utf-8'))
+        return {number: {'name': clean(about['name'], 40), 'light': min(1.0, max(0.0, float(about['light'])))} for number, about in saved.items() if re.fullmatch('[0-9a-f]{12}', number) and (WALLS / f'{number}.jpg').exists()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def _picture(written, largest):
+    """The bytes of a picture that the page made, or Refused. The page draws every picture anew, so nothing of the file you chose is left in it, such as the place where a photo was taken."""
+    try:
+        data = base64.b64decode(str(written)[:largest * 2], validate=True)
+    except (binascii.Error, ValueError):
+        data = b''
+    if len(data) > largest or not shells.jpeg(data):
+        raise Refused('This picture cannot be used.')
+    return data
+
+
+# What the page may ask for
+
+def answers(work):
+    """A page gets words in place of an error: {'problem': ...}."""
+    def asked(*details):
+        try:
+            return work(*details)
+        except Refused as problem:
+            return {'problem': str(problem)}
+        except OSError as error:
+            state.log(f'a terminal could not be used: {type(error).__name__}')
+            return {'problem': 'The terminal does not answer.'}
+    asked.__doc__ = work.__doc__
+    return asked
+
+
+class Asked:
+    """The part of the page with the terminals. It can type there, so it can do whatever you can: that is why nothing foreign may ever become a part of the page itself."""
+    _terminals = Terminals()
+
+    @answers
+    def terminals(self):
+        kept = _kept()
+        return {'list': self._terminals.look(), 'usual': kept['usual'], 'last': aim.shown().get('id', ''), 'walls': [{'id': number, **about} for number, about in _walls().items()]}
+
+    @answers
+    def terminal_folders(self):
+        return recent()
+
+    @answers
+    def terminal_new(self, folder, name=''):
+        number = self._terminals.new(str(folder)[:shells.LONGEST_PATH + 1], str(name)[:100])
+        return {'id': number, 'list': self._terminals.look()}
+
+    @answers
+    def terminal_again(self, number):
+        self._terminals.again(str(number))
+        return {'list': self._terminals.look()}
+
+    @answers
+    def terminal_end(self, number):
+        self._terminals.end(str(number))
+        return {'list': self._terminals.look()}
+
+    @answers
+    def terminal_name(self, number, name):
+        self._terminals.rename(str(number), str(name)[:100])
+        return {'list': self._terminals.look()}
+
+    @answers
+    def terminal_read(self, number, at, wait):
+        """What was written there after `at`; waits for news when there is none."""
+        if type(at) is not int or type(wait) not in (int, float):
+            raise Refused('That is not possible.')
+        return keeper.ask(str(number), 'read', at=max(0, at), wait=max(0, min(wait, LONGEST_WAIT)))
+
+    @answers
+    def terminal_type(self, number, text):
+        if not isinstance(text, str) or len(text) > LONGEST_TEXT:
+            raise Refused('That is too long for one time.')
+        keeper.ask(str(number), 'type', text=text)
+
+    @answers
+    def terminal_answer(self, number, choice):
+        self._terminals.answer(str(number), str(choice))
+
+    @answers
+    def terminal_say(self, number, text):
+        """The beginning of a message, into Claude's own box and nowhere else."""
+        if not aim.write(str(number), str(text)[:LONGEST_NOTE]):
+            raise Refused('Claude is not ready for a message here. Try again when its box is empty.')
+
+    @answers
+    def terminal_link(self, address):
+        if not programs.open_address(address):
+            raise Refused('This address cannot be opened from here.')
+
+    @answers
+    def terminal_button(self, wish):
+        """You clicked "Send now" or "Cancel" while you were speaking."""
+        if wish in ('send', 'cancel'):
+            state.write_atomic(state.BUTTON, wish)
+
+    @answers
+    def terminal_size(self, number, cols, rows):
+        if size := shells.size(cols, rows):
+            keeper.ask(str(number), 'size', cols=size[0], rows=size[1])
+
+    @answers
+    def terminal_changes(self, number):
+        """What changed in its project since the last commit."""
+        folder = next((one['folder'] for one in self._terminals.now if one['id'] == number), '') or self._terminals._one(str(number))['folder']
+        try:
+            return {'files': changes.since_last_commit(folder)}
+        except changes.NotKnown as reason:
+            return {'files': [], 'why': str(reason)}
+
+    @answers
+    def terminal_shown(self, number, page):
+        """Which terminal you see, so that your spoken words go where you look."""
+        good = str(number) if keeper.NUMBER.fullmatch(str(number)) else ''
+        self._terminals.seen = page is True
+        state.write_atomic(aim.SHOWN, json.dumps({'id': good, 'page': page is True, 'app': os.getpid()}))
+
+    @answers
+    def terminal_ground(self, number, ground):
+        self._terminals.ground(str(number), ground)
+
+    @answers
+    def terminal_usual(self):
+        choices.usual_terminal()
+
+    @answers
+    def wall(self, number, small=False):
+        """A picture as text that the page can show."""
+        if str(number) not in _walls():
+            raise Refused('This picture is not there any more.')
+        return {'data': base64.b64encode((WALLS / f'{number}{"-small" if small is True else ""}.jpg').read_bytes()).decode('ascii')}
+
+    @answers
+    def wall_add(self, name, light, picture, small):
+        known = _walls()
+        if len(known) >= MOST_WALLS:
+            raise Refused(f'There are {MOST_WALLS} pictures already. Remove one of them first.')
+        if type(light) not in (int, float) or not 0 <= light <= 1:
+            raise Refused('This picture cannot be used.')
+        large, little, number = _picture(picture, LARGEST_WALL), _picture(small, SMALL_WALL), secrets.token_hex(6)
+        WALLS.mkdir(parents=True, exist_ok=True)
+        (WALLS / f'{number}.jpg').write_bytes(large)
+        (WALLS / f'{number}-small.jpg').write_bytes(little)
+        state.write_atomic(WALLS / 'list.json', json.dumps({**known, number: {'name': clean(str(name), 40) or 'Your picture', 'light': light}}, ensure_ascii=False))
+        return {'id': number}
+
+    @answers
+    def wall_gone(self, number):
+        if re.fullmatch('[0-9a-f]{12}', str(number)):
+            self._terminals.forget_wall(str(number))
