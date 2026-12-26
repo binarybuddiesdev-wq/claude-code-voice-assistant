@@ -30,8 +30,8 @@ def name():
         known = len(wake.load_templates())
     except Exception as error:
         state.log(f'the check of the name failed: {error!r}')
-        return False, 'The recordings of my name are damaged. Teach me the name again on the Names page.'
-    return (True, f'I know it from {known} recordings of yours.') if known else (False, 'Teach me a name on the Names page.')
+        return False, 'The recordings of my name are damaged. Teach me the name again on the Listening page.'
+    return (True, f'I know it from {known} recordings of yours.') if known else (False, 'Teach me a name on the Listening page.')
 
 
 def your_voice():

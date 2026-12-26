@@ -1,13 +1,13 @@
 // The Terminal page. What a terminal writes and which ones there are comes from the program, see logic/terminals.py. Here it is drawn, and your keys go there.
 // This page can type into a terminal, so nothing foreign may become a part of it: names, titles and lines of files go through esc() or textContent only.
 const terms = (() => {
-  const IC = {split: '<rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M10 3.5v13"/>', close: '<path d="m5 5 10 10M15 5 5 15"/>', full: '<path d="M7.5 3H3v4.5M12.5 3H17v4.5M7.5 17H3v-4.5M12.5 17H17v-4.5"/>', small: '<path d="M3 7.5h4.5V3M17 7.5h-4.5V3M3 12.5h4.5V17M17 12.5h-4.5V17"/>', up: '<path d="m5 12 5-5 5 5"/>', down: '<path d="m5 8 5 5 5-5"/>'};
+  const IC = {plus: '<path d="M10 4v12M4 10h12"/>', split: '<rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M10 3.5v13"/>', close: '<path d="m5 5 10 10M15 5 5 15"/>', full: '<path d="M7.5 3H3v4.5M12.5 3H17v4.5M7.5 17H3v-4.5M12.5 17H17v-4.5"/>', small: '<path d="M3 7.5h4.5V3M17 7.5h-4.5V3M3 12.5h4.5V17M17 12.5h-4.5V17"/>', up: '<path d="m5 12 5-5 5 5"/>', down: '<path d="m5 8 5 5 5-5"/>'};
   const ic = (act, name, picture = act) => `<button class="ic" data-act="${act}" aria-label="${name}" title="${name}"><svg viewBox="0 0 20 20">${IC[picture]}</svg></button>`;
-  const SCROLL = 5000, LONG_WAIT = 15, body = document.body;
+  const SCROLL = 5000, LONG_WAIT = 15, MOST_LINES = 12, body = document.body;
   const here = () => tab == 'terminal', fill = (el, text) => { if (el.was != text) { el.was = text; el.innerHTML = text; return true; } };
   const pause = ms => new Promise(done => setTimeout(done, ms)), files = n => `${n} ${n == 1 ? 'file' : 'files'}`;
 
-  let all = [], panes = [], focus = 0, aimed = '', naming = null, loaded = false, usual = {kind: 'app', dark: 66}, told = '', felt = '', styled = '';
+  let all = [], panes = [], focus = 0, aimed = '', loaded = false, usual = {kind: 'app', dark: 66}, told = '', felt = '', styled = '';
   const now = () => panes[focus]?.t, screenIn = t => panes.find(p => p.screen && p.t == t);
   const tell = words => { const toast = $('#toast'); (sheets.walls || $('#sheet').open ? $('#sheet') : body).append(toast); void toast.offsetWidth; say(words); };
   const good = answer => { if (typeof answer == 'string' || answer?.problem) { tell(answer.problem ?? answer); return null; } return answer ?? {}; };
@@ -18,16 +18,24 @@ const terms = (() => {
     all = list.map(news => {
       const t = before.get(news.id) ?? {changes: [], why: '', stale: true}, mine = performance.now() - (t.mine ?? -1e4) < 2000, {ground, name} = t;
       if (t.busy && !news.busy) t.stale = true;
-      if (news.done && news.done != t.done) t.unseen = t != now();
       return Object.assign(t, news, mine ? {ground, name} : {});   // what you change at this moment is newer than the news
     });
     for (const p of panes.filter(p => !all.includes(p.t))) {
-      const next = all.find(t => !panes.some(q => q.t == t));
+      const free = t => all.includes(t) && !panes.some(q => q.t == t), next = p.t.near?.find(free) ?? all.find(free);   // the tab beside it comes first
       if (p.kind == 'diff' || !next || panes.some(q => q != p && q.screen)) drop(p); else put(p, next);
     }
     for (const p of panes) if (p.screen) wakeUp(p);
     if (!panes.length && all.length && here()) addPane(all[0]);
+    for (const t of all) if (t.asks && t.small && !screenIn(t)) glance(t).then(around.show);
   }
+  /** Reads what is on the screen of a terminal that you do not look at. */
+  async function glance(t) {
+    const s = t.screen ??= makeScreen(t);
+    if (s.running) { if (!s.on) s.on = s.brief = true; return pause(60); }   // it is being read already
+    s.on = s.brief = true;
+    await follow(t, s);
+  }
+  setInterval(() => { if (!document.hidden) for (const t of all) if (t.asks && t.small && !screenIn(t) && !question(t)) glance(t).then(around.show); }, 1500);   // the question is drawn a moment after its mark
   async function load() {
     const answer = good(await ask('terminals'));
     if (!answer?.list) return;
@@ -65,7 +73,7 @@ const terms = (() => {
     const {t, screen: s} = p, closed = t.state == 'closed';
     $('.asleep', p.el).hidden = !closed; s.el.hidden = closed;
     if (closed) { s.on = s.caught = false; if (s.at) { s.at = 0; s.T.reset(); } if (here() && !t.tried) { t.tried = true; again(t); } }
-    else { s.on = here(); if (s.on && !s.running) follow(t, s); fitted(p); }
+    else { s.on = here(); s.brief = false; if (s.on && !s.running) follow(t, s); fitted(p); }
   }
   const sleep = s => { s.on = false; };
   async function follow(t, s) {
@@ -81,10 +89,11 @@ const terms = (() => {
       }
       s.at = news.at;
       if (news.pieces.length) t.stale = true;
-      if (news.over) break;
+      if (news.over || s.brief && !news.pieces.length) break;
       if (!news.pieces.length && !s.caught) { s.caught = true; const p = screenIn(t); if (p) { fitted(p); resized(t, s); } }
     }
     s.running = false;
+    if (s.brief) s.on = s.brief = false;
   }
   function fitted(p) { if (here() && p.screen?.caught && p.el.offsetWidth && !p.screen.el.hidden) { p.screen.fit.fit(); rail(p); } }
   function resized(t, s) { clearTimeout(s.sized); s.sized = setTimeout(() => ask('terminal_size', t.id, s.T.cols, s.T.rows), 60); }   // not each step of a change
@@ -154,7 +163,7 @@ const terms = (() => {
   }
 
   // Panes: a terminal, or what changed in it
-  function put(p, t) { if (p.t == t && p.screen) return; if (p.screen) { sleep(p.screen); p.screen.el.remove(); unfind(p, true); } p.t = t; t.unseen = false; open(p); }
+  function put(p, t) { if (p.t == t && p.screen) return; if (p.screen) { sleep(p.screen); p.screen.el.remove(); unfind(p, true); } p.t = t; open(p); }
   function addPane(t, at = panes.length) {
     const p = {kind: 'term', el: document.createElement('div')};
     p.el.className = 'glass';
@@ -188,16 +197,29 @@ const terms = (() => {
   function heads() {
     panes.forEach((p, i) => {
       p.el.classList.toggle('on', i == focus && panes.length > 1);
-      const {t} = p, n = t.changes.length, big = body.classList.contains('full'), end = i == panes.length - 1 ? ic('full', big ? 'Leave full screen (F11)' : 'Full screen (F11)', big ? 'small' : 'full') : '';
-      if (p.kind == 'diff') return changed(p, end);
-      fill($('.top', p.el), `<b title="${esc(t.folder)}">${esc(t.name)}</b><span class="tools">${n ? `<button class="pill" data-act="diff" title="What changed (Alt+C)">${files(n)} changed</button>` : ''}${panes.length > 1 ? ic('close', 'Close this side. The terminal goes on') : ic('split', 'Two side by side (Alt+S)')}${end}</span>`);
+      const {t} = p, n = t.changes.length, top = $('.top', p.el);
+      if (p.kind == 'diff') return changed(p);
+      if (around.held || around.naming && $('.name', top)) return;
+      const at = $('.strip', top)?.scrollLeft ?? 0;
+      around.used(t);
+      if (!fill(top, `${around.strip(t)}<span class="tools">${n ? `<button class="pill" data-act="diff" title="What changed (Alt+C)">${files(n)} changed</button>` : ''}${panes.length > 1 ? ic('close', 'Close this side. The terminal goes on') : ic('split', 'Two side by side (Alt+S)')}</span>`)) return;
+      $('.strip', top).scrollLeft = at;
+      if (p.shown != t) { p.shown = t; $('.here', top)?.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
     });
-    $('#nothing').hidden = panes.length > 0 || !loaded;
+    nothing();
   }
-  function changed(p, end) {
+  let recent = null;   // where you worked last, for a page without a terminal
+  function nothing() {
+    const place = $('#nothing');
+    place.hidden = panes.length > 0 || !loaded;
+    if (place.hidden) { recent = null; return; }
+    if (!recent) { recent = []; ask('terminal_folders').then(found => { recent = list(found); nothing(); }); }
+    fill(place, `<h2>Open a project</h2><div>${recent.slice(0, 6).map(([name, folder, when]) => `<button data-act="opento" data-dir="${esc(folder)}">${around.badge(name)}<span><b>${esc(name)}</b><small>${esc(folder)}</small></span><time>${esc(when)}</time></button>`).join('')}</div><button class="b" data-act="browse">Choose another folder</button>`);
+  }
+  function changed(p) {
     const {t, el} = p, n = t.changes.length, count = sign => t.changes.reduce((sum, file) => sum + file.lines.filter(line => line[0] == sign).length, 0), y = $('.files', el)?.scrollTop;
     const line = (file, [sign, number, text]) => `<button class="l ${sign == '+' ? 'plus' : sign == '-' ? 'minus' : ''}" data-act="about" data-line="${esc(file)} line ${+number}" title="Say something about this line"><i>${+number}</i><i>${esc(sign)}</i><span>${esc(text)}</span></button>`;
-    const fresh = fill(el, `<div class="top"><b>What changed in ${esc(t.name)}</b><span class="tools">${ic('close', 'Close what changed')}${end}</span></div><p class="sum">${n ? `${files(n)}, <i class="plus">${count('+')} added</i>, <i class="minus">${count('-')} removed</i>, since the last commit` : esc(t.why || 'Nothing yet. As soon as a file changes, you see it here.')}</p><div class="files">${t.changes.map(({file, new: added, lines, more}) => `<details open data-file="${esc(file)}"><summary>${esc(file)}${added ? '<small>New</small>' : ''}</summary><div class="code">${lines.map(one => line(file, one)).join('') || '<p class="hint">No lines to show.</p>'}${more ? '<p class="hint">There are more lines in this file.</p>' : ''}</div></details>`).join('')}</div>${n ? '<p class="sum">Click a line to tell Claude something about it.</p>' : ''}`);
+    const fresh = fill(el, `<div class="top"><b>What changed in ${esc(t.name)}</b><span class="tools">${ic('close', 'Close what changed')}</span></div><p class="sum">${n ? `${files(n)}, <i class="plus">${count('+')} added</i>, <i class="minus">${count('-')} removed</i>, since the last commit` : esc(t.why || 'Nothing yet. As soon as a file changes, you see it here.')}</p><div class="files">${t.changes.map(({file, new: added, lines, more}) => `<details open data-file="${esc(file)}"><summary>${esc(file)}${added ? '<small>New</small>' : ''}</summary><div class="code">${lines.map(one => line(file, one)).join('') || '<p class="hint">No lines to show.</p>'}${more ? '<p class="hint">There are more lines in this file.</p>' : ''}</div></details>`).join('')}</div>${n ? '<p class="sum">Click a line to tell Claude something about it.</p>' : ''}`);
     if (!fresh) return;
     $$('details', el).forEach(one => { one.open = !folded.has(one.dataset.file); one.ontoggle = () => folded[one.open ? 'delete' : 'add'](one.dataset.file); });
     $('.files', el).scrollTop = y ?? 0;
@@ -207,38 +229,40 @@ const terms = (() => {
     t.looking = true; t.stale = false;
     const answer = await ask('terminal_changes', t.id);
     t.looking = false;
-    if (answer?.files) { t.changes = answer.files; t.why = answer.why ?? ''; heads(); }
+    if (answer?.files) { t.changes = answer.files; t.why = answer.why ?? ''; t.branch = ['main', 'master'].includes(answer.branch) ? '' : answer.branch ?? ''; heads(); around.show(); }
   }
   setInterval(() => { if (here() && !document.hidden) for (const t of new Set(panes.map(p => p.t))) if (t.stale && t.state != 'closed') look(t); }, 4000);
 
-  // Around it: the list, the line below, and the ring
-  const status = t => t.asks ? '<small class="ask">Asks you something</small>' : `<small>${t.state == 'closed' ? 'Closed' : t.state == 'shell' ? 'Terminal' : t.busy ? 'Claude is working' : t.done ? `Finished, ${esc(t.done)}` : 'Claude Code is ready'}</small>`;
-  function side() {
-    if (naming) return;
-    fill($('#list'), all.map((t, i) => `<div class="t ${t == now() ? 'on' : panes.some(p => p.t == t) ? 'also' : ''}"><button data-act="pick" data-t="${i}" ${t == now() ? 'aria-current="true"' : ''} title="${esc(t.folder)}&#10;Double-click to rename"><span class="ch ${t.asks ? 'wants' : t.busy ? 'busy' : t.unseen ? 'done' : ''}">${esc([...t.name][0]?.toUpperCase() ?? '')}</span><b>${esc(t.name)}</b>${status(t)}</button>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<button class="end" data-act="end" data-t="${i}" aria-label="End ${esc(t.name)}" title="End this terminal">×</button></div>`).join(''));
+  // Around it: the line below, and the ring
+  /** What stands above the title of a question, up to the line that Claude Code draws over it, and whether that is all of it. */
+  function above(rows, title) {
+    const top = rows.slice(0, title).findLastIndex(each => /^[\s╭│]*─{5}/.test(each)), found = rows.slice(top + 1, title).map(each => each.replace(/^[\s│]+|[\s│]+$/g, '')).filter(Boolean);
+    return {what: found.join('\n'), whole: top >= 0 && found.length > 0 && found.length <= MOST_LINES && !/\+\s?\d+ (more )?lines|ctrl\+\w to|…$/im.test(found.join('\n'))};
   }
-  /** The question of Claude Code on the screen: {title, yes, no}, the numbers of its answers, or null. */
+  /** The question of Claude Code on the screen: {title, what, whole, yes, no}, the last two are the numbers of its answers, or null. */
   function question(t) {
     const T = t?.screen?.T, found = {};
     if (!T || t.state != 'claude') return null;
     const b = T.buffer.active, rows = Array.from({length: T.rows}, (_, i) => b.getLine(b.baseY + i)?.translateToString(true) ?? '');
     rows.forEach((row_, i) => {
       const [, number, words] = row_.match(/^[\s│]*(?:[❯>]\s*)?([1-9])\. (.+?)[\s│]*$/) ?? [];
-      if (number == '1') Object.assign(found, {yes: /^Yes(, proceed)?$/i.test(words) ? number : '', no: '', title: rows.slice(0, i).reverse().find(each => /[^\s│─╭╮]/.test(each))?.replace(/^[\s│]+|[\s│]+$/g, '') ?? ''});
+      if (number == '1') Object.assign(found, {yes: /^Yes(, proceed)?$/i.test(words) ? number : '', no: '', ...titled(rows, rows.slice(0, i).findLastIndex(each => /[^\s│─╭╮]/.test(each)))});
       else if (number && /^No\b/.test(words)) found.no = number;
     });
     return found.yes && found.no ? found : null;
   }
+  const titled = (rows, at) => ({title: rows[at]?.replace(/^[\s│]+|[\s│]+$/g, '') ?? '', ...above(rows, Math.max(0, at))});
   const button = (does, words, main = '') => `<button class="b ${main}" data-act="${does}">${words}</button>`;
   function line() {   // [large, small, buttons]
     const t = now(), name = esc(t?.name), other = all.find(each => each.asks && each != t), called = esc(P.wake_phrase);
     if (mood == 'listening') { const to = all.find(each => each.id == aimed); return ['Listening to you…', to ? `It goes into ${esc(to.name)}` : 'It goes into another window', button('send', 'Send now', 'main') + button('cancel', 'Cancel')]; }
     if (mood == 'speaking') return [esc(said || MOODS.speaking[1]()), 'Here’s your answer', button('hush', 'Stop')];
-    if (!t) return ['No terminal is open', 'Press New terminal', ''];
+    if (!t) return ['No terminal is open', 'Choose a project, or press New terminal', ''];
     if (t.asks) {
       const asked = question(t), voice = P.voice_answers && P.knows_answers && mood != 'off' ? ', or answer by voice after the two tones' : '';
       return asked ? [esc(asked.title.slice(0, 160)) || 'Claude asks you something', `Claude asks in ${name}. Click, or press ${asked.yes} or ${asked.no}${voice}`, button('yes', 'Yes', 'main') + button('no', 'No')] : ['Claude asks you something', `Answer it in ${name}${voice}`, ''];
     }
+    if (around.named) return ['Your message is there', `It went into ${esc(around.by(around.named)?.name ?? 'another project')}, because you named it`, ''];
     if (other) return [`${esc(other.name)} asks you something`, 'Claude waits there for your answer', button('look', 'Look', 'main')];
     if (t.state == 'closed') return ['This terminal is closed', 'It opens in the folder where you were last', ''];
     if (t.busy) return ['Claude is working', `In ${name}. You can close this window, it goes on`, button('stop', 'Stop')];
@@ -262,9 +286,9 @@ const terms = (() => {
       const left = Math.min(...shown.map(r => r.left)), right = Math.max(...shown.map(r => r.right)), top = Math.min(...shown.map(r => r.top)), bottom = Math.max(...shown.map(r => r.bottom));
       return [left + (right - left) * (shown.length > 1 ? .5 : .66), (top + bottom) / 2, Math.min((bottom - top) * .74, (right - left) * .62)];
     }
-    if (body.classList.contains('slim')) return [66, innerHeight * .88, innerHeight * .085];
-    const above = $('#more').getBoundingClientRect(), below = $('#terminals aside p').getBoundingClientRect();
-    return below.y > above.bottom + 60 ? [158, (above.bottom + below.y) / 2 + 3, Math.min(innerHeight * .29, (below.y - above.bottom - 22) * .92)] : [158, innerHeight * .75, 40];
+    const room = $('#room').getBoundingClientRect(), slim = around.slim();
+    if (!room.width) return [158, innerHeight * .7, 40];
+    return [room.x + room.width / 2, room.y + room.height / 2, Math.max(slim ? 30 : 40, Math.min(innerHeight * (slim ? .085 : .29), (room.height - 14) * .9))];
   }
   function paper() {   // what is behind each terminal
     for (const p of panes.filter(p => p.screen)) {
@@ -278,10 +302,11 @@ const terms = (() => {
   }
   /** Shows everything as it is now. */
   function settle() {
-    if (!here()) return;
+    if (!here()) return around.show();
+    for (const {t} of panes) if (t.fresh && document.hasFocus()) { t.fresh = false; ask('terminal_seen', t.id); }
     const style = JSON.stringify(looks()), seen = `${now()?.id ?? ''} ${here()}`;
     if (style != styled && !sheets.sizing) { styled = style; restyle(); }
-    $('#panes').classList.toggle('two', panes.length > 1); paper(); heads(); side(); bar(); sheets.sync();
+    $('#panes').classList.toggle('two', panes.length > 1); paper(); heads(); around.show(); bar(); sheets.sync();
     if (seen != told) { told = seen; ask('terminal_shown', now()?.id ?? '', true); }
     if (shines() != felt) { felt = shines(); colour(); }
     wake();
@@ -291,10 +316,10 @@ const terms = (() => {
 
   // Doing something with them
   const keyboard = () => { if (here() && !sheets.open) panes[focus]?.screen?.T.focus(); };
+  addEventListener('focus', () => settle());   // what was finished behind another window, you see now
   function pick(t) {
     const changes = panes.find(p => p.kind == 'diff'), i = panes.findIndex(p => p.screen && p.t == t);
     if (i >= 0) focus = i; else if (!panes.length) addPane(t); else put(panes[focus], t);
-    t.unseen = false;
     if (changes && changes.t != t) { changes.t = t; t.stale = true; }
     settle(); keyboard();
   }
@@ -314,30 +339,36 @@ const terms = (() => {
   }
   async function again(t) { const answer = good(await ask('terminal_again', t.id)); if (answer?.list) { merge(answer.list); settle(); keyboard(); } }
   async function end(t) {
+    if (!t) return;
     if (P.terminal_warn && (t.busy || t.asks) && !t.sure) { t.sure = true; setTimeout(() => { t.sure = false; }, 4500); return tell(`Claude is still working in ${t.name}. Press × again to end it.`); }
-    const answer = good(await ask('terminal_end', t.id));
+    const tabs = around.tabsOf(t), i = tabs.indexOf(t), answer = good(await ask('terminal_end', t.id));
+    t.near = [...tabs.slice(i + 1), ...tabs.slice(0, i).reverse()];
     if (answer?.list) { t.screen?.T.dispose(); merge(answer.list); settle(); keyboard(); }
   }
-  function rename(t) {
-    if (body.classList.contains('slim')) fold();
-    const place = $('#list').children[all.indexOf(t)], field = Object.assign(document.createElement('input'), {type: 'text', value: t.name, maxLength: 24, className: 'name', ariaLabel: 'New name'});
-    if (!place) return;
-    naming = t; place.replaceChildren(field); field.focus(); field.select();
-    const done = async ok => {
-      if (naming != t) return;
-      naming = null; $('#list').was = '';
-      if (ok && field.value.trim()) { const answer = good(await ask('terminal_name', t.id, field.value.trim())); if (answer?.list) merge(answer.list); }
-      settle(); keyboard();
-    };
-    field.onblur = () => done(true); field.onkeydown = e => { e.stopPropagation(); if (e.key == 'Enter' && !e.isComposing) done(true); if (e.key == 'Escape') done(false); };
+  async function endAll(t) {
+    const tabs = around.tabsOf(t);
+    if (tabs.length < 2) return end(t);
+    if (!t.allSure) { t.allSure = true; setTimeout(() => { t.allSure = false; }, 4500); return tell(`This ends all ${tabs.length} terminals of ${t.name}. Press × again to do it.`); }
+    for (const each of tabs) { each.sure = true; await end(each); }
   }
-  function fold() { const slim = body.classList.toggle('slim'), b = $('#fold'); b.ariaExpanded = String(!slim); b.title = b.ariaLabel = slim ? 'Open the sidebar' : 'Fold the sidebar'; wake(); }
-  function full(on = !body.classList.contains('full')) { body.classList.toggle('full', on); ask('full_screen', on); settle(); keyboard(); }
+  const newTab = t => { beside = false; return openTo(t.home); };
+  function visit(t) { if (!here()) go('terminal'); pick(t); }
+  async function project(name) {   // where something was finished
+    const found = good(await ask('terminal_project', name));
+    if (!found) return;
+    if (!here()) go('terminal');
+    if (!loaded) await load();
+    const t = all.find(each => each.id == found.id);
+    if (t) pick(around.lastOf(t)); else if (found.folder) { beside = false; openTo(found.folder); }
+  }
+  function putBeside(t) { const second = panes.find((p, i) => i != focus); if (second) drop(second); if (panes.length) { addPane(t); focus = panes.length - 1; } settle(); if (!panes.length) pick(t); keyboard(); }
+  function whole_() { const b = $('#whole'), on = body.classList.contains('full'); b.title = b.ariaLabel = on ? 'Leave full screen (F11)' : 'Full screen (F11)'; b.innerHTML = `<svg viewBox="0 0 20 20">${IC[on ? 'small' : 'full']}</svg>`; }
+  function full(on = !body.classList.contains('full')) { body.classList.toggle('full', on); whole_(); ask('full_screen', on); settle(); keyboard(); }
   const bigger = by => set('size', by ? Math.max(10, Math.min(26, P.terminal_size + by)) : 14.5);
   async function answer(yes) {   // looked at again: the question may have gone since the button was drawn
     const t = now(), asked = question(t);
     if (!t.asks || !asked) return tell('Claude does not ask this any more.');
-    if (good(await ask('terminal_answer', t.id, yes ? asked.yes : asked.no))) { t.asks = false; settle(); keyboard(); }
+    if (good(await ask('terminal_answer', t.id, yes ? asked.yes : asked.no, false))) { t.asks = false; settle(); keyboard(); }
   }
   async function about(b) {
     const t = panes.find(p => p.el.contains(b)).t;
@@ -386,7 +417,7 @@ const terms = (() => {
   function unfind(p, silent = false) { p.marks?.forEach(mark => mark.dispose()); p.marks = []; p.find = null; $('.finder', p.el).hidden = true; if (!silent) { p.screen.T.scrollToBottom(); p.screen.T.focus(); } }
 
   // A right click: what one does with text and with this terminal
-  const MENU = [['copysel', 'Copy', 'Ctrl+C'], ['paste', 'Paste', 'Ctrl+V'], ['copyall', 'Copy everything', ''], ['find', 'Search', 'Ctrl+F'], ['rename', 'Rename', 'F2'], ['diff', 'What changed', 'Alt+C'], ['bg', 'Background', ''], ['set', 'Terminal settings', 'Ctrl+,']];
+  const MENU = [['copysel', 'Copy', 'Ctrl+C'], ['paste', 'Paste', 'Ctrl+V'], ['copyall', 'Copy everything', ''], ['find', 'Search', 'Ctrl+F'], ['rename', 'Rename', 'F2'], ['diff', 'What changed', 'Alt+C'], ['set', 'Terminal settings', 'Ctrl+,']];
   const noMenus = () => $$('.menu').forEach(menu => { menu.hidden = true; });
   function menu(p, x, y) {
     const m = $('.menu', p.el);
@@ -395,6 +426,9 @@ const terms = (() => {
   }
   const textOf = T => { const b = T.buffer.active, rows = []; for (let y = 0; y < b.length;) { const {to, text} = whole(T, y); rows.push(text.trimEnd()); y = to + 1; } return rows.join('\n').trimEnd(); };
 
+  const around = makeSidebar({
+    here, now, tell, good, fill, ic, IC, question, glance, merge, settle, pick, end, endAll, newTab, visit, beside: putBeside, diff: t => { if (now() != t) pick(t); diff(t); }, stop: t => type_(t, '\x1b'), keyboard: () => keyboard(), get all() { return all; }, get panes() { return panes; },
+  });
   const sheets = makeSheets({
     IC, tell, now, noMenus, paper, fonts, restyle, set, openTo, type: keyboard,
     peek(rows) { const T = now()?.screen?.T, b = T?.buffer.active; return b ? Array.from({length: Math.min(rows, b.length)}, (_, i) => b.getLine(b.viewportY + i)?.translateToString(true) ?? '').join('\n') : ''; },
@@ -403,8 +437,9 @@ const terms = (() => {
     allLike(ground) { usual = {...ground}; for (const t of all) { t.ground = {...ground}; t.mine = performance.now(); } },
   });
   const ACTS = {
-    ...sheets.acts, full: () => full(), split, fold: () => { fold(); keyboard(); }, find: (b, p) => search(p), close: (b, p) => { drop(p); settle(); keyboard(); }, diff: (b, p) => diff(p.t), latest: (b, p) => { p.screen.T.scrollToBottom(); keyboard(); }, about,
-    more: () => P.terminal_where == 'same' && now() ? (beside = false, openTo(now().folder)) : choose(), pick: (b, p, e) => e.detail == 2 ? rename(all[+b.dataset.t]) : pick(all[+b.dataset.t]), end: b => end(all[+b.dataset.t]), again: (b, p) => again(p.t), rename: (b, p) => rename(p.t),
+    ...sheets.acts, ...around.acts, full: () => full(), split, find: (b, p) => search(p), close: (b, p) => { drop(p); settle(); keyboard(); }, diff: (b, p) => diff(p.t), latest: (b, p) => { p.screen.T.scrollToBottom(); keyboard(); }, about,
+    more: () => P.terminal_where == 'same' && now() ? (beside = false, openTo(now().home)) : choose(), again: (b, p) => again(p.t), rename: (b, p) => around.rename(p.t), newtab: (b, p) => newTab(p.t), end: b => end(around.by(b.dataset.t)), endall: b => endAll(around.by(b.dataset.t)),
+    pick(b, p, e) { const t = around.by(b.dataset.t); if (!t) return; if (e.detail != 2) return pick(t); if (b.closest('.leaf')) around.renameTab(t); else if (b.closest('.t')) around.rename(t); },
     prev: (b, p) => jump(p, -1), next: (b, p) => jump(p, 1), unfind: (b, p) => unfind(p), copyall: (b, p) => { copy(textOf(p.screen.T)); tell('Everything is copied'); },
     copysel: (b, p) => { if (p.screen.T.hasSelection()) { copy(p.screen.T.getSelection()); tell('Copied'); } else tell('Select some text first'); keyboard(); },
     paste: (b, p) => navigator.clipboard.readText().then(text => { paste(p.t, text); keyboard(); }, () => tell('Press Ctrl+V to paste')),
@@ -423,20 +458,20 @@ const terms = (() => {
 
   // Keys of the page itself. Everything else goes into the terminal
   const alt = on => body.classList.toggle('alt', on);
-  const WITH_ALT = {n: () => ACTS.more(), s: () => now() && split(), c: () => now() && diff(now())};
+  const WITH_ALT = {t: () => now() ? newTab(now()) : ACTS.more(), n: () => ACTS.more(), s: () => now() && split(), c: () => now() && diff(now())};
   const WITH_CTRL = {',': () => ACTS.set(), f: () => search(panes[focus]), '+': () => bigger(1), '=': () => bigger(1), '-': () => bigger(-1), 0: () => bigger(0)};
   function mine(e) {   // what a key does here, or nothing
     const key = e.key.toLowerCase(), p = panes[focus];
     if (e.key == 'Escape' && $('.menu:not([hidden])')) return () => { noMenus(); keyboard(); };
     if (e.key == 'F11') return () => full();
-    if (e.key == 'F2' && p) return () => rename(p.t);
-    if (e.altKey && !e.ctrlKey) return WITH_ALT[key] ?? (/^[1-9]$/.test(key) && all[key - 1] && (() => pick(all[key - 1])));
+    if (e.key == 'F2' && p) return () => around.rename(p.t);
+    if (e.altKey && !e.ctrlKey) return WITH_ALT[key] ?? (/^[1-9]$/.test(key) && around.projects()[key - 1] && (() => pick(around.projects()[key - 1])));
     if (!e.ctrlKey || e.altKey || !p) return null;
     if (key == 'c' && !e.shiftKey && p.screen?.T.hasSelection()) return () => { copy(p.screen.T.getSelection()); p.screen.T.clearSelection(); tell('Copied'); };
     return WITH_CTRL[key];
   }
   addEventListener('keydown', e => {
-    if (!here() || sheets.open) return;
+    if (!here() || sheets.open || $('#jump').open) return;
     if (e.key == 'Alt') { alt(true); e.preventDefault(); return; }
     const does = mine(e);
     if (does) { e.preventDefault(); e.stopPropagation(); if (!e.repeat || e.ctrlKey) does(); }
@@ -444,9 +479,11 @@ const terms = (() => {
   }, true);
   addEventListener('keyup', e => { if (e.key == 'Alt') alt(false); }, true); addEventListener('blur', () => alt(false));
   document.addEventListener('contextmenu', e => {
-    const row_ = e.target.closest('.t'), p = panes.find(each => each.screen && each.el.contains(e.target));
-    if (row_ && !naming) { e.preventDefault(); pick(all[[...$('#list').children].indexOf(row_)]); noMenus(); return menu(panes[focus], 12, row_.getBoundingClientRect().y - panes[focus].el.getBoundingClientRect().y); }
-    if (!p || e.target.closest('input,.menu')) return;
+    const row_ = e.target.closest('.t,.a,.leaf'), p = panes.find(each => each.screen && each.el.contains(e.target));
+    around.menu.close();
+    if (e.target.closest('#rowmenu,#terminals aside,.strip') && !e.target.closest('input')) e.preventDefault();
+    if (row_ && here() && !around.naming) { noMenus(); return around.menu.open(row_); }
+    if (!p || e.target.closest('input,.menu,.top')) return;
     e.preventDefault(); noMenus(); focus = panes.indexOf(p); settle();
     const r = p.el.getBoundingClientRect(); menu(p, e.clientX - r.x, e.clientY - r.y);
   });
@@ -454,6 +491,7 @@ const terms = (() => {
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', async e => {
     e.preventDefault();
+    if (around.held) return void around.dropped(e);
     const dropped = [...e.dataTransfer?.files ?? []], p = panes.find(each => each.screen && each.el.contains(e.target));
     if (!dropped.length || !here()) return;
     if (sheets.walls) return void sheets.upload(dropped[0]);
@@ -468,13 +506,14 @@ const terms = (() => {
     grip.onpointerup = () => { grip.onpointermove = null; keyboard(); };
   });
 
+  whole_();
   return {
+    project, visit, full, projects: () => around.projects().map(t => ({t, name: t.name, hint: around.status(t)})), openTo, badge: around.badge, away: around.away,
     ring, wave, shines, settled: settle, load, acts: ACTS, paste, question,
-    begin() { styled = ''; }, news(list_, to) { aimed = to; if (loaded) { merge(list_); settle(); } },
+    begin() { styled = ''; }, news(list_, to, went = '') { aimed = to; around.aim(to, went); if (loaded) { merge(list_); settle(); } },
     async shown() {
-      if (!here()) { told = felt = ''; if (body.classList.contains('full')) full(false); all.forEach(t => t.screen && sleep(t.screen)); return void ask('terminal_shown', '', false); }
+      if (!here()) { told = felt = ''; around.menu.close(); around.noCard(); if (body.classList.contains('full')) full(false); all.forEach(t => t.screen && sleep(t.screen)); return void ask('terminal_shown', '', false); }
       await load(); panes.forEach(p => p.screen && wakeUp(p)); settle(); keyboard();
-      if (loaded && !all.length) choose();
     },
     get all() { return all; }, get panes() { return panes; }, get focus() { return focus; },
   };

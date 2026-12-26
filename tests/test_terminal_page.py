@@ -1,5 +1,6 @@
 """The Terminal page, in Node.js without a browser. It can type into a terminal, so a name or a line of a file that became a part of it could run something: that is tried here with everything it shows."""
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -13,13 +14,13 @@ from friday.logic import desk
 
 # What the page writes into itself is caught, and what it asks the program for is answered here.
 STAGE = BROWSER.replace('set: () => true', "set: (_, name, value) => { if (name == 'innerHTML') drawnHere.push(String(value)); return true; }") + '''
-const drawnHere = [], askedHere = [], Terminal = any, FitAddon = any, ResizeObserver = any, chrome = any, innerWidth = 1280, innerHeight = 800;
+const drawnHere = [], askedHere = [], localStorage = {getItem: () => null, setItem() {}}, Terminal = any, FitAddon = any, ResizeObserver = any, chrome = any, innerWidth = 1280, innerHeight = 800;
 const said_ = {terminals: () => ({list: LIST, usual: {kind: 'app', dark: 66}, walls: [{id: BAD, name: BAD, light: .5}], last: ''}), terminal_folders: () => [[BAD, BAD, BAD]], terminal_changes: () => ({files: [{file: BAD, new: true, lines: [[BAD, BAD, BAD], ['+', 2, BAD]], more: true}], why: BAD}), wall: () => ({data: BAD})};
 pywebview.api = new Proxy({}, {get: (_, what) => async (...details) => { askedHere.push([what, ...details]); return said_[what]?.(...details) ?? null; }});
 '''
 STAGE = STAGE.replace('const document = any', '''const standIn = own => new Proxy(function () {}, {get: (_, name) => name in own ? own[name] : any[name], set: (_, name, value) => { own[name] = value; if (name == 'innerHTML') drawnHere.push(String(value)); return true; }});
-const standIns = {'#where': standIn({value: ''}), '#chooser': standIn({hidden: true})}, document = standIn({querySelector: name => standIns[name] ?? any})''')   # these two are asked for what they hold
-ONE = {'id': 'aaaaaaaaaaaa', 'name': BAD, 'folder': BAD, 'shell': 'powershell', 'ground': {'kind': 'pic', 'pic': BAD, 'dark': 40}, 'state': 'claude', 'busy': False, 'asks': False, 'done': BAD}
+const standIns = {'#where': standIn({value: ''}), '#chooser': standIn({hidden: true}), '#jumpto': standIn({value: ''})}, folded = {yes: false}, document = standIn({querySelector: name => standIns[name] ?? any, body: standIn({classList: {contains: () => folded.yes, toggle() {}, add() {}, remove() {}}})})''')   # these are asked for what they hold
+ONE = {'id': 'aaaaaaaaaaaa', 'name': BAD, 'home': BAD, 'tab': BAD, 'pin': False, 'small': True, 'task': BAD, 'since': 5, 'fresh': True, 'result': BAD, 'folder': BAD, 'shell': 'powershell', 'ground': {'kind': 'pic', 'pic': BAD, 'dark': 40}, 'state': 'claude', 'busy': False, 'asks': False, 'done': BAD}
 SHOW = '''
 (async () => {
   tab = 'terminal'; mood = 'waiting';
@@ -27,6 +28,8 @@ SHOW = '''
   for (const news of [{}, {asks: true}, {busy: true}, {state: 'shell'}, {state: 'closed'}]) for (const each of Object.keys(MOODS)) { mood = each; said = BAD; terms.news([{...LIST[0], ...news}, {...LIST[1], asks: true}], LIST[1].id); terms.news([{...LIST[0], ...news}, LIST[1]], ''); }
   mood = 'waiting'; terms.news(LIST, '');
   terms.acts.diff(null, terms.panes[0]); await new Promise(done => setTimeout(done, 20)); terms.settled();
+  folded.yes = true; terms.news(LIST, LIST[0].id); folded.yes = false; terms.news(LIST, '');   // the narrow sidebar, too
+  jump.results(); terms.away();
   terms.acts.split(); terms.acts.bg(); terms.acts.set(); for (const i of [0, 1, 2, 3]) terms.acts.tab({dataset: {i}});
   await terms.acts.more(); await new Promise(done => setTimeout(done, 20));
   console.log(JSON.stringify(drawnHere)); process.exit(0);
@@ -42,6 +45,7 @@ const questionOn = (rows, state = 'claude') => terms.question({state, screen: {T
 console.log(JSON.stringify([
   questionOn(['Bash command', '', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. Yes, and don’t ask again for: npm *', '   3. No', '']), questionOn(['│ Do you want to make this edit? │', '│ > 1. Yes │', '│   2. No, and tell Claude what to do differently (esc) │']),
   questionOn(['Which one?', '❯ 1. Red', '  2. Blue', '  3. No colour']), questionOn(['1. Yes', 'and then nothing']), questionOn(['1. Yes', '2. No'], 'shell'), questionOn(['1. Yes', '2. No', 'Really?', '❯ 1. Delete all', '  2. Keep']), ...['and always allow it', 'for this session', 'for every project', 'I trust it'].map(words => questionOn(['Really?', `❯ 1. Yes, ${words}`, '  2. No'])).filter(Boolean),
+  questionOn(['────────', ' Bash command', '', '   npm test', '', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']), questionOn(['   the rest of a long command', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']),
 ])); process.exit(0);
 '''
 
@@ -50,7 +54,7 @@ console.log(JSON.stringify([
 class TheTerminalPage(unittest.TestCase):
     def run_there(self, script, change=lambda text: text):
         """`const` names must be there before the page's files, and the settings before it draws."""
-        page = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'walls.js', 'window.js', 'sheets.js', 'letters.js', 'terminal.js')))
+        page = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'walls.js', 'pages.js', 'window.js', 'sheets.js', 'letters.js', 'sidebar.js', 'terminal.js', 'jump.js')))
         ready = f'const BAD = {json.dumps(BAD)}, LIST = {json.dumps([ONE, {**ONE, "id": "bbbbbbbbbbbb", "ground": {"kind": "app", "dark": 66}}])};\n'
         stage = STAGE.replace('const any =', 'const drawnHere = [];\nconst any =', 1).replace('const drawnHere = [], askedHere', 'const askedHere')
         with tempfile.TemporaryDirectory() as folder:
@@ -67,15 +71,22 @@ class TheTerminalPage(unittest.TestCase):
     def test_nothing_foreign_becomes_a_part_of_it(self):
         made = self.run_there(SHOW)
         self.assertEqual(self.planted(made), [])
-        for part in ('What changed in', 'asks you something', 'It goes into', 'Terminal settings', 'Where should it open?', 'data-dir=', 'data-line=', 'class="tile"', 'Double-click to rename'):
+        for part in ('What changed in', 'asks you something', 'It goes into', 'Terminal settings', 'Where should it open?', 'data-dir=', 'data-line=', 'class="tile"', 'Double-click to rename', 'class="leaf', 'class="who"', 'role="option"', 'class="hears"', 'aria-current="true" aria-label="&lt;b id=planted&gt;'):
             self.assertTrue([text for text in made if part in text], f'{part}: not even drawn')
 
     def test_this_test_would_notice_it(self):
-        for good, bad in (('<b>${esc(t.name)}</b>', '<b>${t.name}</b>'), ('<span>${esc(text)}</span>', '<span>${text}</span>'), ('data-dir="${esc(folder)}"', 'data-dir="${folder}"'), ('data-line="${esc(file)}', 'data-line="${file}')):
+        for good, bad in (('<b>${esc(t.name)}</b>', '<b>${t.name}</b>'), ('<span>${esc(text)}</span>', '<span>${text}</span>'), ('data-dir="${esc(folder)}"', 'data-dir="${folder}"'), ('data-line="${esc(file)}', 'data-line="${file}'), ('<em>${esc(said_)}</em>', '<em>${said_}</em>'), ('title="${esc(label(each))}', 'title="${label(each)}'), ('<b>${esc(name)}</b>', '<b>${name}</b>')):
             def broken(text, good=good, bad=bad):
                 self.assertIn(good, text)
                 return text.replace(good, bad)
             self.assertTrue(self.planted(self.run_there(SHOW, broken)), good)
+
+    def test_no_foreign_word_stands_in_a_line_of_the_page_as_it_is(self):
+        """A line with a < in it goes into the page."""
+        for file in ('sidebar.js', 'terminal.js', 'jump.js', 'pages.js'):
+            lines = [line for line in (UI / file).read_text(encoding='utf-8').splitlines() if re.search(r'</?\w', line)]
+            self.assertTrue(lines)
+            self.assertEqual([line for line in lines if re.search(r'\$\{(?:t|each|one|asked|all\[0\])\.(?:name|task|result|title|what|folder|tab|home)\b', line)], [], file)
 
     def test_letters_take_as_many_places_as_the_program_counts(self):
         words = ['abc', 'పా', 'పాటలు', 'లో', 'క్క', 'చేస్తున్న', 'హమ్మయ్య', 'हिंदी', 'நல்லது', '📝', '👍🏽', '👨‍👩‍👧', 'é', 'e\u0301', '你好', '✳']
@@ -97,10 +108,12 @@ class TheTerminalPage(unittest.TestCase):
         self.assertEqual(claude, 'one\x1b\r[201~two')
 
     def test_yes_and_no_only_for_a_question_that_is_there(self):
-        asked, framed, other, half, shell, older, *more = self.run_there(QUESTION)
+        asked, framed, other, half, shell, older, *more, seen, cut = self.run_there(QUESTION)
         self.assertEqual((asked['yes'], asked['no'], asked['title']), ('1', '3', 'Do you want to proceed?'))
         self.assertEqual((framed['yes'], framed['no'], framed['title']), ('1', '2', 'Do you want to make this edit?'))
         self.assertEqual((other, half, shell, older, more), (None, None, None, None, []), 'and only a plain yes')
+        self.assertEqual((seen['whole'], seen['what'].split()), (True, ['Bash', 'command', 'npm', 'test']))
+        self.assertFalse(cut['whole'], 'its beginning is above the screen, so nobody can answer it from the list')
 
 
 if __name__ == '__main__':

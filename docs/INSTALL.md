@@ -121,7 +121,7 @@ Even locked, do not put the file in Git or a chat.
 
 ## Update
 
-The app's Help page, **Check for updates**, or `friday update`. That is all; more in [USAGE.md](USAGE.md#newer-versions).
+The app's App page (in the settings), **Check for updates**, or `friday update`. That is all; more in [USAGE.md](USAGE.md#newer-versions).
 
 **A copy that was made with Git:**
 

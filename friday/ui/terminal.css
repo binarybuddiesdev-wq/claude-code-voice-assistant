@@ -5,18 +5,6 @@
 body:not([data-tab=terminal]) #terminals{opacity:0;transform:translateX(60px);visibility:hidden;pointer-events:none;transition-delay:0s}
 #terminals aside{grid-row:1/3;display:flex;flex-direction:column;text-shadow:0 0 14px var(--deep)}
 #terminals aside h3{font:500 17px 'Funnel Display','Anek Telugu';margin:0 0 8px}
-#list{display:flex;flex-direction:column;gap:4px;overflow:auto;scrollbar-width:none;max-height:46%}
-.t{display:flex;align-items:center;border-radius:13px;transition:background .25s}
-.t:hover{background:#ffffff17}
-.t.on{background:#ffffff2b}
-.t>button:first-child{flex:1;text-align:left;padding:10px 4px 10px 14px}
-.t b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.t small{display:block;color:var(--soft);font-size:14px;line-height:1.3}
-.t .ask{color:#ffe0a8}
-.end{width:34px;height:34px;border-radius:9px;opacity:0;transition:opacity .2s;font-size:19px;line-height:1}
-.t:hover .end,.end:focus-visible{opacity:.85}
-.end:hover{background:#ffffff2b}
-#more{align-self:flex-start;margin-top:10px}
 #terminals aside p{margin-top:auto;color:var(--soft);font-size:14px;line-height:1.4}
 .glass{background:color-mix(in srgb,color-mix(in srgb,var(--deep),#000 42%),transparent 14%);backdrop-filter:blur(26px);border-radius:18px;box-shadow:inset 0 0 0 1px #ffffff2e,0 30px 80px -30px #000a;padding:16px 8px 12px 18px;overflow:hidden;transition:box-shadow .3s}
 .glass:focus-within,.glass.on{box-shadow:inset 0 0 0 1.5px #ffffff8c,0 30px 80px -30px #000a}
@@ -33,7 +21,7 @@ body:not([data-tab=terminal]) #terminals{opacity:0;transform:translateX(60px);vi
 @media(max-width:860px){#terminals{inset:84px 20px 20px;grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
 #terminals aside{grid-row:auto}
 #terminals aside p{display:none}
-#list{flex-direction:row}
+#list{flex-direction:row!important}
 }
 .term .xterm-viewport{overflow:hidden!important;scrollbar-width:none}
 #terminals{transition:opacity .5s .15s,transform .9s .1s cubic-bezier(.16,1,.3,1),grid-template-columns .5s cubic-bezier(.16,1,.3,1),inset .5s cubic-bezier(.16,1,.3,1),gap .5s}
@@ -44,34 +32,10 @@ body:not([data-tab=terminal]) #terminals{opacity:0;transform:translateX(60px);vi
 .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;opacity:.8;flex:none;transition:.2s}
 .ic:hover{opacity:1;background:#ffffff26}
 .ic svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.full #full .a{display:none}
 .glass{display:flex;flex-direction:column;padding:8px 10px 12px 18px}
 .glass .top{margin-bottom:6px}
-.glass .top b{font:500 15px 'Funnel Sans','Anek Telugu';color:var(--soft)}
+.changes .top b{font:500 15px 'Funnel Sans','Anek Telugu';color:var(--soft)}
 .term{height:auto;flex:1;min-height:0}
-#more i{display:none;font-style:normal;font-size:22px;line-height:1}
-.t .ch{display:none}
-/* the sidebar folded away: only the first letters and what each one does */
-@media(min-width:861px){.slim #terminals{grid-template-columns:52px minmax(0,1fr);gap:12px 20px}
-.slim #terminals aside .top h3,.slim #terminals aside p,.slim #more span,.slim .t b,.slim .t small,.slim .t .end{display:none}
-.slim #terminals aside .top{justify-content:center}
-.slim #fold svg{transform:scaleX(-1)}
-.slim .t>button:first-child{padding:0;height:46px;width:52px;text-align:center}
-.slim .t .ch{display:inline-block;position:relative;font:500 18px 'Funnel Display','Anek Telugu'}
-.slim .t .ch::after{content:'';position:absolute;top:-1px;right:-10px;width:8px;height:8px;border-radius:50%;background:transparent}
-.slim .t .ch.busy::after{background:#a9c0ff;animation:beat 1.2s infinite alternate}
-.slim .t .ch.wants::after{background:#ffd36b}
-.slim .t .ch.done::after{background:#8ff0bd}
-.slim #more{width:52px;padding:0;height:46px;align-self:center}
-.slim #more i{display:inline}
-}
-@keyframes beat{to{opacity:.3}}
-/* full screen: the terminal and the line that says what the assistant does, nothing else */
-.full header,.full #terminals aside{display:none}
-.full .glass .top{min-height:38px}
-.full #terminals{inset:0;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:0}
-.full .glass{border-radius:0;box-shadow:none;padding:8px 14px 8px 22px}
-.full #bar{padding:0 22px;min-height:58px}
 #panes{position:relative;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
 #panes.two{grid-template-columns:calc(var(--a,54%) - 7px) minmax(0,1fr);gap:14px}
 .glass{position:relative;min-height:0}
@@ -80,7 +44,6 @@ body:not([data-tab=terminal]) #terminals{opacity:0;transform:translateX(60px);vi
 #grip::after{content:'';position:absolute;inset:42% 6px;border-radius:2px;background:#ffffff80;transition:.2s}
 #grip:hover::after{inset:34% 5px;background:#fff}
 .two .glass:not(.on):not(.changes) .term{opacity:.72}
-.t.also{box-shadow:inset 0 0 0 1px #ffffff2e}
 [hidden]{display:none!important}
 .tools{display:flex;gap:2px;align-items:center}
 .glass .top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -100,10 +63,6 @@ body:not([data-tab=terminal]) #terminals{opacity:0;transform:translateX(60px);vi
 .menu .size{min-width:24px;text-align:center}
 .menu p{font-size:13.5px;line-height:1.4;color:var(--soft);padding:8px 10px 4px;border-top:1px solid var(--rule);margin-top:6px}
 kbd{font:inherit;font-size:13px;color:var(--soft)}
-.t kbd{display:none;padding:2px 8px;border-radius:7px;background:#fff;color:var(--deep);font-weight:500;margin-inline-end:10px}
-.alt .t kbd{display:block}
-.alt .t .end{display:none}
-.slim .t kbd{position:absolute;margin:0}
 .name{margin:9px 4px;background:#fff!important;color:var(--deep)}
 #chooser{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#0006;backdrop-filter:blur(6px)}
 .card{width:min(560px,90vw);padding:24px;border-radius:20px;background:color-mix(in srgb,var(--deep),#000 18%);box-shadow:inset 0 0 0 1px #ffffff33,0 40px 90px #000b;animation:up .4s cubic-bezier(.16,1,.3,1)}
@@ -134,8 +93,6 @@ summary small{margin-inline-start:9px;padding:2px 7px;border-radius:6px;backgrou
 .l.plus{background:#2fd68a2e}
 .l.minus{background:#ff5b5b2e}
 .l:hover{box-shadow:inset 0 0 0 100px #ffffff1a}
-.full #panes{gap:0}
-.full #panes.two .glass+.glass{border-left:1px solid var(--rule)}
 @media(max-width:860px){#panes.two{grid-template:calc(var(--a,54%) - 7px) minmax(0,1fr)/minmax(0,1fr)}
 #grip{inset:calc(var(--a,54%) - 7px) 0 auto;width:auto;height:14px;cursor:ns-resize}
 #grip::after,#grip:hover::after{inset:6px 42%}
@@ -169,15 +126,8 @@ summary small{margin-inline-start:9px;padding:2px 7px;border-radius:6px;backgrou
 /* the terminal that shows the app: a clear pane before the large ring, darker on the left, where the text is */
 .glass.app{backdrop-filter:none;background:linear-gradient(90deg,color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(80% - var(--dim,66%))),color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(100% - var(--dim,66%))) 75%)}
 .app .xterm{text-shadow:0 0 5px #000a,0 1px 2px #000c}
-.away #list{max-height:calc(100% - 170px)}
 .menu{left:12px;right:auto;top:12px;max-height:calc(100% - 24px)}
 #terminals aside .top h3{flex:1}
-.paper{display:none}
-.t:hover .paper,.t.on .paper,.paper:focus-visible{display:grid}
-.t.on .end{opacity:.85}
-.alt .paper{display:none!important}
-.slim #terminals aside .top{flex-direction:column-reverse}
-.slim .paper{display:none!important}
 /* ---- the windows in the middle ---- */
 #sheet{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100dvh - 32px);width:min(900px,calc(100vw - 32px));padding:0;border:0;color:#fff;border-radius:28px;overflow:hidden;outline:0;background:color-mix(in srgb,color-mix(in srgb,var(--deep),#000 35%),transparent 12%);backdrop-filter:blur(40px) saturate(1.3);box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff24,0 50px 120px -20px #000c;opacity:0;transform:translateY(22px) scale(.965);transition:opacity .28s,transform .5s cubic-bezier(.16,1,.3,1),overlay .3s allow-discrete,display .3s allow-discrete}
 #sheet[open]{display:flex;flex-direction:column;opacity:1;transform:none}
@@ -302,8 +252,8 @@ summary small{margin-inline-start:9px;padding:2px 7px;border-radius:6px;backgrou
 .p3 dl div:nth-last-child(-n+2),.p2 .yes:last-child{border-bottom:0}
 .cards .cur.underline{height:3px;width:.6em;margin-bottom:5px}
 /* what is said for a moment stands at the top here: below is the line that you type in */
-[data-tab=terminal] #toast{position:fixed;inset:26px auto auto 50%;translate:-50% -12px;z-index:7;max-width:min(560px,90vw);text-align:center;box-shadow:0 14px 40px #0007}[data-tab=terminal] #toast.on{translate:-50% 0}#sheet #toast{position:absolute!important;top:16px!important}
+#sheet #toast{position:absolute!important;top:16px!important}
 /* no terminal, or one that Windows closed */
-#nothing{align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px;--dim:66%}#nothing h2{font:300 34px/1.1 'Funnel Display','Anek Telugu';letter-spacing:-.025em}#nothing p,.asleep p{color:var(--soft);max-width:44ch}
+.asleep p{color:var(--soft);max-width:44ch}
 .asleep{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
 .term .scrollbar{display:none!important}details{content-visibility:auto;contain-intrinsic-size:auto 200px}#terminals .main,#chooser .main{background:#fff;color:var(--deep)}#terminals .main:hover{background:#ffffffd9}#folders{user-select:none}#terminals input,#chooser input{user-select:text;border:0}

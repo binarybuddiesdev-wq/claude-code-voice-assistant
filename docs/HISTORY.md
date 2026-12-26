@@ -114,6 +114,11 @@
     the way of pasting still believed of unknown programs. What the screen says is believed now only of Claude Code and Git Bash, and a Yes only of the exact words. A second look at those repairs found five weak places in them: junctions, a link half way along a path, a good look that counted for later ones, programs whose starter had ended, and letters that turn into other signs. Now Windows counts
     the programs of a terminal, and each step of a path is checked before it is touched. Then the first real use showed Telugu letters on top of each other: the console inside Windows and Claude Code count
     vowel signs differently, so letters were lost before they reached the page. Microsoft's newer console counts as Claude Code does. A code editor in the app is an idea for later.
+42. **Every Claude at a glance.** With several projects open nobody knew which Claude waited. The idea of a list by urgency came from herdr, a tool for terminals. 22 improvements were agreed on in a clickable design first, then all of them were built at once.
+    Tabs came last: one line for each project at the left, its terminals as tabs above, because a list of all terminals grew too long. The names of before became the names of the tabs.
+    A Yes from the list was the delicate part, because you do not look at that terminal. The page may not say itself that a question is harmless: the hook marks it, with the same rules as for a spoken yes, and takes the mark away as soon as a second question is open. The whole question has to be seen, and the screen is read once more before the key.
+    The line about finished work was first saved in the list of terminals; then "forget" would have missed it there. It is read anew from where it is deleted. The helpers that a Claude starts are left out, because nothing tells reliably which ones still work.
+    The eleven pages of settings had said everything at once. Now each thing has one line. A test compares the settings with what the pages show, so that none gets lost when they are moved again.
 
 ## Tried and dropped
 

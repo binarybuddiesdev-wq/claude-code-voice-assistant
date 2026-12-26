@@ -29,7 +29,7 @@ def _lines(now=None):
 
 
 def _known(text):
-    """The title of this kind of line on the History page, or None. The title is ours; the line itself goes nowhere."""
+    """The title of this kind of line in the History on the Help page, or None. The title is ours; the line itself goes nowhere."""
     return next((title for pattern, _, title, _ in events.EVENTS if re.match(pattern, text)), None)
 
 

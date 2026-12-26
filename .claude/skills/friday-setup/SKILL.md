@@ -24,4 +24,4 @@ Follow `docs/INSTALL.md` in order; "Setting it up on a new computer" in `CLAUDE.
 8. The user says the name, waits for the two tones, and speaks a full sentence. Only this shows that it works. Then `docs/FIRST-STEPS.md`: name, voice, what to try.
 
 If a step fails: `docs/TROUBLESHOOTING.md`, then the skill `friday-diagnose`. Never remove the hashes from `requirements.txt` to get past an error.
-Updating: the app's Help page or `friday update`; a copy made with Git goes on with Git, see "Update" in `docs/INSTALL.md`. Removing: `friday uninstall` disconnects it; the voice data in `%USERPROFILE%\.friday-voice` is the user's to delete.
+Updating: the app's App page or `friday update`; a copy made with Git goes on with Git, see "Update" in `docs/INSTALL.md`. Removing: `friday uninstall` disconnects it; the voice data in `%USERPROFILE%\.friday-voice` is the user's to delete.

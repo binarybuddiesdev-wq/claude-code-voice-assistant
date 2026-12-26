@@ -136,7 +136,7 @@ def check(as_json):
 def own_commands():
     """Only lists them. Claude can run `friday`, too, and whether it does cannot be told for certain, so only the window adds or removes one."""
     own = extras.part('own_commands') or not_there()
-    show('\n'.join(f'"{one}" means "{what}"' for one, what in own.commands().items()) or 'Nothing yet. Add one on the People page of the window (friday settings).')
+    show('\n'.join(f'"{one}" means "{what}"' for one, what in own.commands().items()) or 'Nothing yet. Add one on the Listening page of the window, under More (friday settings).')
 
 
 def report():
@@ -168,7 +168,7 @@ def parsed():
         'repeat': 'say the last reply again',
         'settings': 'open the window', 'protect': 'let nobody else change the program files', 'sarvam-key': 'save your key for the more natural Telugu voices',
         'names': 'every wake phrase you taught me', 'pause': 'ignore the wake phrase for now', 'resume': 'listen again', 'test': 'check the wake phrase, sends nothing',
-        'commands': 'list your own short commands; add them on the People page of the window',
+        'commands': 'list your own short commands; add them on the Listening page of the window, under More',
         'report': 'show what helps to find a fault, without anything private',
         'status': 'show state and recent messages', 'uninstall': 'disconnect from Claude Code',
     }.items():

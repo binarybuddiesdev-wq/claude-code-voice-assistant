@@ -19,7 +19,7 @@ The hook runs from this folder on every prompt. **While the assistant is on, a m
 
 | New | Places |
 |---|---|
-| Setting | `DEFAULTS` in `rules/settings.py`, there also `OPTIONS` or `LIMITS` for a choice or a number; `SWITCHES` or a function in `logic/choices.py`; its word in `ui/cli.py`, its page in `ui/window.js`; `docs/USAGE.md`. A switch: every place that has to stop when it is off, also in what `prompts.py` tells Claude |
+| Setting | `DEFAULTS` in `rules/settings.py`, there also `OPTIONS` or `LIMITS` for a choice or a number; `SWITCHES` or a function in `logic/choices.py`; its word in `ui/cli.py`, its page in `ui/pages.js` (rare ones under `rest`, longer words behind the question mark); `docs/USAGE.md`. A switch: every place that has to stop when it is off, also in what `prompts.py` tells Claude |
 | Command | `cli.py` leads to it. Teaching is in `teaching.py`, setup and care in `upkeep.py`: they say what they do with `channel.tell` and refuse with `Refused`, never with `print` or `sys.exit`. Then `docs/USAGE.md`, and `COMMANDS` in `rules/texts.py` if Claude should offer it |
 | Spoken command | `COMMANDS` in `languages.py` (only whole sentences), `obey` in `speaking.py`. May a friend say it? See `obey` in `prompts.py` |
 | Spoken sentence | Every language in `languages.py`; in `FIXED`, too, when it is always the same |
@@ -29,7 +29,7 @@ The hook runs from this folder on every prompt. **While the assistant is on, a m
 | A key or words for Claude Code | `self.press`, `self.write` and the others of `logic/aiming.py`, never `window` itself: the target can be a terminal of the app |
 | Something in the 3D glass | `ui/src/engine.js`, then build it ("`engine.js` is built" in `docs/HOW-IT-WORKS.md`). It gets a state, a place and a loudness from the page and decides nothing |
 | State of the assistant | `MOODS` in `outside/live.py`, `MOODS` in `ui/scene.js`, `STATES` in `ui/src/engine.js`, `SKY` in `ui/app.py`; a test compares them |
-| Question of the page | A method of `Asked` in `logic/desk.py`, in `logic/terminals.py` for the terminals, or in `ui/app.py` when it is about the window itself. Check every value: the page counts as untrusted. Escape with `esc()` in `window.js` |
+| Question of the page | A method of `Asked` in `logic/desk.py`, in `logic/terminals.py` for the terminals, or in `ui/app.py` when it is about the window itself. Check every value: the page counts as untrusted. Escape with `esc()`; the texts of the pages are in `pages.js` |
 | Kind of log line | No words the user said and no names of friends (`state.without_name`). Add it to `EVENTS` in `rules/events.py`, and to `docs/TROUBLESHOOTING.md` if it is a problem |
 | Something that adds to the talk with Claude (it knows, notes, learns or answers something) | A file of its own with `plug_...` functions, and its name in `EXTRAS`; the top of `extras.py` describes them. Never import such a part at the top of another file |
 | Limit or decision | `rules`. It gets what it has to know as values; reading that from a file is done by whoever asks |

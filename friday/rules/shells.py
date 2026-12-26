@@ -5,7 +5,7 @@ from pathlib import PureWindowsPath
 from friday.rules.words import clean
 
 PROGRAMS = 'powershell', 'cmd', 'bash'
-LONGEST_NAME, LONGEST_PATH = 24, 240
+LONGEST_NAME, LONGEST_PATH, LONGEST_TASK = 24, 240, 120
 KINDS = 'app', 'none', 'pic'   # what is behind a terminal: the ring, nothing, a picture
 USUAL_GROUND = {'kind': 'app', 'dark': 66}
 DARKEST, RING_DARK = 92, 35    # per cent; the text must stay readable before the ring, which cannot be measured like a picture
@@ -14,6 +14,9 @@ WIDEST, HIGHEST = 2560, 1600
 _NO_FOLDER = re.compile(r'[\x00-\x1f"<>|?*]|[\u2028\u2029\u202a-\u202e\u2066-\u2069]')
 _DEVICE = re.compile(r'(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?')
 _WORKING = re.compile('[\u25d0-\u25d3\u2800-\u28ff]')   # Claude Code begins the title with a turning circle while it works, and with a star when it is ready
+
+
+CLAUDE_SIGN = re.compile('[\u25d0-\u25d3\u2800-\u28ff\u2720-\u274b\u00b7*]\\s')   # and only a title that begins like this is one of Claude Code
 
 
 def folder(text):
@@ -77,6 +80,12 @@ def plain(path):
 
 def working(title):
     return bool(_WORKING.match(title))
+
+
+def task(title):
+    """What Claude Code works on, as it says itself in the title of its terminal, or ''."""
+    said = clean(re.sub('^[^\\w\\s]+\\s', '', title.strip()), LONGEST_TASK) if CLAUDE_SIGN.match(title) else ''
+    return '' if said.lower() in ('claude code', 'claude') else said
 
 
 def below(programs, pid, above):

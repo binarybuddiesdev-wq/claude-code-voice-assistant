@@ -243,7 +243,7 @@ def _speak_in(language, config):
 
 def _forget_talk(words, _config):
     text = clean(words, SHORT)
-    if len(text) > 2 and text.lower() != 'everything':   # all of it only with the command or on the People page
+    if len(text) > 2 and text.lower() != 'everything':   # all of it only with the command or on the Memory page
         extras.each('forget_talk', text)
 
 

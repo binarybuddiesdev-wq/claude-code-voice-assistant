@@ -247,12 +247,14 @@ def on_ask(data):
     from friday.rules import permission
     mark = state.session_file(state.ASKING, data)
     claude = window.claude_above(os.getppid())
-    state.mark_question(mark, 'asked', claude)
+    alone = state.new_question(mark, claude)
     question = permission.question_for(str(data.get('tool_name')), data.get('tool_input') or {}, str(data.get('cwd') or ''), disk)
+    if question and alone:
+        state.call_small(mark, claude)
     ready = all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no'))
     if not (question and ready and state.load_config()['voice_answers'] and turn_file(data).exists()):
         return
-    state.mark_question(mark, 'voice', claude)
+    state.mark_question(mark, 'voice', claude, 'small' if state.is_small(mark) else 'several')
     reply = state.ANSWERS / f'{time.time_ns()}'
     state.queue_speech(question=question, reply=reply.name)
     answer, until = None, time.monotonic() + ANSWER_SECONDS
@@ -263,7 +265,7 @@ def on_ask(data):
             state.remove(reply)
     if answer not in ('yes', 'no'):
         if mark.exists():
-            state.mark_question(mark, 'shown', claude)
+            state.mark_question(mark, 'shown', claude, 'small' if state.is_small(mark) else 'several')
             alert('needs_you', True)
         return
     state.remove(mark)
@@ -276,7 +278,9 @@ def on_shown(data):
     mark = state.session_file(state.ASKING, data)
     if state.question_kind(mark) == 'voice':
         return  # it is being asked aloud right now
-    state.mark_question(mark, 'shown', window.claude_above(os.getppid()))
+    claude = window.claude_above(os.getppid())
+    small = data.get('notification_type') == 'permission_prompt' and state.is_small(mark) and state.question_owner(mark) == claude   # on_ask looked at this one a moment ago
+    state.mark_question(mark, 'shown', claude, 'small' if small else '')
     alert('needs_you', turn_file(data).exists())
 
 

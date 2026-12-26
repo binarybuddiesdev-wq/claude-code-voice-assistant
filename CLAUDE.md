@@ -39,7 +39,7 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
   1. **Every `.md` file in the project:** read each one thoroughly against the change (`git ls-files "*.md"`), `README.md`, `CLAUDE.md`, `CHANGELOG.md` and all of `docs/` included, and update what is no longer true
      or missing. Do not only run the tests. The updated files go along in the same push.
   2. **Every skill in `.claude/skills`:** does it still say the right thing, and did this work teach something that belongs in it? Update it.
-  3. **The app:** does the change need something in it, such as a switch, a text, a line on the History page (`EVENTS` in `rules/events.py`) or the Help page? Change it.
+  3. **The app:** does the change need something in it, such as a switch, a text, a line in the History (`EVENTS` in `rules/events.py`) or the Help page? Change it.
      **Pictures only when this change made the app itself look different:** then take only those pages again (`tools\pictures.py help today`, with sample data). Otherwise do not run it, and open no window or browser.
 
   **Security review, strictly, for every commit and push of code:**
@@ -88,6 +88,6 @@ The steps for the common jobs are in `.claude/skills`; the rules below hold for 
 - When a rule stops you, change the code. An exception needs its reason beside it (`# noqa: S310  the address is fixed`). Never loosen a limit to get through, `LEAST` in `tools/run_tests.py` included.
 - Mocked tests cannot show that a microphone, a window or a key press really works. Say what you could not check.
 - `friday off` and `friday on` load a change. It interrupts the user, so tell them.
-- A new setting goes into `DEFAULTS` in `rules/settings.py`, `SWITCHES` or a function in `logic/choices.py`, its word in `ui/cli.py`, and the page in `ui/window.js`.
+- A new setting goes into `DEFAULTS` in `rules/settings.py`, `SWITCHES` or a function in `logic/choices.py`, its word in `ui/cli.py`, and the page in `ui/pages.js`.
 - Keep the guides in step with the code, and add a line to `docs/HISTORY.md` for a larger change. Tests check that every command, setting,
   program file and link is right in the guides.

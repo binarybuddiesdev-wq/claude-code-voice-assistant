@@ -10,34 +10,63 @@ import threading
 import time
 from pathlib import Path
 
-from friday.logic import choices
+from friday.logic import choices, extras
 from friday.logic.channel import Refused
 from friday.outside import aim, changes, claude_settings, keeper, programs, state, window
 from friday.rules import shells
+from friday.rules.private import project_name
 from friday.rules.words import clean
 
 LIST = keeper.FOLDER / 'list.json'
 WALLS = state.HOME / 'wallpapers'   # <number>.jpg, <number>-small.jpg, and list.json with their names
-MOST, MOST_WALLS, MOST_FOLDERS = 12, 24, 30
+MOST, MOST_WALLS, MOST_FOLDERS = 30, 24, 30
 LARGEST_WALL, SMALL_WALL = 6_000_000, 100_000   # bytes
 LONGEST_TEXT, LONGEST_WAIT = 1_000_000, 15   # letters of one paste; seconds for one look
 LONGEST_NOTE, MOST_DROPPED = 2000, 20   # letters that the page writes for you into Claude's box; files at a time
+SOON = 120   # seconds in which the spoken line of finished work must be there
 EVERY, SELDOM = 0.7, 3   # seconds between two looks at what goes on: with their page open, and with another one
+AWAY = 10   # seconds without a look: what ended meanwhile, ended at a time that nobody saw
+LIT = 8     # seconds in which a terminal shows that your message just went to it
+NO_NEWS = {'mood': '', 'since': 0, 'begun': 0, 'done': '', 'fresh': False}   # what goes on in one, as the app saw it last
 GONE = 'This terminal is not open any more.'
 
 
 # What is kept
 
 def _kept():
-    """{'terminals': [{id, name, folder, place: where you went in it, shell, ground, claude}], 'usual': what is behind a new one, 'folders': {folder: when it was used}}. Whatever cannot be right is left out."""
+    """{'terminals': [{id, name, folder, place: where you went in it, shell, ground, claude, tab: its own name, or '', pin: always at the top, and NO_NEWS}], 'usual': what is behind a new one, 'folders': {folder: when it was used}}. Whatever cannot be right is left out."""
     try:
         saved = json.loads(state.patiently(LIST.read_text, encoding='utf-8'))
         found = [{'id': str(one['id']), 'name': shells.name(one['name']), 'folder': shells.folder(one['folder']), 'place': shells.folder(one.get('place') or '') or shells.folder(one['folder']), 'shell': one['shell'] if one['shell'] in shells.PROGRAMS else 'powershell',
-                  'ground': shells.ground(one.get('ground')) or shells.USUAL_GROUND, 'claude': one.get('claude') is True} for one in saved['terminals'] if keeper.NUMBER.fullmatch(str(one['id']))]
-        return {'terminals': [one for one in found if one['folder']], 'usual': shells.ground(saved.get('usual')) or shells.USUAL_GROUND,
+                  'ground': shells.ground(one.get('ground')) or shells.USUAL_GROUND, 'claude': one.get('claude') is True, 'tab': _tab(one), 'pin': one.get('pin') is True, **_news(one)} for one in saved['terminals'] if keeper.NUMBER.fullmatch(str(one['id']))]
+        return {'terminals': _named([one for one in found if one['folder']]), 'usual': shells.ground(saved.get('usual')) or shells.USUAL_GROUND,
                 'folders': {folder: used for folder, used in saved.get('folders', {}).items() if shells.folder(folder) and type(used) in (int, float)}}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {'terminals': [], 'usual': shells.USUAL_GROUND, 'folders': {}}
+
+
+def _tab(one):
+    return shells.name(one['tab']) if one.get('tab') else '' if 'tab' in one else None   # None: from before there were tabs
+
+
+def _news(one):
+    found = {what: one.get(what, usual) if type(one.get(what, usual)) is type(usual) else usual for what, usual in NO_NEWS.items()}
+    return {**found, 'done': clean(found['done'], 40)}
+
+
+def _home(one):
+    return os.path.normcase(one['folder'])
+
+
+def _named(found):
+    """All terminals of one folder are the tabs of one project and have its name. Before there were tabs each had a name of its own: one that you chose is kept as the name of its tab."""
+    first = {}
+    for one in found:
+        project = first.setdefault(_home(one), one['name'])
+        if one['tab'] is None:
+            one['tab'] = '' if re.fullmatch(re.escape(project) + r'( \d+)?', one['name']) else one['name']
+        one['name'] = project
+    return found
 
 
 def _save(kept):
@@ -78,7 +107,7 @@ class Terminals:
     """All of them, for the app. One thing after the other: the page asks from many threads."""
 
     def __init__(self):
-        self.lock, self.done, self.was_busy, self.now = threading.RLock(), {}, set(), []
+        self.lock, self.now, self.claudes, self.looked = threading.RLock(), [], {}, float('-inf')
         self.seen, self.told = False, None   # whether their page is open; what the page knows
 
     def _one(self, number):
@@ -97,41 +126,80 @@ class Terminals:
             _save(kept)
 
     def look(self):
-        """[{id, name, folder, shell, ground, state: shell, claude or closed, alone, busy, asks, done}] at this moment."""
+        """[{id, name: of the project, home: its folder, tab, folder: where it is now, shell, ground, state: shell, claude or closed, alone, busy, asks, small: a click may answer it from afar, task, since, done, fresh: you have not seen that yet, result}]."""
         with self.lock:
             kept = _kept()
             programs = window.processes() if kept['terminals'] else {}
-            asking = {state.question_owner(mark) for mark in state.open_questions()} - {0}
-            found, changed = [], False
+            asking = {}
+            for mark in state.open_questions():
+                owner = state.question_owner(mark)
+                asking[owner] = state.is_small(mark) and owner not in asking
+            found, changed, before = [], False, json.dumps(kept)
+            away, self.looked = time.monotonic() - self.looked > AWAY, time.monotonic()
             for one in kept['terminals']:
                 about = self._about(one, programs, asking)
                 if about is None:   # it ended by itself, such as with `exit`
                     changed = True
                     continue
-                if about['state'] != 'closed' and one['claude'] != (about['state'] == 'claude'):
-                    one['claude'], changed = about['state'] == 'claude', True
-                if about['state'] != 'closed' and one['place'] != about['folder']:
-                    one['place'], changed = about['folder'], True
-                found.append(about)
-            if changed:
-                kept['terminals'] = [one for one in kept['terminals'] if any(one['id'] == about['id'] for about in found)]
+                if about['state'] != 'closed':
+                    one['claude'], one['place'] = about['state'] == 'claude', about['folder']
+                    self._follow(one, about, away)
+                found.append({**about, 'result': '', **{what: one[what] for what in ('since', 'done', 'fresh')}})
+            kept['terminals'] = [one for one in kept['terminals'] if any(one['id'] == about['id'] for about in found)]
+            self._results(kept['terminals'], found)
+            if changed or json.dumps(kept) != before:
                 _save(kept)
             self.now = found
             return found
 
     def news(self):
-        """(the list, the terminal your spoken message goes to) for the page, or None when it knows that already."""
+        """(the list, the terminal your spoken message goes to, the one that just got it because you named its project) for the page, or None when it knows that already."""
         try:
             aimed = state.AIMED.read_text(encoding='utf-8')
         except OSError:
             aimed = ''
-        now = self.look(), aimed
+        now = self.look(), aimed, self._just_named()
         if now != self.told:
             self.told = now
             return now
 
+    def _just_named(self):
+        try:
+            claude = int(state.NAMED.read_text(encoding='utf-8')) if time.time() - state.NAMED.stat().st_mtime < LIT else 0
+        except (OSError, ValueError):
+            return ''
+        return next((number for number, inside in self.claudes.items() if claude and inside == claude), '')
+
+    @staticmethod
+    def _follow(one, about, away):
+        """Notes when something else begins there. What ended while the app was closed, ended at a time that is not known."""
+        mood = 'shell' if about['state'] != 'claude' else 'wants' if about['asks'] else 'busy' if about['busy'] else 'idle'
+        if mood == one['mood']:
+            return
+        if mood == 'idle' and one['mood'] in ('busy', 'wants'):
+            one.update(done='while you were away' if away else time.strftime('%H:%M'), fresh=True)
+        elif mood == 'busy' and one['mood'] == 'wants':   # the same work goes on
+            pass
+        elif mood != 'wants' or one['mood'] != 'busy':
+            one.update(done='', fresh=False, begun=int(time.time()))
+        one.update(mood=mood, since=0 if away and one['mood'] else int(time.time()))
+
+    @staticmethod
+    def _results(kept, found):
+        """What came out, in the words that you heard. Only where one Claude alone can have said them. Read anew each time and never kept here, so that it is gone when you delete it there."""
+        if not any(one['done'] for one in kept):
+            return
+        said = [(f'{day} {line[:5]}', line[6:]) for day, lines in extras.ask('diary', 'finished', 'week', otherwise=[]) for line in lines]
+        projects = [project_name(one['folder']) for one in kept if one['claude']]
+        minute = lambda seconds: time.strftime('%Y-%m-%d %H:%M', time.localtime(seconds))
+        for one, about in zip(kept, found, strict=True):
+            name = project_name(one['folder'])
+            if one['done'] and projects.count(name) == 1:
+                begun, until = minute(one['begun']), minute(one['since'] + SOON if one['since'] else time.time())
+                about['result'] = next((clean(words[len(name) + 3:], shells.LONGEST_TASK) for at, words in reversed(said) if begun <= at <= until and words.startswith(f'[{name}] ')), '')
+
     def _about(self, one, programs, asking):
-        about = {'id': one['id'], 'name': one['name'], 'folder': one['place'], 'shell': one['shell'], 'ground': one['ground'], 'state': 'closed', 'alone': False, 'busy': False, 'asks': False, 'done': ''}
+        about = {'id': one['id'], 'name': one['name'], 'home': one['folder'], 'tab': one['tab'], 'pin': one['pin'], 'small': False, 'task': '', 'folder': one['place'], 'shell': one['shell'], 'ground': one['ground'], 'state': 'closed', 'alone': False, 'busy': False, 'asks': False}
         if not keeper.alive(one['id']):
             return about if (keeper.FOLDER / f'{one["id"]}.json').exists() else None
         try:
@@ -140,12 +208,9 @@ class Terminals:
             return {**about, 'state': 'shell'}
         claude = shells.claude_in(programs, facts['pid'])
         busy = bool(claude) and shells.working(facts['title'])
-        if busy:
-            self.done.pop(one['id'], None)
-        elif one['id'] in self.was_busy and claude:
-            self.done[one['id']] = time.strftime('%H:%M')
-        (self.was_busy.add if busy else self.was_busy.discard)(one['id'])
-        return {**about, 'folder': shells.folder(facts['place']) or one['place'], 'state': 'claude' if claude else 'shell', 'alone': shells.alone(programs, facts['pid'], facts.get('inside')), 'busy': busy, 'asks': claude in asking, 'done': self.done.get(one['id'], '') if claude else ''}
+        self.claudes[one['id']] = claude
+        return {**about, 'folder': shells.folder(facts['place']) or one['place'], 'state': 'claude' if claude else 'shell', 'alone': shells.alone(programs, facts['pid'], facts.get('inside')), 'busy': busy,
+                'asks': claude in asking, 'small': asking.get(claude, False), 'task': shells.task(facts['title']) if claude else ''}
 
     # Opening and ending
 
@@ -168,7 +233,7 @@ class Terminals:
                 raise Refused(f'{MOST} terminals are open. End one of them first.')
             number, shell = secrets.token_hex(6), state.load_config()['terminal_shell']
             self._begin(number, shell, good)
-            one = {'id': number, 'name': shells.name(name or Path(good).name or good[:2], [other['name'] for other in kept['terminals']]), 'folder': good, 'place': good, 'shell': shell, 'ground': kept['usual'], 'claude': False}
+            one = {'id': number, 'name': next((other['name'] for other in kept['terminals'] if _home(other) == os.path.normcase(good)), None) or shells.name(name or Path(good).name or good[:2], [other['name'] for other in kept['terminals']]), 'folder': good, 'place': good, 'shell': shell, 'ground': kept['usual'], 'claude': False, 'tab': '', 'pin': False, **NO_NEWS}
             kept['terminals'].append(one)
             kept['folders'] = dict(sorted({**kept['folders'], good: time.time()}.items(), key=lambda used: -used[1])[:MOST_FOLDERS])
             _save(kept)
@@ -194,18 +259,26 @@ class Terminals:
             else:
                 state.remove(keeper.FOLDER / f'{number}.json')
             kept = _kept()
-            kept['terminals'] = [one for one in kept['terminals'] if one['id'] != number]
+            at = next((place for place, one in enumerate(kept['terminals']) if one['id'] == number), None)
+            if at is not None:
+                gone = kept['terminals'][at]
+                if not any(_home(one) == _home(gone) for one in kept['terminals'][:at]) and (after := next((one for one in kept['terminals'][at + 1:] if _home(one) == _home(gone)), None)):
+                    kept['terminals'].remove(after)   # the next tab takes its place, so that the project stays where it is in the list
+                    kept['terminals'].insert(at, after)
+                kept['terminals'].remove(gone)
             _save(kept)
 
-    def answer(self, number, choice):
+    def answer(self, number, choice, from_afar=False):
         """You clicked Yes or No. The question is over then, like after a key of yours, see `watch_questions` in listener.py."""
         claude = aim.claude(number)
         if not claude or not re.fullmatch('[1-9]', choice):
             raise Refused('Claude does not ask here any more.')
+        marks = [mark for mark in state.open_questions() if state.question_owner(mark) == claude]
+        if from_afar and not (len(marks) == 1 and state.is_small(marks[0])):   # you may not have seen all of it
+            raise Refused('Open this terminal and read the question there first.')
         keeper.ask(number, 'type', text=choice)
-        for mark in state.open_questions():
-            if state.question_owner(mark) == claude:
-                state.remove(mark)
+        for mark in marks:
+            state.remove(mark)
 
     def drop(self, number, paths):
         """Files that you let fall on a terminal: their names are written there, and nothing happens before you press Enter."""
@@ -220,7 +293,46 @@ class Terminals:
         keeper.ask(number, 'type', text=''.join(written))
 
     def rename(self, number, name):
-        self._change(number, name=shells.name(name, [one['name'] for one in _kept()['terminals'] if one['id'] != number]))
+        """The project, with all its tabs."""
+        with self.lock:
+            kept, home = _kept(), _home(self._one(number))
+            good = shells.name(name, [one['name'] for one in kept['terminals'] if _home(one) != home])
+            for one in kept['terminals']:
+                if _home(one) == home:
+                    one['name'] = good
+            _save(kept)
+
+    def name_tab(self, number, name):
+        """Without a name it is called by what runs in it."""
+        home = _home(self._one(number))
+        self._change(number, tab=shells.name(name, [one['tab'] for one in _kept()['terminals'] if one['id'] != number and _home(one) == home]) if clean(name) else '')
+
+    def move_tab(self, number, beside, after):
+        """Next to another tab of the same project. The project keeps its place in the list."""
+        with self.lock:
+            kept = _kept()
+            home = _home(self._one(number))
+            places = [place for place, one in enumerate(kept['terminals']) if _home(one) == home]
+            tabs = [kept['terminals'][place] for place in places]
+            held, other = (next((one for one in tabs if one['id'] == wanted), None) for wanted in (number, beside))
+            if not other or other is held:
+                return
+            tabs.remove(held)
+            tabs.insert(tabs.index(other) + after, held)
+            for place, one in zip(places, tabs, strict=True):
+                kept['terminals'][place] = one
+            _save(kept)
+
+    def project(self, name):
+        """{'id'} of a terminal of this project, or {'folder'}, for a click on something that was finished there. Two projects can have the same name, so nothing is guessed."""
+        homes = {}
+        for folder in (*(one['folder'] for one in _kept()['terminals']), *(folder for _, folder, _ in recent())):
+            if project_name(folder) == name != '?':
+                homes.setdefault(os.path.normcase(folder), folder)
+        if len(homes) != 1:
+            raise Refused('That project is in several folders. Open it with New terminal.' if homes else 'I do not know where that project is. Open it with New terminal.')
+        home, folder = next(iter(homes.items()))
+        return next(({'id': one['id']} for one in _kept()['terminals'] if _home(one) == home), {'folder': folder})
 
     # What is behind them
 
@@ -321,6 +433,30 @@ class Asked:
         return {'list': self._terminals.look()}
 
     @answers
+    def terminal_tab(self, number, name):
+        self._terminals.name_tab(str(number), str(name)[:100])
+        return {'list': self._terminals.look()}
+
+    @answers
+    def terminal_move(self, number, beside, after):
+        self._terminals.move_tab(str(number), str(beside), after is True)
+        return {'list': self._terminals.look()}
+
+    @answers
+    def terminal_pin(self, number, on):
+        self._terminals._change(str(number), pin=on is True)
+        return {'list': self._terminals.look()}
+
+    @answers
+    def terminal_seen(self, number):
+        """You looked at what was finished there."""
+        self._terminals._change(str(number), fresh=False)
+
+    @answers
+    def terminal_project(self, name):
+        return self._terminals.project(str(name)[:100])
+
+    @answers
     def terminal_read(self, number, at, wait):
         """What was written there after `at`; waits for news when there is none."""
         if type(at) is not int or type(wait) not in (int, float):
@@ -334,8 +470,9 @@ class Asked:
         keeper.ask(str(number), 'type', text=text)
 
     @answers
-    def terminal_answer(self, number, choice):
-        self._terminals.answer(str(number), str(choice))
+    def terminal_answer(self, number, choice, from_afar=True):
+        """`from_afar`: not from the terminal itself, where you see all of it."""
+        self._terminals.answer(str(number), str(choice), from_afar is not False)
 
     @answers
     def terminal_say(self, number, text):
@@ -364,7 +501,7 @@ class Asked:
         """What changed in its project since the last commit."""
         folder = next((one['folder'] for one in self._terminals.now if one['id'] == number), '') or self._terminals._one(str(number))['folder']
         try:
-            return {'files': changes.since_last_commit(folder)}
+            return {'files': changes.since_last_commit(folder), 'branch': clean(changes.branch(folder), 40)}
         except changes.NotKnown as reason:
             return {'files': [], 'why': str(reason)}
 

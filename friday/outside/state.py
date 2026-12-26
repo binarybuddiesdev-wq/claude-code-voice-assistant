@@ -25,6 +25,7 @@ BUTTON = HOME / 'button'   # what you clicked in the app while you were speaking
 AIMED = HOME / 'aimed'   # the terminal of the app to which your message goes, or nothing when it is another window, see aiming.py
 HUSH = HOME / 'hush'   # the widget's stop button
 KEY_TAKEN = HOME / 'key-taken'   # another program has the key that should make the assistant listen, see talk_key.py
+NAMED = HOME / 'named'   # the Claude Code that just got a message because you named its project; its row in the app lights up
 HANDED = HOME / 'handed'   # one file per Claude session: what you said to it in another window, see projects.py
 NEAR, REFUSED, MINE = HOME / 'near.json', HOME / 'refused.json', HOME / 'that-was-me'   # when a call just failed, or a message was not sent because of its voice; which one you say was yours, see missed.py
 QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
@@ -220,9 +221,35 @@ def session_file(folder, data):
     return folder / (''.join(c for c in str(data.get('session_id', 'unknown')) if c.isalnum() or c in '-_') or 'unknown')
 
 
-def mark_question(mark, kind, claude):
-    """With the number of its Claude Code program, so that a question of a closed window can be forgotten."""
-    write_atomic(mark, f'{kind} {claude}')
+def mark_question(mark, kind, claude, sort=''):
+    """With the number of its Claude Code program, so that a question of a closed window can be forgotten. `sort`: 'small' when it is one that you could answer by voice, too."""
+    write_atomic(mark, f'{kind} {claude} {sort}'.strip())
+
+
+def new_question(mark, claude):
+    """Marks it, and says whether no other question of this conversation was open. Of two at the same time nobody knows which one is on the screen."""
+    with one_at_a_time():
+        alone = not mark.exists()
+        mark_question(mark, 'asked', claude, '' if alone else 'several')
+    return alone
+
+
+def call_small(mark, claude):
+    """The question that new_question marked can be answered with a click. Not when another one came since."""
+    with one_at_a_time():
+        if _question(mark) == ['asked', str(claude)]:
+            mark_question(mark, 'asked', claude, 'small')
+
+
+def _question(mark):
+    try:
+        return mark.read_text(encoding='utf-8').split()
+    except (OSError, ValueError):
+        return []
+
+
+def is_small(mark):
+    return _question(mark)[2:] == ['small']
 
 
 def question_kind(mark):

@@ -403,7 +403,7 @@ def clear_leftovers(by_itself=False):
     """What the last run left lying: marks, and questions that nobody will answer any more. But when you had paused it, and it starts again `by_itself` after a crash or when you sign in, the microphone stays closed."""
     if not by_itself or state.paused_by():
         state.remove(state.PAUSED)
-    for old in (state.STOP, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.BUTTON, state.AIMED, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
+    for old in (state.STOP, state.ON_IT, state.VOICE_TURN, state.VOICE_LOST, state.HUSH, state.BUTTON, state.AIMED, state.NAMED, state.SEND_NOW, state.NEAR, state.REFUSED, state.MINE, state.WHO_SAID, state.KEY_TAKEN):
         state.remove(old)
     for folder in (state.QUEUE, state.TURNS, state.TALKS, state.GIVEN, state.BUSY, state.ASKING, state.ANSWERS, state.HANDED):
         for old in folder.glob('*'):

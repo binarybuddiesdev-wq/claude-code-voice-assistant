@@ -1,6 +1,6 @@
 """Short commands that you made yourself: "ship it" = "run the tests, then show me the changes". Said or typed alone, Claude is told what you mean by it. Standard library only.
 
-Only the window adds or removes one, on its People page, and no `friday` command does: Claude reads pages and files, and an order that one of those could leave here would come back again and again. A command allows
+Only the window adds or removes one, on its Listening page, and no `friday` command does: Claude reads pages and files, and an order that one of those could leave here would come back again and again. A command allows
 nothing: whatever Claude Code asks before it does something, it still asks."""
 import json
 

@@ -11,7 +11,8 @@ const MOODS = {   // its name, the large words, and the colour behind them
   asking: ['Needs your answer', () => 'Yes, or no?', '#42260a'], paused: ['Paused', () => 'I’m paused', '#141c30'],
 };
 const answerHint = () => P.voice_answers && P.knows_answers ? 'Answer on the screen, or by voice after the two tones' : 'Answer on the screen';
-const calm = () => P?.movement == 'calm' || matchMedia('(prefers-reduced-motion:reduce)').matches;
+let strained = false;   // the computer is slow at this moment, see window.js
+const calm = () => strained || P?.movement == 'calm' || matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ask = (what, ...details) => pywebview.api[what](...details).catch(() => 'That did not work.');
 
 // The engine. Without it, on a computer that cannot draw it, the page is the same with a plain sky.

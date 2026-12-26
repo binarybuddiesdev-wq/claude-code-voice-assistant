@@ -144,8 +144,10 @@ def main():
     if not given:
         state.remove(mark)
         state.queue_speech(phrase='not_handed_over')
-    elif state.load_config()['speak_replies'] != 'never':
-        state.queue_speech(phrase='handed_over')
+    else:
+        state.write_atomic(state.NAMED, str(claude))
+        if state.load_config()['speak_replies'] != 'never':
+            state.queue_speech(phrase='handed_over')
     state.log('passed your message on to another project' if given else 'your message could not be passed on to the other project')
 
 

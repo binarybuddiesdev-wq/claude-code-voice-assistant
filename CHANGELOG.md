@@ -2,7 +2,26 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: terminals in the app
+## After 0.9 beta: every Claude at a glance
+
+**New**
+- **A list of your Claudes** beside the terminals: which one needs you, which has finished and with what, which works on what, and for how long. The most urgent stands at the top, or they stand by project. Pin one, and it stays at the top. The same list is on the Now page, with "While you were away: 1 finished, 1 needs you".
+- **Answer from the list.** Point at a Claude that asks: the whole question is there, with Yes and No. Only for the small questions that you could also answer by voice; for the others there is **Open**.
+- **Tabs for each project**, as in a browser: **+** or Alt+T for another terminal in the same project, pull them to another place, give them names, × or a middle click ends one. The sidebar has one line for each project.
+- **Go anywhere with Ctrl+K:** a few letters of a project, a page or a setting.
+- **A click on finished work** on the Today page opens its project.
+- **A search in what it remembers,** on the new Memory page beside People.
+
+**Better**
+- **Fewer pages, less to read.** The settings are in Listening, Speaking, Safety, App and Help. Each thing has one line, a **?** tells the rest, and rare switches stand under More. "That was me" is on the Today page now, the history on the Help page, your names on the Listening page, updates on the App page. Nothing you had chosen has changed.
+- **Full screen keeps the sidebar,** and folded away it still shows the sign of each Claude. The menus of the sidebar no longer cover the terminal.
+- When you name another project in a message, its line lights up, so you see where your words went.
+- A point beside "Terminal" says that a Claude waits for you while you are on another page.
+- On a computer that stays slow for a while the ring rests by itself.
+- With no terminal open, your last projects are there to click.
+- Up to 30 terminals instead of twelve.
+
+## After 0.9 beta: terminals in the app (`1cbe6ec`)
 
 **New**
 - **A Terminal page.** Real terminals inside the app: PowerShell, the Command Prompt or Git Bash. Type `claude`, and Claude Code opens there; you need not sign in again. Say the name, and your words go into the terminal that you see.

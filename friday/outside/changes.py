@@ -229,6 +229,15 @@ def _text_of(file):
     return '' if b'\0' in data[:8000] else data.decode('utf-8', 'replace')
 
 
+def branch(folder):
+    """The name of the branch, or '' when there is none or it is not known."""
+    try:
+        head = re.fullmatch(r'ref: refs/heads/([^\x00-\x1f\x7f]{1,200})', _text(_store(_local(folder))[1] / 'HEAD').rstrip('\n'))
+    except (OSError, NotKnown, ValueError):
+        return ''
+    return head[1] if head else ''
+
+
 def since_last_commit(folder):
     """[{file, new, lines, more}], see shells.changes. Raises NotKnown with the reason. Where looking takes long, the last answer is shown again for a while; Git itself never runs on the strength of an earlier look."""
     if not (program := git()):

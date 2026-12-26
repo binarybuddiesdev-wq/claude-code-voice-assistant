@@ -44,7 +44,7 @@ def picture():
 
 LEARNED = {   # see missed.that_was_me
     'learned': 'Thank you. I know that way of calling me now.', 'known': 'I know this one already. Call a little louder or closer.',
-    'too_different': 'It was too different from your recordings. Teach me the name again on the Names page.',
+    'too_different': 'It was too different from your recordings. Teach me the name again in the settings, under Listening.',
     'too_common': 'Ordinary talk sounds like that, too, so I did not learn it.', 'gone': 'That was too long ago.',
     'off': 'I am off, so I no longer have that sound.', 'failed': 'That did not work.',
 }

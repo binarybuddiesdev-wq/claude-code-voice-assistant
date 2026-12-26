@@ -14,30 +14,39 @@ from unittest import mock
 from test_friday import BLOCK   # noqa: F401  it gives every test an empty FRIDAY_HOME, before the assistant is loaded
 
 from friday.outside import live, state
-from friday.logic import desk
+from friday.logic import choices, desk
+from friday.rules import settings
 from friday.ui import app, cli
 
 UI = Path(__file__).resolve().parent.parent / 'friday' / 'ui'
+NOT_ON_A_PAGE = {'material', 'terminal_cursor', 'terminal_font', 'terminal_gap', 'terminal_shell', 'terminal_size', 'terminal_where'}   # the terminals have a window of their own, and the old looks are gone
 BAD = '<b id=planted>" onplanted="1" \'${1}`&'
 # Everything that a page asks its browser for gives itself back, so the files load as they are.
 BROWSER = '''const any = new Proxy(function () {}, {get: (_, name) => name == Symbol.toPrimitive ? () => 0 : name == Symbol.iterator ? [][Symbol.iterator] : name == 'length' ? 0 : any, set: () => true, apply: () => any, construct: () => any});
 const document = any, setInterval = () => 0, addEventListener = () => 0, matchMedia = () => ({matches: true}), getComputedStyle = () => any, pywebview = {api: any}; const window = {};
 '''
 ASK = '''
+globalThis.setTimeout = () => 0;   // nothing here waits
 P = PICTURE; log = [['2026-01-01', '10:00', 'sent', BAD, BAD]];
 Object.assign(page_, {reminders: {waiting: [[BAD, BAD, 'day', 5]], last: BAD}, finished: [['2026-01-01', [[BAD, BAD, BAD]]]], missed: [[5, BAD]], refused: [[6, BAD]], check: [[BAD, false, BAD]], report: BAD});
 const made = {};
-for (const each of ['waiting', 'off']) { mood = each; for (const name in PAGES) made[name + ' ' + each] = PAGES[name](); }
+for (const each of ['waiting', 'off']) { mood = each; for (const name in PAGES) page_.open.add(name) && (made[name + ' ' + each] = PAGES[name]()); }
 mood = 'off';
-for (const [name, update] of Object.entries({ready: {possible: true, version: BAD, news: [BAD], size: 5e6}, done: {possible: true, result: 'updated', version: BAD}, failed: {possible: true, result: 'failed', version: BAD}, git: {git: true}, none: {}})) { P.update = update; made['update ' + name] = PAGES.help(); }
+for (const [name, update] of Object.entries({ready: {possible: true, version: BAD, news: [BAD], size: 5e6}, done: {possible: true, result: 'updated', version: BAD}, failed: {possible: true, result: 'failed', version: BAD}, git: {git: true}, none: {}})) { P.update = update; made['update ' + name] = PAGES.app(); }
 P.talk_key = ''; made['key none'] = PAGES.listening(); P.talk_key = 'F9'; choosing = true; made['key choosing'] = PAGES.listening(); choosing = false; P.key_taken = true; made['key taken'] = PAGES.listening(); P.by_key = false; made['key off'] = PAGES.listening();
 made.keys = [{ctrlKey: 1, altKey: 1, keyCode: 84}, {keyCode: 120}, {shiftKey: 1, keyCode: 45}, {keyCode: 13}, {metaKey: 1, keyCode: 75}].map(keyName).join(' ');
-P.update = {}; busy = ['update', BAD]; made['update busy'] = PAGES.help(); busy = null;
+P.update = {}; busy = ['update', BAD]; made['update busy'] = PAGES.app(); busy = null;
 for (const kind of ['name', 'me']) { busy = [kind, BAD, {step: kind == 'me' ? 'voice' : 'name', phrase: BAD, good: 1, done: 5, of: 20}]; made['lesson ' + kind] = lesson(kind); }
 for (const each of Object.keys(MOODS)) { mood = each; made['first ' + each] = headline(); }
 busy = ['on', '']; made['first turning'] = headline(); busy = null;
 made.answers = ['', 'All tests pass. The page is ready.', 'Done! Look.', 'One short line.', 'long '.repeat(30), 'పని అయిపోయింది. ఇప్పుడు చూడండి.'].map(line => { said = line; return answer('otherwise'); });
 made.places = [PLACES, Object.keys(NAV)];
+page_.told.add('Private mode'); made.told = PAGES.safety(); page_.told.clear();
+page_.search = 'nowhere'; made['memory searched'] = PAGES.memory(); page_.search = '';
+P.widget = false; made['no widget'] = PAGES.app(); P.widget = true; made['a widget'] = PAGES.app();
+const slow = pace => { let now = 0; pressed.last = 0; while (now < 30000 && !strained) strain(now += pace); const was = strained; strained = false; Object.assign(pressed, {sum: 0, count: 0, slow: 0, minutes: 2}); return was; };
+made.strained = [16, 33, 60, 1500].map(slow);
+let far = 0; made.moment = (() => { for (let i = 0; i < 1000; i++) strain(far += 16); for (let i = 0; i < 100; i++) strain(far += 60); for (let i = 0; i < 1000; i++) strain(far += 16); return strained; })();
 console.log(JSON.stringify(made));
 '''
 
@@ -47,7 +56,7 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
     def made(self, change=lambda text: text):
         picture = {**desk.picture(), 'knows_you': True, 'quiet': True, 'also_called': [BAD], 'names': [BAD, 'b'], **dict.fromkeys(('wake_phrase', 'name', 'version', 'quiet_from', 'quiet_until'), BAD),
                    **{part: [BAD] for part in ('friends', 'style', 'facts')}, 'heard': [[BAD, BAD]], 'own_commands': [[BAD, BAD]], 'by_key': True, 'talk_key': BAD, 'key_suggested': BAD}
-        text = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'window.js')))
+        text = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'pages.js', 'window.js')))
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder, 'page.js')
             file.write_text(BROWSER + text + f'\nconst BAD = {json.dumps(BAD)};' + ASK.replace('PICTURE', json.dumps(picture)), encoding='utf-8')
@@ -57,11 +66,31 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
 
     def test_on_no_page(self):
         made = self.made()
-        self.assertEqual(sorted(name for name, text in made.items() if '<b id=planted' in text or '" onplanted="' in text), [])
-        for name in ('today', 'names', 'people', 'listening', 'history', 'general', 'help'):   # the words are really there, so the line above says something
+        markup = lambda name, text: text[2] if name.startswith('first ') else str(text)   # of the first page only the buttons: the rest goes through esc() and textContent
+        self.assertEqual(sorted(name for name, text in made.items() if '<b id=planted' in markup(name, text) or '" onplanted="' in markup(name, text)), [])
+        for name in ('today', 'people', 'memory', 'listening', 'app', 'help'):   # the words are really there, so the line above says something
             self.assertIn('&lt;b id=planted&gt;', made[f'{name} off'], name)
-        self.assertIn('Did I not send your message?', made['help waiting'])
-        self.assertNotIn('Did I not send your message?', made['help off'])   # then it has nothing any more
+        self.assertIn('Was that you?', made['today waiting'])
+        self.assertNotIn('Was that you?', made['today off'])   # then it has nothing any more
+
+    def test_no_switch_got_lost_when_the_pages_were_put_together(self):
+        made = self.made()
+        pages = ''.join(text for name, text in made.items() if isinstance(text, str))
+        shown = set(re.findall(r'data-(?:flip|set|slide|clock|choose)="(\w+)"', pages))
+        self.assertEqual({*choices.SWITCHES, *settings.OPTIONS, *settings.LIMITS} - shown, NOT_ON_A_PAGE)
+        self.assertNotIn('data-flip="on_top"', made['no widget'])
+        self.assertIn('data-flip="on_top"', made['a widget'])
+
+    def test_more_words_come_only_when_you_ask(self):
+        made = self.made()
+        self.assertNotIn('English words are less exact then', made['safety waiting'])
+        self.assertIn('English words are less exact then', made['told'])
+        self.assertIn('Nothing like that.', made['memory searched'])
+
+    def test_the_ring_rests_only_on_a_computer_that_stays_slow(self):
+        made = self.made()
+        self.assertEqual(made['strained'], [False, False, True, False], '60, 30 and 17 pictures in a second, and a window that was not drawn')
+        self.assertFalse(made['moment'], 'six slow seconds are not yet a slow computer')
 
     def test_the_first_page_says_what_it_can_do_in_each_state(self):
         made = self.made()
@@ -79,7 +108,7 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
         made = self.made()
         for name in ('ready', 'done', 'failed', 'busy'):
             self.assertIn('&lt;b id=planted&gt;', made[f'update {name}'], name)
-        self.assertEqual([name for name, text in made.items() if 'Update now' in text], ['update ready'])
+        self.assertEqual([name for name, text in made.items() if 'Update now' in str(text)], ['update ready'])
         self.assertIn('made with Git', made['update git'])
         self.assertNotIn('Check for updates', made['update git'] + made['update none'])
 

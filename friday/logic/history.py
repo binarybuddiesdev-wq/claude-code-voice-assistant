@@ -1,4 +1,4 @@
-"""What the History page shows: read from the log, which says what was done with each sound, but never the words."""
+"""What the History on the Help page shows: read from the log, which says what was done with each sound, but never the words."""
 import re
 import time
 from functools import lru_cache

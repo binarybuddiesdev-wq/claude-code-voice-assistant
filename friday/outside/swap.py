@@ -129,7 +129,7 @@ class Job:
         self.mark.unlink()
 
     def tell(self, result):
-        """For the app's Help page, see updating.known."""
+        """For the app's App page, see updating.known."""
         kept = self.home / 'update.json.swap'
         kept.write_text(json.dumps({'at': time.time(), 'result': result, 'version': self.version}), encoding='utf-8')
         patiently(os.replace, kept, self.home / 'update.json')

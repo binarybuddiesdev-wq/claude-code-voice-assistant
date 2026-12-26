@@ -669,7 +669,8 @@ class ThePage(unittest.TestCase):
         self.addCleanup(state.remove, terminals.LIST)
         state.write_atomic(terminals.LIST, json.dumps({'terminals': [{'id': '../../x', 'name': 'a', 'folder': 'C:\\', 'shell': 'cmd'}, {'id': '0123456789ab', 'name': 'a<b>\u202e', 'folder': 'C:\\', 'shell': 'calc.exe', 'ground': {'kind': 'pic', 'pic': '..', 'dark': 5}}, {'id': '0123456789ac', 'name': 'a', 'folder': '\\\\server\\x', 'shell': 'cmd'}, {'id': '0123456789ad', 'name': 'b', 'folder': 'C:\\', 'place': '\\\\server\\x', 'shell': 'cmd'}], 'folders': {'\\\\server\\x': 5}}))
         kept = terminals._kept()
-        self.assertEqual(kept['terminals'], [{'id': '0123456789ab', 'name': 'ab', 'folder': 'C:\\', 'place': 'C:\\', 'shell': 'powershell', 'ground': shells.USUAL_GROUND, 'claude': False}, {'id': '0123456789ad', 'name': 'b', 'folder': 'C:\\', 'place': 'C:\\', 'shell': 'cmd', 'ground': shells.USUAL_GROUND, 'claude': False}])
+        new = {'tab': '', 'pin': False, **terminals.NO_NEWS}
+        self.assertEqual(kept['terminals'], [{'id': '0123456789ab', 'name': 'ab', 'folder': 'C:\\', 'place': 'C:\\', 'shell': 'powershell', 'ground': shells.USUAL_GROUND, 'claude': False, **new}, {'id': '0123456789ad', 'name': 'ab', 'folder': 'C:\\', 'place': 'C:\\', 'shell': 'cmd', 'ground': shells.USUAL_GROUND, 'claude': False, **new, 'tab': 'b'}])
         self.assertEqual(kept['folders'], {})
         state.write_atomic(terminals.LIST, '{"terminals": [')
         self.assertEqual(terminals._kept()['terminals'], [])
@@ -716,14 +717,37 @@ class WhatThePageCanDo(unittest.TestCase):
             state.mark_question(state.ASKING / mark, 'shown', claude)
             self.addCleanup(state.remove, state.ASKING / mark)
         for choice in ('0', '12', 'y', '1\r', '', None):
-            self.assertIn('problem', self.all.terminal_answer(self.A, choice), choice)
+            self.assertIn('problem', self.all.terminal_answer(self.A, choice, False), choice)
         self.assertEqual(self.typed, [])
-        self.assertIsNone(self.all.terminal_answer(self.A, '1'))
+        self.assertIsNone(self.all.terminal_answer(self.A, '1', False))
         self.assertEqual(self.typed, [(self.A, 'type', {'text': '1'})])
         self.assertEqual([mark.name for mark in state.open_questions()], ['two'], 'the question of another window stays')
         aim.claude.return_value = 0
-        self.assertIn('problem', self.all.terminal_answer(self.A, '1'))
+        self.assertIn('problem', self.all.terminal_answer(self.A, '1', False))
         self.assertEqual(len(self.typed), 1)
+
+    def test_from_afar_only_a_small_question_that_is_alone(self):
+        one, two = state.ASKING / 'one', state.ASKING / 'two'
+        for mark in (one, two):
+            self.addCleanup(state.remove, mark)
+        self.assertTrue(state.new_question(one, 44))
+        for more in ((), (None,), ('no',), (True,), (0,)):
+            self.assertIn('problem', self.all.terminal_answer(self.A, '1', *more), 'nobody has called it small')
+        state.call_small(one, 45)
+        self.assertFalse(state.is_small(one), 'the question of another Claude')
+        state.call_small(one, 44)
+        self.assertTrue(state.is_small(one))
+        self.assertFalse(state.new_question(one, 44), 'a second one while the first is open')
+        state.call_small(one, 44)
+        self.assertFalse(state.is_small(one), 'nobody knows which one is on the screen')
+        state.mark_question(one, 'asked', 44, 'small')
+        state.mark_question(two, 'asked', 44, 'small')
+        self.assertIn('problem', self.all.terminal_answer(self.A, '1'), 'two of one Claude')
+        self.assertEqual(self.typed, [])
+        state.remove(two)
+        self.assertIsNone(self.all.terminal_answer(self.A, '1'))
+        self.assertEqual(self.typed, [(self.A, 'type', {'text': '1'})])
+        self.assertEqual(state.open_questions(), [])
 
     def test_files_that_you_let_fall_are_only_written(self):
         aim.claude.return_value = 0

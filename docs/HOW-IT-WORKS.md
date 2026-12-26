@@ -138,8 +138,8 @@ These hold, too:
 | `ui/` | What it does |
 |---|---|
 | `app.py` | The app window and the optional widget: opens them, passes on what the page asks, colours the title bar |
-| The page: `window.html`, `window.js`, `style.css`; the widget: `widget.html`, `widget.js` | The five places and every setting; the small window |
-| The Terminal page: `terminal.js`, `terminal.css`; `sheets.js`, `walls.js` | The terminals, their list and what changed; the windows for the background, the settings and a new terminal, and the pictures behind them |
+| The page: `window.html`, `window.js`, `pages.js`, `jump.js`, `style.css`; the widget: `widget.html`, `widget.js` | The five places: what a press does, the texts and settings of each page, and Ctrl+K, which finds all of them; the small window |
+| The Terminal page: `terminal.js`, `terminal.css`; `sidebar.js`, `sidebar.css`; `sheets.js`, `walls.js` | The terminals and what changed; projects, tabs and the list of Claudes, also the one on the first page; the windows for the background, the settings and a new terminal, and the pictures behind them |
 | `xterm.js`, `xterm-fit.js`, `xterm.css` | Draws a terminal; made by others, see below |
 | `letters.js` | How many places a letter takes there, and Indian scripts drawn as whole words |
 | `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is; without it the page works as well |
@@ -150,7 +150,7 @@ These hold, too:
 |---|---|
 | `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
 | `awake.py`, `prompts.py`, `telling.py` | The hook: is the assistant on at all; what happens with a prompt, an answer, a question; what Claude is told together with your message |
-| `desk.py`, `history.py`, `missed.py`, `checkup.py` | What a window can show and ask for; what the History page reads out of the log; calls and messages for "That was me"; `friday check` |
+| `desk.py`, `history.py`, `missed.py`, `checkup.py` | What a window can show and ask for; what the History reads out of the log; calls and messages for "That was me"; `friday check` |
 | `choices.py`, `teaching.py`, `upkeep.py`, `backup.py` | Changing a setting; names, voices, yes and no; setup, on, off, removal; everything personal in one locked file, and back |
 | `channel.py` | How a step tells what it does, without knowing who listens |
 | `group.py`, `answers.py`, `progress.py` | Several people in one message, while you still talk; your yes and no; short news during long work |

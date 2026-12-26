@@ -16,9 +16,9 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 
 | What happens | What to do |
 |---|---|
-| It does not wake up, and the log says `almost woke up` | Press "That was me" on the app's Help page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "<your name for it>" --again` |
+| It does not wake up, and the log says `almost woke up` | Press "That was me" on the app's Today page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "<your name for it>" --again` |
 | It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Nova" |
-| Your words appear while you speak but are not sent, and the log says `that was not a voice I know` | The assistant was not sure that it was you. It says so and listens again, or leaves your words in the box for your Enter. Speak a full sentence: one or two words are hard to recognise. Press **That was me** on the app's Help page within ten minutes, and it learns how you sounded. If it happens often, your voice or microphone sounds different now: `friday me` |
+| Your words appear while you speak but are not sent, and the log says `that was not a voice I know` | The assistant was not sure that it was you. It says so and listens again, or leaves your words in the box for your Enter. Speak a full sentence: one or two words are hard to recognise. Press **That was me** on the app's Today page within ten minutes, and it learns how you sounded. If it happens often, your voice or microphone sounds different now: `friday me` |
 | "Your words are in the box", and the log says `your words wait in the input box for your Enter` | It was not certain of your voice after your own call. Read them, then press Enter to send them, or call again |
 | Your key does nothing | `friday check` says whether another program has it: choose another one on the Listening page. It does nothing while the assistant is paused or off, and only a low tone while a question is open |
 | `the key to talk was held down` | Press it shortly and let it go: it begins when you let go |
@@ -70,6 +70,10 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | Telugu, Hindi or Tamil letters lie on top of each other in a terminal | It was opened with an older version, or the newer console could not be loaded (`friday/conpty`). End it with × and open a new one |
 | "Another program runs in this terminal, and this name could mean something else to it" | You let a file fall on a program that the app does not know, and its name has more than English letters, digits, spaces and `_ . -`. Type it there yourself |
 | No Yes and No buttons, although Claude asks | The question has other answers. Choose in the terminal itself |
+| Only **Open** beside a Claude that needs you | You can answer from the list only what you could also allow by voice, and only when the whole question fits on the screen of its terminal. Everything else you read and answer there |
+| "The question has changed. Read it once more." | Another question came in the same moment. Nothing was answered |
+| A Claude is missing in the list of agents | It shows those that run in the terminals of the app, not in other windows, and not the helpers that a Claude starts itself |
+| The ring stands still, and the App page says "Calmer now, because this computer is busy" | The computer was slow for a while. The ring moves again by itself after some minutes |
 | The ring makes the text hard to read | Background: make it darker, or choose Plain |
 
 ## Microphone
@@ -91,7 +95,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `DLL load failed` | Install "Microsoft Visual C++ Redistributable" (x64) from Microsoft and try again |
 | `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
 | `friday uninstall` says that it still runs in the background | Everything else is removed. Sign out of Windows once |
-| The assistant did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check General → Start with Windows |
+| The assistant did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check Settings → App → Start with Windows |
 | You said "turn off" and it stays on | Two words are often too short to recognise your voice. After a call in your own voice the assistant obeys them anyway, and the log says `not certain that it was you, but you called and said`. If you hear only a tone, it was not sure of the call either: call again, a little clearer. `friday off` and the button on the Now page always work |
 | "Turn off" by voice went to Claude as a message | Say only "turn off", nothing else, in your own voice. A friend's voice cannot do it, except right after your own call. The button on the Now page always works |
 | It cannot be turned on by voice | It cannot hear while it is off. Use the app or `friday on` |
