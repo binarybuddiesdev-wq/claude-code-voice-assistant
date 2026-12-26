@@ -70,7 +70,7 @@ def _one_path(text):
     names = re.split(r'[\\/]', path[3:] if rooted else path)
     while not rooted and names and names[0] in ('.', '..'):
         names.pop(0)
-    if len(path) > shells.LONGEST_PATH or not path.isprintable() or re.search('[":\ufffd]', path[2:] if rooted else path) or any(name.endswith(('.', ' ')) for name in names) or path != path.strip():
+    if len(path) > shells.LONGEST_PATH or not path.isprintable() or re.search('[":\ufffd]', path[2:] if rooted else path) or any(name.endswith(('.', ' ')) for name in names) or path != path.strip() or path[:1] in ('/', '\\'):
         raise NotKnown(ELSEWHERE)
     return path
 
@@ -111,31 +111,43 @@ def _stores(store, deep=0):
 
 def _nothing_leads_away(top, stores):
     """Git walks through the whole project, also through junctions, opens each project that lies inside of it, and goes where its .git points. So all of that is looked at before; in a Git folder itself no link is right."""
-    until, waiting, seen = time.monotonic() + PATIENCE, [(top, False), *((store, True) for store in stores)], set()
+    until, waiting, seen = time.monotonic() + PATIENCE, [(top, False, False), *((store, True, False) for store in stores)], set()
     while waiting:
         if time.monotonic() > until:
             raise TooMany('This project has too many folders to compare them here.')
-        folder, of_git = waiting.pop()
-        if (str(folder).lower(), of_git) in seen:
+        folder, of_git, behind = waiting.pop()
+        if (str(folder).lower(), of_git, behind) in seen:
             continue
-        seen.add((str(folder).lower(), of_git))
+        seen.add((str(folder).lower(), of_git, behind))
         try:
             inside = list(os.scandir(folder))
         except (PermissionError, FileNotFoundError):   # Git cannot open it either
             continue
         for one in inside:
-            waiting += _further(one, of_git)
+            waiting += _further(one, of_git, behind)
 
 
-def _further(one, of_git):
-    """[(folder, whether it belongs to Git)] that must be looked through because of this file or folder."""
+def _inner(mark, behind):
+    """The same as _leads_to for a project inside of this one. There Git goes on from the path as it is written, and `..` behind a link is another place then: so no link may be on the way, and behind a junction only a plain Git folder is right."""
+    found = _leads_to(mark) or ()
+    if behind and set(found) - {_local(mark)}:
+        raise NotKnown(ELSEWHERE)
+    if found and not mark.is_dir():
+        written = os.path.normpath(mark.parent / _one_path(_text(mark)[8:]))
+        if str(found[0]).lower() != written.lower():
+            raise NotKnown(ELSEWHERE)
+    return found
+
+
+def _further(one, of_git, behind):
+    """[(folder, whether it belongs to Git, whether it lies behind a junction)] that must be looked through because of this file or folder."""
     if of_git and (one.is_symlink() or one.is_junction()):
         raise NotKnown(ELSEWHERE)
     if one.name.lower() == '.git' and not of_git:
-        return [(store, True) for store in _leads_to(Path(one.path)) or ()]
+        return [(store, True, behind) for store in _inner(Path(one.path), behind)]
     if one.is_junction():
-        return [(_local(one.path), of_git)]
-    return [(one.path, of_git)] if one.is_dir(follow_symlinks=False) else []   # Git goes through no other link
+        return [(_local(one.path), of_git, True)]
+    return [(one.path, of_git, behind)] if one.is_dir(follow_symlinks=False) else []   # Git goes through no other link
 
 
 def _last_commit(own, shared):

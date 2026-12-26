@@ -184,6 +184,17 @@ class Differences(unittest.TestCase):
         (near / 'inner' / '.git').write_text('gitdir: //server/share')
         self.refused(folder)
         (near / 'inner' / '.git').unlink()
+        (near / 'x').mkdir()   # for Git `../x` begins at the junction, for a check that resolved it first in here
+        (near / 'inner' / '.git').write_text('gitdir: ../x')
+        self.refused(folder)
+        (near / 'inner' / '.git').unlink()
+        (folder / 'direct').mkdir()
+        (folder / 'direct' / '.git').write_text('gitdir: ../way/x')
+        self.refused(folder)
+        (folder / 'direct' / '.git').unlink()
+        subprocess.run([changes.git(), 'init', str(near / 'plain')], capture_output=True, check=True)
+        changes._last.clear()
+        changes.since_last_commit(str(folder))
         _winapi.CreateJunction(str(near / 'inner'), str(folder / '.git' / 'refs' / 'away'))
         self.refused(folder)
 
@@ -221,7 +232,7 @@ class Differences(unittest.TestCase):
                 name.write_text(start + good + end, encoding='utf-8', newline='')
                 changes._last.clear()
                 changes.since_last_commit(str(folder))
-            for odd in (f'{good}\u00a0', f'{good}\u2003', f' {good}', f'{good}\x85', f'{good}\u2028', f'{good} ', f'"{good}"', f'{good}/' + 'x/' * 600, f'{good}\ufffd', f'{good}\r//server/share', 'C:evil', 'C:', '"//server/share"/../../../x', f'{good}/link/../x', f'{good}/link./x', f'{good}/.. /x', f'{good}:x', '/../x', '//server/share', '//?/C:/x'):
+            for odd in (f'{good}\u00a0', f'{good}\u2003', f' {good}', f'{good}\x85', f'{good}\u2028', f'{good} ', f'"{good}"', f'{good}/' + 'x/' * 600, f'{good}\ufffd', f'{good}\r//server/share', 'C:evil', 'C:', '"//server/share"/../../../x', f'{good}/link/../x', f'{good}/link./x', f'{good}/.. /x', f'{good}:x', '/../x', '/x', '//server/share', '//?/C:/x'):
                 name.write_text(start + odd, encoding='utf-8', newline='')
                 self.refused(folder)
             name.unlink()
