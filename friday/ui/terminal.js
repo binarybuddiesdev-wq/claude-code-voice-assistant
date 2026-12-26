@@ -38,13 +38,13 @@ const terms = (() => {
 
   // A screen: one for each terminal you have looked at. It keeps what it knows while another one is shown, and goes on from there.
   const looks = () => ({fontSize: P.terminal_size, lineHeight: P.terminal_gap, fontFamily: fonts(), cursorStyle: P.terminal_cursor, cursorBlink: P.terminal_blink});
-  const fonts = () => `'${P.terminal_font}',Consolas,'Nirmala UI',monospace`;
+  const fonts = () => `'${P.terminal_font}',Indian,Consolas,'Nirmala UI',monospace`;
   const REPORT = /^\x1b(\[[?>=]?[\d;]*[cnRuy]|\]|P)/;   // what a terminal says about itself when a program asks: not again for old questions
   const NEW_LINE = '\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_';   // Shift and Enter, as Windows writes keys down: a new line in PowerShell without running it
   function makeScreen(t) {
-    const T = new Terminal({...looks(), allowTransparency: true, allowProposedApi: true, scrollback: SCROLL, theme: {background: '#00000000', foreground: '#ffffff', cursor: '#ffffff', selectionBackground: '#ffffff55'}, linkHandler: {activate: (_, address) => hidden(address)}});
+    const T = new Terminal({...looks(), allowTransparency: true, allowProposedApi: true, reflowCursorLine: true, scrollback: SCROLL, theme: {background: '#00000000', foreground: '#ffffff', cursor: '#ffffff', selectionBackground: '#ffffff55'}, linkHandler: {activate: (_, address) => hidden(address)}});
     const s = {T, el: document.createElement('div'), fit: new FitAddon.FitAddon(), at: 0, on: false, running: false, caught: false, out: ''};
-    s.el.className = 'term'; T.loadAddon(s.fit);
+    s.el.className = 'term'; T.loadAddon(s.fit); letters.begin(T);
     T.onData(data => { if (s.caught || !REPORT.test(data)) type_(t, data); });
     T.onKey(resting);
     T.onResize(() => { if (s.caught) resized(t, s); });
@@ -58,13 +58,13 @@ const terms = (() => {
   function open(p) {   // it can be measured only in its place
     const s = p.screen = p.t.screen ??= makeScreen(p.t);
     p.el.insertBefore(s.el, $('.rail', p.el));
-    if (!s.T.element) { s.T.open(s.el); s.T.textarea.addEventListener('focus', () => { const i = panes.findIndex(q => q.screen == s); if (i >= 0 && i != focus) { focus = i; settle(); } }); }
+    if (!s.T.element) { s.T.open(s.el); letters.opened(s.T); s.T.textarea.addEventListener('focus', () => { const i = panes.findIndex(q => q.screen == s); if (i >= 0 && i != focus) { focus = i; settle(); } }); }
     wakeUp(p);
   }
   function wakeUp(p) {   // reads on, or says that this terminal is closed
     const {t, screen: s} = p, closed = t.state == 'closed';
     $('.asleep', p.el).hidden = !closed; s.el.hidden = closed;
-    if (closed) { s.on = s.caught = false; if (s.at) { s.at = 0; s.T.reset(); } }
+    if (closed) { s.on = s.caught = false; if (s.at) { s.at = 0; s.T.reset(); } if (here() && !t.tried) { t.tried = true; again(t); } }
     else { s.on = here(); if (s.on && !s.running) follow(t, s); fitted(p); }
   }
   const sleep = s => { s.on = false; };
@@ -74,6 +74,7 @@ const terms = (() => {
       const news = await ask('terminal_read', t.id, s.at, s.caught ? LONG_WAIT : 0);
       if (!news?.pieces) { if (!s.on || !all.includes(t)) break; await pause(700); continue; }
       if (news.gone) s.T.reset();
+      letters.count(s.T, news.whole);
       for (const [cols, rows, data] of news.pieces) {
         if (!s.caught && (cols != s.T.cols || rows != s.T.rows)) s.T.resize(cols, rows);   // old lines are drawn as wide as they were
         await new Promise(done => s.T.write(Uint8Array.from(atob(data), c => c.charCodeAt(0)), done));
@@ -157,7 +158,7 @@ const terms = (() => {
   function addPane(t, at = panes.length) {
     const p = {kind: 'term', el: document.createElement('div')};
     p.el.className = 'glass';
-    p.el.innerHTML = `<div class="wall"></div><div class="top"></div><div class="finder" hidden></div><div class="asleep" hidden><p>This terminal closed when Windows was shut down.</p><button class="b main" data-act="again">Open it again</button></div><div class="rail"><i></i></div><button class="b latest" data-act="latest" hidden>Back to the newest</button><div class="menu" hidden></div>`;
+    p.el.innerHTML = `<div class="wall"></div><div class="top"></div><div class="finder" hidden></div><div class="asleep" hidden><p>This terminal could not be opened again. Is its folder still there?</p><button class="b main" data-act="again">Open it again</button></div><div class="rail"><i></i></div><button class="b latest" data-act="latest" hidden>Back to the newest</button><div class="menu" hidden></div>`;
     $('#panes').insertBefore(p.el, panes[at]?.el ?? null); panes.splice(at, 0, p); put(p, t);
     p.see = new ResizeObserver(() => { fitted(p); wake(); }); p.see.observe(p.el); return p;
   }
@@ -239,7 +240,7 @@ const terms = (() => {
       return asked ? [esc(asked.title.slice(0, 160)) || 'Claude asks you something', `Claude asks in ${name}. Click, or press ${asked.yes} or ${asked.no}${voice}`, button('yes', 'Yes', 'main') + button('no', 'No')] : ['Claude asks you something', `Answer it in ${name}${voice}`, ''];
     }
     if (other) return [`${esc(other.name)} asks you something`, 'Claude waits there for your answer', button('look', 'Look', 'main')];
-    if (t.state == 'closed') return ['This terminal is closed', 'It opens again in the same folder', ''];
+    if (t.state == 'closed') return ['This terminal is closed', 'It opens in the folder where you were last', ''];
     if (t.busy) return ['Claude is working', `In ${name}. You can close this window, it goes on`, button('stop', 'Stop')];
     if (mood == 'off') return ['I’m off', 'You can type here. Turn me on to talk', button('on', 'Turn on')];
     if (mood == 'paused') return ['I’m paused', 'The microphone is closed until you resume', button('resume', 'Resume')];

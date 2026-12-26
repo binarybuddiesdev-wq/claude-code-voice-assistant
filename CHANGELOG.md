@@ -6,7 +6,8 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 
 **New**
 - **A Terminal page.** Real terminals inside the app: PowerShell, the Command Prompt or Git Bash. Type `claude`, and Claude Code opens there; you need not sign in again. Say the name, and your words go into the terminal that you see.
-- **They go on when you close the app.** Open it again, and everything is still there. After Windows was shut down, a terminal opens again in its folder with one click; if Claude Code ran in it, `claude --continue` waits there for your Enter.
+- **They go on when you close the app.** Open it again, and everything is still there. After Windows was shut down, a terminal opens again by itself, in the folder where you were last; if Claude Code ran in it, `claude --continue` waits there for your Enter.
+- **Telugu, Hindi and Tamil** are drawn as whole words there, with Microsoft's newer console, the one of Windows Terminal.
 - **What changed:** beside a terminal you see each changed line of its project since the last commit. Click a line to tell Claude something about it.
 - **Two side by side,** full screen (F11), search (Ctrl+F), a sidebar that folds, names of your own, and Yes, No and Stop as buttons when Claude asks or works.
 - **Behind each terminal** the glass ring, nothing, one of three pictures, or a picture of your own, as dark as you like.

@@ -64,9 +64,10 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 |---|---|
 | "Voice works here as soon as Claude Code is running" | Type `claude` in that terminal. Without it your words would be commands, so nothing is written |
 | "The terminal did not start" | `friday status` shows the reason. Is the folder still there? For Git Bash, Git has to be on this computer |
-| "This terminal is closed" | Windows was shut down or its program ended. **Open it again** starts a new one in the same folder. What stood on the screen is gone; Claude Code's conversation is not: press Enter behind `claude --continue` |
+| "This terminal could not be opened again" | After Windows was shut down, a terminal opens by itself where you were last. This one did not: is the folder still there? **Open it again** tries once more. What stood on the screen before is gone; Claude Code's conversation is not: press Enter behind `claude --continue` |
 | "This would run 5 lines at once" | The Command Prompt, or a program in the terminal, runs each pasted line at once. Look at them, and paste again within six seconds if you want that |
 | "I have nothing to compare it with" under What changed | The project has no Git folder. "I cannot look into the Git folder": its commits, or a project inside it, lie on another computer that the app does not touch. "Too many folders": looking through them took over four seconds |
+| Telugu, Hindi or Tamil letters lie on top of each other in a terminal | It was opened with an older version, or the newer console could not be loaded (`friday/conpty`). End it with × and open a new one |
 | "Another program runs in this terminal, and this name could mean something else to it" | You let a file fall on a program that the app does not know, and its name has more than English letters, digits, spaces and `_ . -`. Type it there yourself |
 | No Yes and No buttons, although Claude asks | The question has other answers. Choose in the terminal itself |
 | The ring makes the text hard to read | Background: make it darker, or choose Plain |

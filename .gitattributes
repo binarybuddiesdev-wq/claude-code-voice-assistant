@@ -6,6 +6,8 @@ friday/ui/*.css text eol=lf
 friday/ui/*.html text eol=lf
 *.mp3 binary
 *.ico binary
+*.dll binary
+*.exe binary
 *.woff2 binary
 *.onnx binary
 *.npz binary

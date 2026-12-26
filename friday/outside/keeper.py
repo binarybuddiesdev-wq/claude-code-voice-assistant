@@ -88,6 +88,7 @@ class Keeper:
 
     def __init__(self, console, cols, rows):
         self.console, self.memory, self.news, self.over = console, Memory(cols, rows), threading.Condition(), False
+        self.unwanted = False   # you ended it
         self.reader = 0, 0.0   # how far the app has read, and until when that counts: an app that was closed must not slow the terminal down
 
     def listen(self):
@@ -120,7 +121,7 @@ class Keeper:
 
     def facts(self, **_):
         cols, rows = self.memory.sizes[-1][1:]
-        return {'pid': self.console.pid, 'inside': self.console.inside(), 'title': self.memory.title, 'place': self.memory.place, 'cols': cols, 'rows': rows}
+        return {'pid': self.console.pid, 'inside': self.console.inside(), 'whole': self.console.whole, 'title': self.memory.title, 'place': self.memory.place, 'cols': cols, 'rows': rows}
 
     def type(self, text='', **_):
         self.console.write(text.encode('utf-8', 'replace'))
@@ -134,6 +135,7 @@ class Keeper:
         return {}
 
     def end(self, **_):
+        self.unwanted = True
         threading.Thread(target=self.console.close, daemon=True).start()
         return {}
 
@@ -181,9 +183,11 @@ def keep(number):
             keeper.listen()
             time.sleep(1)   # until the app has read the last words
     finally:
+        shut = held.shut_from_outside() and not keeper.unwanted
         held.close()
         state.remove(door)
-        state.remove(FOLDER / f'{number}.json')   # it ended by itself. When the computer stops it stays, and the app offers to open the terminal again
+        if not shut:   # it ended by itself. When Windows shuts down it stays, and the app opens the terminal again
+            state.remove(FOLDER / f'{number}.json')
 
 
 # For the app and the listener

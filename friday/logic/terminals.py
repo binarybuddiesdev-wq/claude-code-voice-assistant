@@ -29,10 +29,10 @@ GONE = 'This terminal is not open any more.'
 # What is kept
 
 def _kept():
-    """{'terminals': [{id, name, folder, shell, ground, claude}], 'usual': what is behind a new one, 'folders': {folder: when it was used}}. Whatever cannot be right is left out."""
+    """{'terminals': [{id, name, folder, place: where you went in it, shell, ground, claude}], 'usual': what is behind a new one, 'folders': {folder: when it was used}}. Whatever cannot be right is left out."""
     try:
         saved = json.loads(state.patiently(LIST.read_text, encoding='utf-8'))
-        found = [{'id': str(one['id']), 'name': shells.name(one['name']), 'folder': shells.folder(one['folder']), 'shell': one['shell'] if one['shell'] in shells.PROGRAMS else 'powershell',
+        found = [{'id': str(one['id']), 'name': shells.name(one['name']), 'folder': shells.folder(one['folder']), 'place': shells.folder(one.get('place') or '') or shells.folder(one['folder']), 'shell': one['shell'] if one['shell'] in shells.PROGRAMS else 'powershell',
                   'ground': shells.ground(one.get('ground')) or shells.USUAL_GROUND, 'claude': one.get('claude') is True} for one in saved['terminals'] if keeper.NUMBER.fullmatch(str(one['id']))]
         return {'terminals': [one for one in found if one['folder']], 'usual': shells.ground(saved.get('usual')) or shells.USUAL_GROUND,
                 'folders': {folder: used for folder, used in saved.get('folders', {}).items() if shells.folder(folder) and type(used) in (int, float)}}
@@ -110,6 +110,8 @@ class Terminals:
                     continue
                 if about['state'] != 'closed' and one['claude'] != (about['state'] == 'claude'):
                     one['claude'], changed = about['state'] == 'claude', True
+                if about['state'] != 'closed' and one['place'] != about['folder']:
+                    one['place'], changed = about['folder'], True
                 found.append(about)
             if changed:
                 kept['terminals'] = [one for one in kept['terminals'] if any(one['id'] == about['id'] for about in found)]
@@ -129,7 +131,7 @@ class Terminals:
             return now
 
     def _about(self, one, programs, asking):
-        about = {'id': one['id'], 'name': one['name'], 'folder': one['folder'], 'shell': one['shell'], 'ground': one['ground'], 'state': 'closed', 'alone': False, 'busy': False, 'asks': False, 'done': ''}
+        about = {'id': one['id'], 'name': one['name'], 'folder': one['place'], 'shell': one['shell'], 'ground': one['ground'], 'state': 'closed', 'alone': False, 'busy': False, 'asks': False, 'done': ''}
         if not keeper.alive(one['id']):
             return about if (keeper.FOLDER / f'{one["id"]}.json').exists() else None
         try:
@@ -143,7 +145,7 @@ class Terminals:
         elif one['id'] in self.was_busy and claude:
             self.done[one['id']] = time.strftime('%H:%M')
         (self.was_busy.add if busy else self.was_busy.discard)(one['id'])
-        return {**about, 'folder': shells.folder(facts['place']) or one['folder'], 'state': 'claude' if claude else 'shell', 'alone': shells.alone(programs, facts['pid'], facts.get('inside')), 'busy': busy, 'asks': claude in asking, 'done': self.done.get(one['id'], '') if claude else ''}
+        return {**about, 'folder': shells.folder(facts['place']) or one['place'], 'state': 'claude' if claude else 'shell', 'alone': shells.alone(programs, facts['pid'], facts.get('inside')), 'busy': busy, 'asks': claude in asking, 'done': self.done.get(one['id'], '') if claude else ''}
 
     # Opening and ending
 
@@ -165,18 +167,18 @@ class Terminals:
                 raise Refused(f'{MOST} terminals are open. End one of them first.')
             number, shell = secrets.token_hex(6), state.load_config()['terminal_shell']
             self._begin(number, shell, good)
-            one = {'id': number, 'name': shells.name(name or Path(good).name or good[:2], [other['name'] for other in kept['terminals']]), 'folder': good, 'shell': shell, 'ground': kept['usual'], 'claude': False}
+            one = {'id': number, 'name': shells.name(name or Path(good).name or good[:2], [other['name'] for other in kept['terminals']]), 'folder': good, 'place': good, 'shell': shell, 'ground': kept['usual'], 'claude': False}
             kept['terminals'].append(one)
             kept['folders'] = dict(sorted({**kept['folders'], good: time.time()}.items(), key=lambda used: -used[1])[:MOST_FOLDERS])
             _save(kept)
             return number
 
     def again(self, number):
-        """Windows was shut down, and the terminal with it. It opens in the same folder; the command that goes on with the old conversation is written there, and you press Enter."""
+        """Windows was shut down, and the terminal with it. It opens in the folder where you were last; the command that goes on with the old conversation is written there, and you press Enter."""
         one = self._one(number)
         if keeper.alive(number):
             return
-        self._begin(number, one['shell'], one['folder'])
+        self._begin(number, one['shell'], one['place'] if os.path.isdir(one['place']) else one['folder'])
         if one['claude']:
             until = time.monotonic() + 8
             while not keeper.ask(number, 'facts')['place'] and time.monotonic() < until:   # the first prompt is there

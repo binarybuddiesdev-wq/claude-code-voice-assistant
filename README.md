@@ -117,6 +117,7 @@ These parts in this folder were made by others and keep their own terms. The tex
 | Voice without internet, Hindi | Piper voices, priyamvada | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): **not for commercial use** |
 | The glass in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
 | The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm.css` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
+| The console behind it: `conpty.dll`, `OpenConsole.exe` | [Windows Terminal](https://github.com/microsoft/terminal) 1.25, Microsoft | MIT, `licenses/Windows-Terminal-MIT.txt` |
 | Icons | [Lucide](https://lucide.dev) | ISC |
 | Fonts | [Funnel Display and Funnel Sans](https://github.com/Dicotype/Funnel), Anek Telugu | OFL 1.1 |
 

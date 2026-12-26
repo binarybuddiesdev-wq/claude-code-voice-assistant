@@ -1,6 +1,7 @@
 """The terminals of the app: what is decided about them, what a keeper remembers, and real ones in a copy of the data folder. Nothing here opens a window."""
 import _winapi
 import base64
+import hashlib
 import json
 import os
 import subprocess
@@ -16,7 +17,7 @@ import test_friday  # noqa: F401  it sets the temporary folder before the assist
 from friday.logic import choices, terminals
 from friday.logic.channel import Refused
 from friday.logic.aiming import Aiming
-from friday.outside import aim, changes, keeper, state, window
+from friday.outside import aim, changes, console, keeper, state, window
 from friday.rules import settings, shells
 
 
@@ -240,6 +241,35 @@ class Differences(unittest.TestCase):
         self.refused(folder)
 
     @unittest.skipUnless(changes.git(), 'Git is not here')
+    def test_the_list_of_files_names_only_files_of_the_project(self):
+        folder, _ = self.project()
+        index, asked, run = folder / '.git' / 'index', [], subprocess.run
+        whole = index.read_bytes()
+        outside = Path(tempfile.mkdtemp()).resolve() / 'secret.txt'
+        outside.write_text('SECRETWORD')
+        self.addCleanup(__import__('shutil').rmtree, outside.parent, ignore_errors=True)
+
+        def noted(command, **more):
+            asked.append(command)
+            return run(command, **more)
+        for name in ('//server/share/x', '\\\\server\\share', outside.as_posix(), '../x', 'a/../x', 'a/./x', 'a//x', 'c:x', 'a\\x', '.. /x'):
+            written = name.encode()
+            entry = whole[12:12 + 40] + whole[52:72] + len(written).to_bytes(2) + written
+            data = whole[:8] + (1).to_bytes(4) + entry + bytes(8 - len(entry) % 8)
+            index.write_bytes(data + hashlib.sha1(data, usedforsecurity=False).digest())
+            changes._last.clear()
+            asked.clear()
+            with mock.patch.object(changes.subprocess, 'run', noted), self.assertRaises(changes.NotKnown, msg=name):
+                changes.since_last_commit(str(folder))
+            self.assertEqual([command for command in asked if 'diff' in command or '--others' in command], [], name)
+        index.write_bytes(whole)
+        changes._last.clear()
+        with mock.patch.object(changes, 'LARGEST', 3), self.assertRaises(changes.NotKnown, msg='a list that was cut hides something'):
+            changes.since_last_commit(str(folder))
+        self.assertEqual(len(changes.since_last_commit(str(folder))), 2)
+        self.assertEqual(list(changes._settings().glob('index*')), [], 'no copy is left')
+
+    @unittest.skipUnless(changes.git(), 'Git is not here')
     def test_an_earlier_look_does_not_allow_a_later_one(self):
         folder, _ = self.project()
         first = changes.since_last_commit(str(folder))
@@ -416,6 +446,54 @@ class ARealTerminal(unittest.TestCase):
         self.assertFalse(keeper.alive('cccccccccccc'))
         self.assertEqual([file.name for file in keeper.FOLDER.glob('cccccccccccc*')], [])
 
+    def test_a_vowel_sign_is_not_lost(self):
+        """Claude Code writes a word and then goes on at the place where it ends by its own count. The console inside Windows counted more, so the next word fell into the last one."""
+        self.assertTrue(keeper.ask(self.id, 'facts')['whole'], 'the newer console runs here')
+        script = Path(self.folder, 'words.py')
+        script.write_text("import sys; sys.stdout.reconfigure(encoding='utf-8'); print('\\x1b[2J\\x1b[H\u0c2a\u0c3e\u0c1f\x1b[3G! end-of-it')", encoding='utf-8')
+        self.all.terminal_type(self.id, f'"{sys.executable}" words.py\r')
+        seen, _ = self.until(b'! end-of-it')
+        self.assertIn('\u0c2a\u0c3e\u0c1f', seen.decode('utf-8', 'replace'))
+
+    def test_without_the_newer_console_that_of_windows_is_used(self):
+        for name, known in (('conpty.dll', 'x'), ('gone.dll', 'x')):
+            with mock.patch.dict(console.FILES, {name: known}, clear=True):
+                held = console.Console([window.system_program('cmd.exe'), '/c', 'echo from%OS%'], self.folder, console.fresh_environment())
+                self.addCleanup(held.close)
+                self.assertFalse(held.whole)
+                seen = b''
+                while b'fromWindows_NT' not in seen and (some := held.read()):
+                    seen += some
+                self.assertIn(b'fromWindows_NT', seen)
+
+    def test_it_opens_again_where_you_were_last(self):
+        made = self.all.terminal_new(self.folder)['id']
+        self.addCleanup(lambda: made in [one['id'] for one in self.all.terminals()['list']] and self.all.terminal_end(made))
+        os.makedirs(os.path.join(self.folder, 'last place'), exist_ok=True)
+        about = lambda: next(one for one in self.all.terminals()['list'] if one['id'] == made)
+        there, end = self.folder + '\\last place', time.monotonic() + 10
+        self.all.terminal_type(made, 'cd "last place"\r')
+        while about()['folder'] != there and time.monotonic() < end:
+            time.sleep(0.05)
+        subprocess.run([window.system_program('taskkill.exe'), '/f', '/pid', str(keeper._door(made)['pid'])], capture_output=True, check=True)
+        while keeper.alive(made) and time.monotonic() < end:
+            time.sleep(0.05)
+        self.assertEqual((about()['state'], about()['folder']), ('closed', there))
+        self.all.terminal_again(made)
+        self.assertEqual(keeper.json.loads((keeper.FOLDER / f'{made}.json').read_text(encoding='utf-8'))['folder'], there)
+
+    def test_shut_down_by_windows_is_not_ended_by_you(self):
+        held = console.Console([window.system_program('cmd.exe'), '/k', 'echo from%OS%'], self.folder, console.fresh_environment())
+        seen = b''
+        while b'fromWindows_NT' not in seen and (some := held.read()):
+            seen += some
+        held.close()
+        self.assertTrue(held.shut_from_outside())
+        held = console.Console([window.system_program('cmd.exe'), '/c', 'exit 3'], self.folder, console.fresh_environment())
+        held.wait()
+        self.assertFalse(held.shut_from_outside())
+        held.close()
+
     def test_it_was_closed_with_the_computer(self):
         made = self.all.terminal_new(self.folder)['id']
         door = keeper._door(made)
@@ -544,7 +622,7 @@ class KeysOfYourVoice(unittest.TestCase):
             self.assertIn(b'inside>', self.screen(b'inside>'))
             self.assertTrue(aim.write(self.id, 'echo one\r\x1b\x03 two'))
             self.assertTrue(aim.press(self.id, window.VK_RETURN))
-            self.assertIn(b'lone two', self.screen(b'lone two'), 'without the signs that are keys: what was written ran as one line')
+            self.assertIn(b'one two\r\n', self.screen(b'one two\r\n'), 'without the signs that are keys: what was written ran as one line')
             claude = aim.claude(self.id)
             self.assertEqual((aim.any_with_claude(), aim.belongs_to(self.id, claude), aim.holds(self.id, claude)), (self.id, True, True))
             self.assertEqual((aim.belongs_to(self.id, os.getpid()), aim.holds(self.id, os.getpid())), (False, False))
@@ -583,9 +661,9 @@ class ThePage(unittest.TestCase):
 
     def test_a_damaged_list_is_kept_and_nothing_strange_is_taken_from_it(self):
         self.addCleanup(state.remove, terminals.LIST)
-        state.write_atomic(terminals.LIST, json.dumps({'terminals': [{'id': '../../x', 'name': 'a', 'folder': 'C:\\', 'shell': 'cmd'}, {'id': '0123456789ab', 'name': 'a<b>\u202e', 'folder': 'C:\\', 'shell': 'calc.exe', 'ground': {'kind': 'pic', 'pic': '..', 'dark': 5}}, {'id': '0123456789ac', 'name': 'a', 'folder': '\\\\server\\x', 'shell': 'cmd'}], 'folders': {'\\\\server\\x': 5}}))
+        state.write_atomic(terminals.LIST, json.dumps({'terminals': [{'id': '../../x', 'name': 'a', 'folder': 'C:\\', 'shell': 'cmd'}, {'id': '0123456789ab', 'name': 'a<b>\u202e', 'folder': 'C:\\', 'shell': 'calc.exe', 'ground': {'kind': 'pic', 'pic': '..', 'dark': 5}}, {'id': '0123456789ac', 'name': 'a', 'folder': '\\\\server\\x', 'shell': 'cmd'}, {'id': '0123456789ad', 'name': 'b', 'folder': 'C:\\', 'place': '\\\\server\\x', 'shell': 'cmd'}], 'folders': {'\\\\server\\x': 5}}))
         kept = terminals._kept()
-        self.assertEqual(kept['terminals'], [{'id': '0123456789ab', 'name': 'ab', 'folder': 'C:\\', 'shell': 'powershell', 'ground': shells.USUAL_GROUND, 'claude': False}])
+        self.assertEqual(kept['terminals'], [{'id': '0123456789ab', 'name': 'ab', 'folder': 'C:\\', 'place': 'C:\\', 'shell': 'powershell', 'ground': shells.USUAL_GROUND, 'claude': False}, {'id': '0123456789ad', 'name': 'b', 'folder': 'C:\\', 'place': 'C:\\', 'shell': 'cmd', 'ground': shells.USUAL_GROUND, 'claude': False}])
         self.assertEqual(kept['folders'], {})
         state.write_atomic(terminals.LIST, '{"terminals": [')
         self.assertEqual(terminals._kept()['terminals'], [])

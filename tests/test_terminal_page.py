@@ -50,7 +50,7 @@ console.log(JSON.stringify([
 class TheTerminalPage(unittest.TestCase):
     def run_there(self, script, change=lambda text: text):
         """`const` names must be there before the page's files, and the settings before it draws."""
-        page = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'walls.js', 'window.js', 'sheets.js', 'terminal.js')))
+        page = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'walls.js', 'window.js', 'sheets.js', 'letters.js', 'terminal.js')))
         ready = f'const BAD = {json.dumps(BAD)}, LIST = {json.dumps([ONE, {**ONE, "id": "bbbbbbbbbbbb", "ground": {"kind": "app", "dark": 66}}])};\n'
         stage = STAGE.replace('const any =', 'const drawnHere = [];\nconst any =', 1).replace('const drawnHere = [], askedHere', 'const askedHere')
         with tempfile.TemporaryDirectory() as folder:
@@ -76,6 +76,14 @@ class TheTerminalPage(unittest.TestCase):
                 self.assertIn(good, text)
                 return text.replace(good, bad)
             self.assertTrue(self.planted(self.run_there(SHOW, broken)), good)
+
+    def test_letters_take_as_many_places_as_the_program_counts(self):
+        words = ['abc', 'పా', 'పాటలు', 'లో', 'క్క', 'చేస్తున్న', 'హమ్మయ్య', 'हिंदी', 'நல்லது', '📝', '👍🏽', '👨‍👩‍👧', 'é', 'e\u0301', '你好', '✳']
+        there = subprocess.run([shutil.which('node'), '-e', f'const document = {{createElement: () => ({{getContext: () => ({{}})}})}};\n{(UI / "letters.js").read_text(encoding="utf-8")}\n'
+                                f'console.log(JSON.stringify({json.dumps(words)}.map(word => [letters.places(word, letters.whole), letters.places(word, letters.single)])))'], capture_output=True, encoding='utf-8', timeout=30, check=True)
+        found = dict(zip(words, json.loads(there.stdout), strict=True))
+        self.assertEqual({word: whole for word, (whole, _) in found.items()}, {'abc': 3, 'పా': 1, 'పాటలు': 4, 'లో': 1, 'క్క': 2, 'చేస్తున్న': 5, 'హమ్మయ్య': 5, 'हिंदी': 4, 'நல்லது': 5, '📝': 2, '👍🏽': 2, '👨‍👩‍👧': 2, 'é': 1, 'e\u0301': 1, '你好': 4, '✳': 1})
+        self.assertEqual([found[word][1] for word in ('పా', 'పాటలు', 'చేస్తున్న', '📝', 'e\u0301')], [2, 5, 9, 2, 2], "every sign alone, as in Windows' own console")
 
     def test_nothing_that_you_paste_runs_or_acts_as_a_key(self):
         line = '\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_'

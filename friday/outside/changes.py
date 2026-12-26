@@ -1,7 +1,10 @@
 """What changed in a project since its last commit, as Git sees it. The app looks by itself, in whatever folder is open, so the project's own Git settings must not count: they can name programs that Git then starts
 (filters, fsmonitor, external diffs). Git is therefore given a settings folder of our own, and of the project only its list of files and its store."""
+import contextlib
 import os
 import re
+import secrets
+import shutil
 import subprocess
 import time
 from pathlib import Path, PureWindowsPath
@@ -177,15 +180,44 @@ def _settings():
     return ours
 
 
-def _asked(program, top, own, shared, *what):
+@contextlib.contextmanager
+def _list_of_files(own):
+    """A copy of the project's list of files (Git's index), so that it stays the one that was looked at."""
+    copy = _settings() / f'index-{secrets.token_hex(8)}'
+    try:
+        if (own / 'index').is_file():
+            shutil.copyfile(own / 'index', copy)
+        yield copy
+    finally:
+        state.remove(copy)
+
+
+def _only_inside(top, names):
+    """Git goes to each file of that list without asking whether it lies in the project, and only looking at one on another computer sends your sign-in there."""
+    good = {top}
+    for name in filter(None, names):
+        parts = name.split('/')
+        if re.search(r'[\\:]', name) or any(not part or part.endswith(('.', ' ')) for part in parts):
+            raise NotKnown(ELSEWHERE)
+        here = top
+        for part in parts[:-1]:
+            here /= part
+            if here not in good and os.path.islink(here):
+                raise NotKnown(ELSEWHERE)
+            good.add(here)
+
+
+def _asked(program, top, index, shared, *what):
     environment = {name: value for name, value in os.environ.items() if not name.upper().startswith('GIT_')}
-    environment |= {'GIT_DIR': str(_settings()), 'GIT_WORK_TREE': str(top), 'GIT_INDEX_FILE': str(own / 'index'), 'GIT_OBJECT_DIRECTORY': str(shared / 'objects'), 'GIT_OPTIONAL_LOCKS': '0', 'GIT_TERMINAL_PROMPT': '0', 'GIT_NO_LAZY_FETCH': '1'}
+    environment |= {'GIT_DIR': str(_settings()), 'GIT_WORK_TREE': str(top), 'GIT_INDEX_FILE': str(index), 'GIT_OBJECT_DIRECTORY': str(shared / 'objects'), 'GIT_OPTIONAL_LOCKS': '0', 'GIT_TERMINAL_PROMPT': '0', 'GIT_NO_LAZY_FETCH': '1'}
     try:
         done = subprocess.run([program, *WITHOUT, *what], cwd=top, env=environment, stdin=subprocess.DEVNULL, capture_output=True, timeout=SECONDS, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise NotKnown('Git took too long here.' if isinstance(error, subprocess.TimeoutExpired) else 'Git could not be started.') from None
     if done.returncode:
         raise NotKnown('Git could not compare this folder.')
+    if what[0] == 'ls-files' and len(done.stdout) > LARGEST:   # a part of the list could hide something
+        raise NotKnown('This project has too many files to compare them here.')
     return done.stdout[:LARGEST].decode('utf-8', 'replace')
 
 
@@ -211,8 +243,11 @@ def since_last_commit(folder):
             return found
         _nothing_leads_away(top, {own, shared, *_stores(_local(shared / 'objects'))})
         took = time.monotonic() - began
-        found = shells.changes(_asked(program, top, own, shared, 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--ignore-submodules=all', '--src-prefix=a/', '--dst-prefix=b/', '-U2', _last_commit(own, shared), '--'))
-        new = _asked(program, top, own, shared, 'ls-files', '--others', '--exclude-standard', '-z').split('\0')
+        with _list_of_files(own) as index:
+            _only_inside(top, _asked(program, top, index, shared, 'ls-files', '--cached', '-z').split('\0'))
+            compared = _asked(program, top, index, shared, 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--ignore-submodules=all', '--src-prefix=a/', '--dst-prefix=b/', '-U2', _last_commit(own, shared), '--')
+            new = _asked(program, top, index, shared, 'ls-files', '--others', '--exclude-standard', '-z').split('\0')
+        found = shells.changes(compared)
         for name in [name for name in new if name and not name.endswith('/')][:shells.MOST_FILES - len(found)]:
             found.append(shells.new_file(name, _text_of(top / name)))
     except TooMany:

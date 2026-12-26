@@ -1,13 +1,20 @@
 """A text window without a window: Windows' own pseudo console (ConPTY), in which PowerShell, Claude Code and every other program run as in a terminal. keeper.py holds one of these."""
 import contextlib
 import ctypes
+import hashlib
 import subprocess
 from ctypes import wintypes
+from pathlib import Path
 
 UNICODE_ENVIRONMENT, MORE_DETAILS = 0x400, 0x80000
 PSEUDO_CONSOLE, IN_A_JOB, OWN_HANDLES = 0x20016, 0x2000D, 0x100
 LIST_OF_PROGRAMS, MOST_PROGRAMS = 3, 1000   # JobObjectBasicProcessIdList
 MAY_ASK, ALL_AT_ONCE = 0x8, 65536   # TOKEN_QUERY; bytes read at once
+NEWER = Path(__file__).resolve().parents[1] / 'conpty'   # Microsoft's console of Windows Terminal and VS Code. The one inside Windows gives each vowel sign of Telugu or Hindi a place of its own, Claude Code does not, and so letters were lost
+FILES = {'conpty.dll': 'b9983baa4452c2817462646488dd8fb5deb88229e8eae642d8f9017aee127245', 'OpenConsole.exe': '386ba17f58de18bef1f20ca7df0862a7b92599e06b5dd8379cdffd6068e94e4a'}
+WHOLE_LETTERS = 0x8   # PSEUDOCONSOLE_GLYPH_WIDTH_GRAPHEMES
+ASKS, SAYS = b'\x1b[1t\x1b[c', b'\x1b[?61c'   # it first asks which terminal it is in, and waits for the answer
+SHUT_FROM_OUTSIDE = 0xC000013A, 0x40010004   # how a program ends when its window is closed or Windows shuts down
 WAIT = 3000   # milliseconds for the programs in it to end by themselves
 
 
@@ -40,12 +47,27 @@ def _windows():
     kernel.CreateProcessW.argtypes = wintypes.LPCWSTR, wintypes.LPWSTR, pointer, pointer, wintypes.BOOL, number, pointer, wintypes.LPCWSTR, pointer, pointer
     kernel.ReadFile.argtypes = kernel.WriteFile.argtypes = wintypes.HANDLE, pointer, number, pointer, pointer
     kernel.WaitForSingleObject.argtypes = wintypes.HANDLE, number
+    kernel.GetExitCodeProcess.argtypes = wintypes.HANDLE, pointer
     kernel.TerminateProcess.argtypes = wintypes.HANDLE, wintypes.UINT
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
     kernel.GetCurrentProcess.restype = wintypes.HANDLE
     kernel.CreateJobObjectW.argtypes, kernel.CreateJobObjectW.restype = (pointer, wintypes.LPCWSTR), wintypes.HANDLE
     kernel.QueryInformationJobObject.argtypes = wintypes.HANDLE, ctypes.c_int, pointer, number, pointer
     return kernel
+
+
+def _newer(kernel):
+    """The three calls of the newer console, or None when it is not there, not the one we know, or does not run on this computer."""
+    try:
+        if any(hashlib.sha256((NEWER / name).read_bytes()).hexdigest() != known for name, known in FILES.items()):
+            return None
+        library = ctypes.WinDLL(str(NEWER / 'conpty.dll'), use_last_error=True)
+        calls = library.ConptyCreatePseudoConsole, library.ConptyResizePseudoConsole, library.ConptyClosePseudoConsole
+    except (OSError, AttributeError):
+        return None
+    for call, same in zip(calls, (kernel.CreatePseudoConsole, kernel.ResizePseudoConsole, kernel.ClosePseudoConsole), strict=True):
+        call.argtypes, call.restype = same.argtypes, same.restype
+    return calls
 
 
 def _sure(worked):
@@ -79,10 +101,14 @@ class Console:
 
     def __init__(self, command, folder, environment, cols=100, rows=30):
         self.kernel, self.console, self.closed = _windows(), wintypes.HANDLE(), False
+        newer = _newer(self.kernel)
+        self.whole = self.asks = bool(newer)   # `whole`: a letter with its signs is counted as one; the page has to count in the same way
+        self.first = b''
+        self.create, self.change, self.shut = newer or (self.kernel.CreatePseudoConsole, self.kernel.ResizePseudoConsole, self.kernel.ClosePseudoConsole)
         reads, self.keys, self.screen, writes = (wintypes.HANDLE() for _ in range(4))
         _sure(self.kernel.CreatePipe(ctypes.byref(reads), ctypes.byref(self.keys), None, 0))
         _sure(self.kernel.CreatePipe(ctypes.byref(self.screen), ctypes.byref(writes), None, 0))
-        self.kernel.CreatePseudoConsole(_Size(cols, rows), reads, writes, 0, ctypes.byref(self.console))
+        self.create(_Size(cols, rows), reads, writes, WHOLE_LETTERS if newer else 0, ctypes.byref(self.console))
         for handle in (reads, writes):   # the console has its own now; with ours still open the end would never be noticed
             self.kernel.CloseHandle(handle)
         try:
@@ -118,7 +144,18 @@ class Console:
     def read(self):
         """The next bytes for the screen; b'' when it is over."""
         some, count = ctypes.create_string_buffer(ALL_AT_ONCE), wintypes.DWORD()
-        return some.raw[:count.value] if self.kernel.ReadFile(self.screen, some, ALL_AT_ONCE, ctypes.byref(count), None) else b''
+        while self.kernel.ReadFile(self.screen, some, ALL_AT_ONCE, ctypes.byref(count), None):
+            found = some.raw[:count.value]
+            if self.asks:   # it can come in parts
+                self.first += found
+                if ASKS.startswith(self.first):
+                    continue
+                found, self.asks = self.first.removeprefix(ASKS), False
+                if found != self.first:
+                    self.write(SAYS)
+            if found:
+                return found
+        return b''
 
     def write(self, keys):
         count = wintypes.DWORD()
@@ -127,16 +164,21 @@ class Console:
             keys = keys[count.value:]
 
     def resize(self, cols, rows):
-        self.kernel.ResizePseudoConsole(self.console, _Size(cols, rows))
+        self.change(self.console, _Size(cols, rows))
 
     def wait(self):
         """Until the program that was started has ended."""
         self.kernel.WaitForSingleObject(self.program.process, 0xFFFFFFFF)
 
+    def shut_from_outside(self):
+        """Whether the program did not end by itself: Windows shuts down, or somebody stopped it."""
+        code = wintypes.DWORD()
+        return bool(self.kernel.GetExitCodeProcess(self.program.process, ctypes.byref(code))) and code.value in SHUT_FROM_OUTSIDE
+
     def _shut(self):
         if not self.closed:
             self.closed = True
-            self.kernel.ClosePseudoConsole(self.console)   # tells everything in it to end, as when you close a terminal
+            self.shut(self.console)   # tells everything in it to end, as when you close a terminal
 
     def close(self):
         with contextlib.suppress(OSError):

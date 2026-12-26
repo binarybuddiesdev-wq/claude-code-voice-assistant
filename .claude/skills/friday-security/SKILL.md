@@ -61,7 +61,7 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 | What | Files | What must hold |
 |---|---|---|
 | Starts a program | `box.py`, `changes.py`, `claude_settings.py`, `console.py`, `identity.py`, `programs.py`, `run.py`, `small_claude.py`, `swap.py` | A list, never a shell. Everybody else starts something only through `programs.py`: its own parts through `run.py` with `-I` and the program's folder as `cwd`, Windows' own by `system_program`. So look at who calls it, and with what (`Grep` for `programs.`). Foreign words only after `--`, in the environment or through stdin |
-| Loads code by a name | `extras.py`, `run.py`, `shim.py`, `updating.py` | The name comes from a fixed list or the program itself |
+| Loads code by a name | `extras.py`, `run.py`, `shim.py`, `console.py`, `updating.py` | The name comes from a fixed list or the program itself; `conpty.dll` and `OpenConsole.exe` only with their fingerprint |
 | Goes online | `fetch.py`, `sarvam.py`, `voice.py` | `https`, a fixed address, nothing that is said with `local_voice` on; a look for a newer version only when it was asked for or `update_check` is on, with nothing about the user in it; a model only with its fingerprint; words only through `spoken.for_voice` or fixed sentences |
 | Asks for a key | `talk_key.py` | One key that you chose, by `RegisterHotKey`, so nothing else that you type is seen; never one that answers a question. It says nothing about who speaks |
 | Types into a terminal of the app | `aim.py`, `terminals.py` | Voice only through `aim.py`: Claude Code is there now, its box is seen, no question came between two parts. The number names one terminal, never "whatever is in front" |
