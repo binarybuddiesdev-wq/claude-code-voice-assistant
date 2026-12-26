@@ -126,13 +126,13 @@ def jpeg(data):
     return None
 
 
-def starts(program, where):
-    """(the command line, what must stand in its environment). Each of them says after every command which folder it is in; the app reads that, and you do not see it. `where`: its full path."""
+def starts(program, where, sign):
+    """(the command line, what must stand in its environment). Each of them says after every command which folder it is in; the app reads that, and you do not see it. `where`: its full path. `sign`: a secret word before the folder. Any text on the screen could name a folder, only the shell knows the word."""
     if program == 'cmd':
-        return [where, '/k'], {'PROMPT': '$e]9;9;$P$e\\$P$G'}
+        return [where, '/k'], {'PROMPT': f'$e]9;9;{sign};$P$e\\$P$G'}
     if program == 'bash':
-        return [where, '--login', '-i'], {'CHERE_INVOKING': '1', 'PROMPT_COMMAND': r'printf "\033]9;9;%s\007" "$(pwd -W)"'}
-    return [where, '-NoLogo', '-NoExit', '-Command', '$global:promptBefore = $function:prompt; function global:prompt { "$([char]27)]9;9;$($PWD.ProviderPath)$([char]7)" + (& $global:promptBefore) }'], {}
+        return [where, '--login', '-i'], {'CHERE_INVOKING': '1', 'PROMPT_COMMAND': rf'printf "\033]9;9;{sign};%s\007" "$(pwd -W)"'}
+    return [where, '-NoLogo', '-NoExit', '-Command', '$global:promptBefore = $function:prompt; function global:prompt { "$([char]27)]9;9;' + sign + ';$($PWD.ProviderPath)$([char]7)" + (& $global:promptBefore) }'], {}
 
 
 def when(days, weekday):

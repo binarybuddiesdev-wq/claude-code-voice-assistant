@@ -152,9 +152,10 @@ class Terminals:
     def _begin(self, number, shell, folder):
         if not os.path.isdir(folder):
             raise Refused('This folder is not there.')
-        command, environment = shells.starts(shell, _program(shell))
+        sign = secrets.token_hex(8)
+        command, environment = shells.starts(shell, _program(shell), sign)
         try:
-            keeper.begin(number, {'command': command, 'folder': folder, 'environment': {'COLORTERM': 'truecolor', 'TERM_PROGRAM': 'friday', **environment}, 'size': [100, 30]})
+            keeper.begin(number, {'command': command, 'folder': folder, 'sign': sign, 'environment': {'COLORTERM': 'truecolor', 'TERM_PROGRAM': 'friday', **environment}, 'size': [100, 30]})
         except OSError as problem:
             state.log(f'a terminal did not start: {type(problem).__name__}')
             raise Refused('The terminal did not start. The reason is in the log.') from None

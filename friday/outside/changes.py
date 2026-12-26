@@ -197,7 +197,7 @@ def _only_inside(top, names):
     good = {top}
     for name in filter(None, names):
         parts = name.split('/')
-        if re.search(r'[\\:]', name) or any(not part or part.endswith(('.', ' ')) for part in parts):
+        if re.search('[\\\\:\ufffd]', name) or any(not part or part.endswith(('.', ' ')) for part in parts):
             raise NotKnown(ELSEWHERE)
         here = top
         for part in parts[:-1]:

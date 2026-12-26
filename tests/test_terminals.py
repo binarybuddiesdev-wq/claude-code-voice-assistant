@@ -262,6 +262,12 @@ class Differences(unittest.TestCase):
             with mock.patch.object(changes.subprocess, 'run', noted), self.assertRaises(changes.NotKnown, msg=name):
                 changes.since_last_commit(str(folder))
             self.assertEqual([command for command in asked if 'diff' in command or '--others' in command], [], name)
+        entry = whole[12:12 + 40] + whole[52:72] + (6).to_bytes(2) + b'a\xff/x.y'[:6]
+        data = whole[:8] + (1).to_bytes(4) + entry + bytes(8 - len(entry) % 8)
+        index.write_bytes(data + hashlib.sha1(data, usedforsecurity=False).digest())
+        changes._last.clear()
+        with self.assertRaises(changes.NotKnown, msg='a letter that had to be repaired'):
+            changes.since_last_commit(str(folder))
         index.write_bytes(whole)
         changes._last.clear()
         with mock.patch.object(changes, 'LARGEST', 3), self.assertRaises(changes.NotKnown, msg='a list that was cut hides something'):
@@ -328,8 +334,8 @@ class Remembering(unittest.TestCase):
             self.assertTrue(pieces[0][2].startswith(b'\x1b[?1049h\x1b[?25l\x1b[?2004h0123456789\n'), pieces[0][2][:60])
 
     def test_title_and_folder_also_when_they_come_in_two_parts(self):
-        memory = keeper.Memory(80, 24)
-        for part in (b'x\x1b]0;\xe2\x97', b'\x90 Fix it\x07', b'\x1b]9;9;C:\\sh', b'op\x07$ '):
+        memory = keeper.Memory(80, 24, 'secret')
+        for part in (b'x\x1b]0;\xe2\x97', b'\x90 Fix it\x07', b'\x1b]9;9;secret;C:\\sh', b'op\x07$ ', b'\x1b]9;9;C:\\chosen by a file\x07', b'\x1b]9;9;other;C:\\chosen\x07'):
             memory.add(part)
         self.assertEqual((memory.title, memory.place), ('◐ Fix it', 'C:\\shop'))
 

@@ -28,7 +28,7 @@ LARGEST = 4_000_000          # bytes of one request; a long pasted text
 STARTS, ANSWERS = 12, 5      # seconds until a new keeper must be there; until it must answer
 MODES = re.compile(rb'\x1b\[\?([\d;]{1,40})([hl])')
 TITLE = re.compile(rb'\x1b\][02];([^\x07\x1b]{0,300})(?:\x07|\x1b\\)')
-PLACE = re.compile(rb'\x1b\]9;9;"?([^\x07\x1b"]{1,600})"?(?:\x07|\x1b\\)')
+PLACE = rb'\x1b\]9;9;%b;"?([^\x07\x1b"]{1,600})"?(?:\x07|\x1b\\)'   # with the secret word of this terminal, see shells.starts
 UNFINISHED = 1000   # a sign for the terminal can come in two parts
 
 
@@ -37,7 +37,8 @@ UNFINISHED = 1000   # a sign for the terminal can come in two parts
 class Memory:
     """Everything that was written to the screen, counted from the first byte. The sizes belong to it: the same bytes in a window of another width give another picture."""
 
-    def __init__(self, cols, rows):
+    def __init__(self, cols, rows, sign=''):
+        self.marks = (TITLE, 'title'), (re.compile(PLACE % re.escape(sign.encode())), 'place')
         self.written, self.begins, self.sizes, self.modes = bytearray(), 0, [(0, cols, rows)], {}
         self.title, self.place, self.rest = '', '', b''
 
@@ -48,7 +49,7 @@ class Memory:
     def add(self, some):
         self.written += some
         looked = self.rest + some
-        for pattern, name in ((TITLE, 'title'), (PLACE, 'place')):
+        for pattern, name in self.marks:
             if found := pattern.findall(looked):
                 setattr(self, name, found[-1].decode('utf-8', 'replace'))
         self.rest = looked[-UNFINISHED:]
@@ -86,8 +87,8 @@ class Memory:
 class Keeper:
     """The program itself."""
 
-    def __init__(self, console, cols, rows):
-        self.console, self.memory, self.news, self.over = console, Memory(cols, rows), threading.Condition(), False
+    def __init__(self, console, cols, rows, sign=''):
+        self.console, self.memory, self.news, self.over = console, Memory(cols, rows, sign), threading.Condition(), False
         self.unwanted = False   # you ended it
         self.reader = 0, 0.0   # how far the app has read, and until when that counts: an app that was closed must not slow the terminal down
 
@@ -171,7 +172,7 @@ def keep(number):
     about = json.loads((FOLDER / f'{number}.json').read_text(encoding='utf-8'))
     cols, rows = about['size']
     held = console.Console(about['command'], about['folder'], console.fresh_environment(**about['environment']), cols, rows)
-    keeper, door = Keeper(held, cols, rows), FOLDER / f'{number}.door'
+    keeper, door = Keeper(held, cols, rows, about.get('sign', '')), FOLDER / f'{number}.door'
     pipe, key = rf'\\.\pipe\friday-{secrets.token_hex(16)}', secrets.token_bytes(32)
     try:
         with connection.Listener(pipe, 'AF_PIPE', authkey=key) as listener:
