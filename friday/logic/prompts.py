@@ -3,6 +3,7 @@
 friday/hook.py is what Claude Code starts, and hands everything on to `answer`. What is told here (`tell`) goes to Claude."""
 import json
 import os
+import re
 import time
 
 from friday.logic import extras, telling
@@ -172,7 +173,7 @@ def tell_who(who, others):
 
 def on_prompt(data):
     automated = str(data.get('prompt', '')).lstrip().startswith(state.AUTOMATED)
-    state.remove(state.session_file(state.ASKING, data))
+    (state.lose_question if automated else state.no_question)(state.session_file(state.ASKING, data))
     moment, others = understood(data, automated)
     who, config, turn = moment.who, moment.config, turn_file(data)
     if moment.damaged:
@@ -209,8 +210,9 @@ def finish(data, answered=False):
             typed_for = time.time() - busy.stat().st_mtime
     except FileNotFoundError:   # no work was going on, or it was tidied up at this moment
         pass
-    for mark in (busy, turn_file(data), state.session_file(state.ASKING, data)):
+    for mark in (busy, turn_file(data)):
         state.remove(mark)
+    state.lose_question(state.session_file(state.ASKING, data))
     if spoken:
         state.remove(state.ON_IT)
     if not answered:
@@ -241,6 +243,9 @@ def on_failed(data):
         alert('task_failed', spoken)
 
 
+LINES = re.compile('[\u2500-\u257f]')   # with them a text could look like the frame of the question, and what stands above it would not be seen in the app
+
+
 def on_ask(data):
     """Also answers a small question for you when you say yes or no. Without an answer the question stays on the screen."""
     from friday.outside import disk, window
@@ -249,7 +254,7 @@ def on_ask(data):
     claude = window.claude_above(os.getppid())
     alone = state.new_question(mark, claude)
     question = permission.question_for(str(data.get('tool_name')), data.get('tool_input') or {}, str(data.get('cwd') or ''), disk)
-    if question and alone:
+    if question and alone and not LINES.search(json.dumps(data.get('tool_input'), ensure_ascii=False)):
         state.call_small(mark, claude)
     ready = all((state.HOME / 'answers' / f'{kind}.npz').exists() for kind in ('yes', 'no'))
     if not (question and ready and state.load_config()['voice_answers'] and turn_file(data).exists()):

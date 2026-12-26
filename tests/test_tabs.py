@@ -186,7 +186,7 @@ class WhichQuestionIsSmall(unittest.TestCase):
 
     def setUp(self):
         self.mark = state.ASKING / 'one'
-        self.addCleanup(state.remove, self.mark)
+        self.addCleanup(state.no_question, self.mark)
         for patch in (mock.patch.object(window, 'claude_above', return_value=44), mock.patch.object(prompts, 'alert')):
             patch.start()
             self.addCleanup(patch.stop)
@@ -200,18 +200,31 @@ class WhichQuestionIsSmall(unittest.TestCase):
         return state.is_small(self.mark)
 
     def test_the_same_ones_as_by_voice(self):
-        for details, small in ((self.SMALL, True), (self.RISKY, False), ({'command': 'npm test; git push'}, False), ({'command': 'npm test\n────────\ngit push'}, False), ({}, False)):
-            state.remove(self.mark)
+        for details, small in ((self.SMALL, True), (self.RISKY, False), ({'command': 'npm test; git push'}, False), ({'command': 'npm test\n────────\ngit push'}, False), ({'command': 'npm test ─────'}, False), ({'command': 'npm test', 'description': 'a\n────────'}, False), ({}, False)):
+            state.no_question(self.mark)
             self.assertIs(self.ask(details), small, details)
             self.assertIs(self.shown(), small, details)
             self.assertTrue(self.mark.exists(), 'that something is asked is known in any case')
 
     def test_not_when_a_second_one_came_before_the_first_was_over(self):
         for first, second in ((self.SMALL, self.RISKY), (self.RISKY, self.SMALL), (self.SMALL, self.SMALL)):
-            state.remove(self.mark)
+            state.no_question(self.mark)
             self.ask(first)
             self.assertFalse(self.ask(second), (first, second))
             self.assertFalse(self.shown(), (first, second))
+            state.remove(self.mark)   # one of them was answered; the other one still stands there
+            self.assertFalse(self.ask(self.SMALL), 'a third one')
+
+    def test_only_a_message_of_yours_shows_that_none_is_open(self):
+        for end in (lambda: prompts.finish({'session_id': 'one'}), lambda: prompts.on_prompt({'session_id': 'one', 'prompt': f'{state.AUTOMATED[0] if isinstance(state.AUTOMATED, tuple) else state.AUTOMATED} x'})):
+            state.no_question(self.mark)
+            self.ask(self.RISKY)   # of a helper in the background, which waits also when the work of Claude is over
+            with mock.patch.object(prompts, 'tell'):
+                end()
+                self.assertFalse(self.mark.exists())
+                self.assertFalse(self.ask(self.SMALL))
+                prompts.on_prompt({'session_id': 'one', 'prompt': 'go on'})
+            self.assertTrue(self.ask(self.SMALL))
 
     def test_not_for_another_kind_of_question(self):
         self.assertTrue(self.ask(self.SMALL))

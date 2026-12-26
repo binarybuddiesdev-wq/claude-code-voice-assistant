@@ -41,11 +41,12 @@ const TEXT = 'one\\r\\n\\x1b[201~\\x03two\\x9b\\n';
 (async () => { console.log(JSON.stringify([await send('powershell', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT, 2), await send('cmd', 'shell', false, 'one\\n'), await send('bash', 'shell', true, TEXT), await send('cmd', 'claude', false, TEXT), await send('powershell', 'shell', true, TEXT), await send('powershell', 'shell', false, TEXT, 1, false), await send('powershell', 'shell', true, 'a\\nb', 1, false), await send('powershell', 'shell', true, 'a\\nb', 2, false), await send('bash', 'shell', true, 'a\\nb', 1, false)])); process.exit(0); })();
 '''
 QUESTION = '''
-const questionOn = (rows, state = 'claude') => terms.question({state, screen: {T: {rows: rows.length, buffer: {active: {baseY: 0, getLine: i => ({translateToString: () => rows[i]})}}}}});
+const questionOn = (rows, state = 'claude') => terms.question({state, screen: {T: {cols: 40, rows: rows.length, buffer: {active: {baseY: 0, getLine: i => ({translateToString: () => rows[i]})}}}}});
 console.log(JSON.stringify([
   questionOn(['Bash command', '', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. Yes, and don’t ask again for: npm *', '   3. No', '']), questionOn(['│ Do you want to make this edit? │', '│ > 1. Yes │', '│   2. No, and tell Claude what to do differently (esc) │']),
   questionOn(['Which one?', '❯ 1. Red', '  2. Blue', '  3. No colour']), questionOn(['1. Yes', 'and then nothing']), questionOn(['1. Yes', '2. No'], 'shell'), questionOn(['1. Yes', '2. No', 'Really?', '❯ 1. Delete all', '  2. Keep']), ...['and always allow it', 'for this session', 'for every project', 'I trust it'].map(words => questionOn(['Really?', `❯ 1. Yes, ${words}`, '  2. No'])).filter(Boolean),
-  questionOn(['────────', ' Bash command', '', '   npm test', '', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']), questionOn(['   the rest of a long command', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']),
+  questionOn(['─'.repeat(40), ' Bash command', '', '   npm test', '', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']), questionOn(['   the rest of a long command', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']),
+  ['────────', '   ' + '─'.repeat(37), '1 ' + '─'.repeat(38), '━'.repeat(40), '═════'].map(line => questionOn(['─'.repeat(40), ' Bash command', '   delete everything', line, '   npm test', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No']).whole),
 ])); process.exit(0);
 '''
 
@@ -108,11 +109,12 @@ class TheTerminalPage(unittest.TestCase):
         self.assertEqual(claude, 'one\x1b\r[201~two')
 
     def test_yes_and_no_only_for_a_question_that_is_there(self):
-        asked, framed, other, half, shell, older, *more, seen, cut = self.run_there(QUESTION)
+        asked, framed, other, half, shell, older, *more, seen, cut, planted = self.run_there(QUESTION)
         self.assertEqual((asked['yes'], asked['no'], asked['title']), ('1', '3', 'Do you want to proceed?'))
         self.assertEqual((framed['yes'], framed['no'], framed['title']), ('1', '2', 'Do you want to make this edit?'))
         self.assertEqual((other, half, shell, older, more), (None, None, None, None, []), 'and only a plain yes')
         self.assertEqual((seen['whole'], seen['what'].split()), (True, ['Bash', 'command', 'npm', 'test']))
+        self.assertEqual(planted, [False] * 5, 'a line in a file or a command is not the frame')
         self.assertFalse(cut['whole'], 'its beginning is above the screen, so nobody can answer it from the list')
 
 

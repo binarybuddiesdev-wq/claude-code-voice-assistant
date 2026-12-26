@@ -729,7 +729,7 @@ class WhatThePageCanDo(unittest.TestCase):
     def test_from_afar_only_a_small_question_that_is_alone(self):
         one, two = state.ASKING / 'one', state.ASKING / 'two'
         for mark in (one, two):
-            self.addCleanup(state.remove, mark)
+            self.addCleanup(state.no_question, mark)
         self.assertTrue(state.new_question(one, 44))
         for more in ((), (None,), ('no',), (True,), (0,)):
             self.assertIn('problem', self.all.terminal_answer(self.A, '1', *more), 'nobody has called it small')

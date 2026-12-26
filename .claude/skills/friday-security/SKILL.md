@@ -121,7 +121,8 @@ with at least five other ways to the same end; only the old example failing now 
 - **What Claude Code really writes:** count the kinds of entries in a conversation file of today, only the kinds and never the words. A planted line in each of them, near the end and far back.
 - **What is passed on:** a mark in the environment goes to every program that is started from there, and from there to the next. One for the window (`FRIDAY_STEPS`) would have reached the background program and Claude Code's own windows. Take it out where it is read.
 - **After moving code:** compare each function with the one before (`ast.unparse`), read all that differ, and look at every `except Exception` above a changed kind of error. A stand-in in a test that still stands at the old place replaces nothing.
-- **A click from somewhere else:** who says that it is harmless, the page or the program? Is all of the question seen, is it still the same one at the moment of the key, and what when two are open?
+- **What is read from the screen:** can a file or a command draw the same frame, line or heading by which its beginning is found? Then what stands above is cut off and not seen.
+- **A click from somewhere else:** who says that it is harmless, the page or the program? Is all of the question seen, is it still the same one at the moment of the key, and what when two are open, and one of them has just been answered?
 - **Copies of what can be deleted:** is a line that you can forget kept a second time, in a list for the page or in a cache? Then "forget" misses it.
 - **Leaks:** put a word such as `SECRETWORD` into every input, and as the name of a friend, then look for it in `friday.log`, printed text, what goes to a voice service, and every file of `FRIDAY_HOME` where it does not belong.
 

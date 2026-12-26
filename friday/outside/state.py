@@ -32,6 +32,7 @@ QUEUE, TURNS = HOME / 'queue', HOME / 'turns'
 TALKS = HOME / 'talks'   # what you just asked, one file per Claude session, until the answer is there and both go to the memory
 SMALL_TALK = 'small-talk'   # the name under which talks outside Claude Code are kept, see small_talk.py
 GIVEN = HOME / 'given'   # empty, one file per Claude session: when it was last told which commands there are
+SEVERAL = HOME / 'several'   # conversations in which a question may still be on the screen that has no mark any more
 BUSY, ASKING = HOME / 'busy', HOME / 'asking'   # one file per Claude session: at work / waiting for a permission answer
 WHO_SAID = HOME / 'who-said.json'   # the people in the message that is just being sent, see group.py
 MANNER = HOME / 'manner'   # what was special about the message that is just being sent, such as: faster than usual
@@ -227,11 +228,28 @@ def mark_question(mark, kind, claude, sort=''):
 
 
 def new_question(mark, claude):
-    """Marks it, and says whether no other question of this conversation was open. Of two at the same time nobody knows which one is on the screen."""
+    """Marks it, and says whether no other question of this conversation was open. Of two at the same time nobody knows which one is on the screen, also not after one of them was answered."""
     with one_at_a_time():
-        alone = not mark.exists()
+        if mark.exists():
+            write_atomic(SEVERAL / mark.name, f'several {claude}')
+        alone = not (SEVERAL / mark.name).exists()
         mark_question(mark, 'asked', claude, '' if alone else 'several')
     return alone
+
+
+def lose_question(mark):
+    """The work ended, but a helper in the background may still wait for its answer."""
+    with one_at_a_time():
+        if mark.exists():
+            write_atomic(SEVERAL / mark.name, f'several {question_owner(mark)}')
+            remove(mark)
+
+
+def no_question(mark):
+    """You sent a message. That is possible only when no question stands in place of the input box."""
+    with one_at_a_time():
+        remove(mark)
+        remove(SEVERAL / mark.name)
 
 
 def call_small(mark, claude):
@@ -289,7 +307,7 @@ def question_times():
 
 def forget_leftovers(running):
     """Marks of programs that ended without tidying up. Without this, the assistant could stay paused or wait for an old question for ever."""
-    for mark, part in [(PAUSED, 0), *((mark, 1) for mark in ASKING.glob('*'))]:
+    for mark, part in [(PAUSED, 0), *((mark, 1) for folder in (ASKING, SEVERAL) for mark in folder.glob('*'))]:
         try:
             owner = mark.read_text(encoding='utf-8').split()[part:part + 1]
         except OSError:

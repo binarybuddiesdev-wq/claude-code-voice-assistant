@@ -235,9 +235,10 @@ const terms = (() => {
 
   // Around it: the line below, and the ring
   /** What stands above the title of a question, up to the line that Claude Code draws over it, and whether that is all of it. */
-  function above(rows, title) {
-    const top = rows.slice(0, title).findLastIndex(each => /^[\s╭│]*─{5}/.test(each)), found = rows.slice(top + 1, title).map(each => each.replace(/^[\s│]+|[\s│]+$/g, '')).filter(Boolean);
-    return {what: found.join('\n'), whole: top >= 0 && found.length > 0 && found.length <= MOST_LINES && !/\+\s?\d+ (more )?lines|ctrl\+\w to|…$/im.test(found.join('\n'))};
+  /** The question begins below the line that Claude Code draws from edge to edge. Another line of that kind in between may belong to a file or a command: then nobody knows where it begins. */
+  function above(rows, title, wide) {
+    const edge = each => /^[╭─]─+[╮─]$/.test(each.trimEnd()) && each.trimEnd().length >= wide - 2, top = rows.slice(0, title).findLastIndex(edge), doubtful = rows.slice(top + 1, title).some(each => /[─━═]{5}/.test(each)), found = rows.slice(top + 1, title).map(each => each.replace(/^[\s│]+|[\s│]+$/g, '')).filter(Boolean);
+    return {what: found.join('\n'), whole: top >= 0 && !doubtful && found.length > 0 && found.length <= MOST_LINES && !/\+\s?\d+ (more )?lines|ctrl\+\w to|…$/im.test(found.join('\n'))};
   }
   /** The question of Claude Code on the screen: {title, what, whole, yes, no}, the last two are the numbers of its answers, or null. */
   function question(t) {
@@ -246,12 +247,12 @@ const terms = (() => {
     const b = T.buffer.active, rows = Array.from({length: T.rows}, (_, i) => b.getLine(b.baseY + i)?.translateToString(true) ?? '');
     rows.forEach((row_, i) => {
       const [, number, words] = row_.match(/^[\s│]*(?:[❯>]\s*)?([1-9])\. (.+?)[\s│]*$/) ?? [];
-      if (number == '1') Object.assign(found, {yes: /^Yes(, proceed)?$/i.test(words) ? number : '', no: '', ...titled(rows, rows.slice(0, i).findLastIndex(each => /[^\s│─╭╮]/.test(each)))});
+      if (number == '1') Object.assign(found, {yes: /^Yes(, proceed)?$/i.test(words) ? number : '', no: '', ...titled(rows, rows.slice(0, i).findLastIndex(each => /[^\s│─╭╮]/.test(each)), T.cols)});
       else if (number && /^No\b/.test(words)) found.no = number;
     });
     return found.yes && found.no ? found : null;
   }
-  const titled = (rows, at) => ({title: rows[at]?.replace(/^[\s│]+|[\s│]+$/g, '') ?? '', ...above(rows, Math.max(0, at))});
+  const titled = (rows, at, wide) => ({title: rows[at]?.replace(/^[\s│]+|[\s│]+$/g, '') ?? '', ...above(rows, Math.max(0, at), wide)});
   const button = (does, words, main = '') => `<button class="b ${main}" data-act="${does}">${words}</button>`;
   function line() {   // [large, small, buttons]
     const t = now(), name = esc(t?.name), other = all.find(each => each.asks && each != t), called = esc(P.wake_phrase);
