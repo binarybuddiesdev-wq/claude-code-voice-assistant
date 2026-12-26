@@ -59,13 +59,18 @@ def _local(path, steps=0):
 def _text(file):
     """What a file of Git says, or '' when it is not there."""
     file = _local(file)
-    return file.read_text(encoding='utf-8', errors='replace') if file.is_file() else ''
+    return file.read_bytes().decode('utf-8', 'replace') if file.is_file() else ''   # as it is: Python would make a new line of a lone \r
 
 
 def _one_path(text):
-    """The one path that a file of Git holds, read as Git reads it: only the end of the line goes. What could be read in two ways is refused."""
+    """The one path that a file of Git holds. Only the plain ways in which Git itself writes one are let through, because everything else can mean one place here and another one there:
+    `C:/a/b` or `a/b`, with `..` only at the beginning, without quotation marks, signs that cannot be seen, or names that Windows would shorten."""
     path = text.rstrip('\r\n')
-    if len(path) > shells.LONGEST_PATH or path != path.strip() or '\ufffd' in path:
+    rooted = re.match(r'[A-Za-z]:[\\/]', path)
+    names = re.split(r'[\\/]', path[3:] if rooted else path)
+    while not rooted and names and names[0] in ('.', '..'):
+        names.pop(0)
+    if len(path) > shells.LONGEST_PATH or not path.isprintable() or re.search('[":\ufffd]', path[2:] if rooted else path) or any(name.endswith(('.', ' ')) for name in names) or path != path.strip():
         raise NotKnown(ELSEWHERE)
     return path
 

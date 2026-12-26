@@ -221,7 +221,7 @@ class Differences(unittest.TestCase):
                 name.write_text(start + good + end, encoding='utf-8', newline='')
                 changes._last.clear()
                 changes.since_last_commit(str(folder))
-            for odd in (f'{good}\u00a0', f'{good}\u2003', f' {good}', f'{good}\x85', f'{good}\u2028', f'{good} ', f'"{good}"', f'{good}/' + 'x/' * 600, f'{good}\ufffd'):
+            for odd in (f'{good}\u00a0', f'{good}\u2003', f' {good}', f'{good}\x85', f'{good}\u2028', f'{good} ', f'"{good}"', f'{good}/' + 'x/' * 600, f'{good}\ufffd', f'{good}\r//server/share', 'C:evil', 'C:', '"//server/share"/../../../x', f'{good}/link/../x', f'{good}/link./x', f'{good}/.. /x', f'{good}:x', '/../x', '//server/share', '//?/C:/x'):
                 name.write_text(start + odd, encoding='utf-8', newline='')
                 self.refused(folder)
             name.unlink()
