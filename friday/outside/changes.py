@@ -4,7 +4,7 @@ import os
 import re
 import subprocess
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from friday.outside import state
 from friday.rules import shells
@@ -39,9 +39,10 @@ def _linked(path):
 
 def _local(path, steps=0):
     """The real place of it, only on a drive of this computer: see shells.folder. Step by step from the drive on, because only looking at something behind a link already goes where the link leads."""
-    if not (good := shells.folder(os.path.normpath(path))) or steps > MOST_LINKS:
+    path = str(PureWindowsPath(os.path.normpath(path)))
+    if shells.folder(path) != path or steps > MOST_LINKS:   # one that has to be tidied first would be another one for Git
         raise NotKnown(ELSEWHERE)
-    here, *parts = Path(good).parts
+    here, *parts = Path(path).parts
     here = Path(here)
     for at, part in enumerate(parts):
         here /= part
@@ -61,17 +62,25 @@ def _text(file):
     return file.read_text(encoding='utf-8', errors='replace') if file.is_file() else ''
 
 
+def _one_path(text):
+    """The one path that a file of Git holds, read as Git reads it: only the end of the line goes. What could be read in two ways is refused."""
+    path = text.rstrip('\r\n')
+    if len(path) > shells.LONGEST_PATH or path != path.strip() or '\ufffd' in path:
+        raise NotKnown(ELSEWHERE)
+    return path
+
+
 def _leads_to(mark):
     """(the Git folder, the one that holds its commits) of what is called .git in a folder, or None when that is nothing for Git."""
     if _linked(mark):
         raise NotKnown(ELSEWHERE)
     own = _local(mark)
     if not own.is_dir():   # a second working folder of the same project, or a project inside of another one
-        text = _text(mark)[:1000]
-        if not text.startswith('gitdir:'):
+        text = _text(mark)
+        if not text.startswith('gitdir: '):
             return None
-        own = _local(mark.parent / text[7:].strip())
-    shared = _text(own / 'commondir')[:1000].strip()
+        own = _local(mark.parent / _one_path(text[8:]))
+    shared = _one_path(_text(own / 'commondir'))
     return own, _local(own / shared) if shared else own
 
 
@@ -90,7 +99,7 @@ def _stores(store, deep=0):
     if deep > DEEPEST:
         raise NotKnown(ELSEWHERE)
     found = [store]
-    for line in _text(store / 'info' / 'alternates').splitlines():
+    for line in map(_one_path, filter(None, _text(store / 'info' / 'alternates').split('\n'))):
         found += _stores(_local(line if os.path.isabs(line) else store / line), deep + 1)
     return found
 

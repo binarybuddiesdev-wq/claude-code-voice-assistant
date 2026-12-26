@@ -208,6 +208,27 @@ class Differences(unittest.TestCase):
         self.assertEqual([path for path in looked if 'link' in path], [], 'already looking would go there')
 
     @unittest.skipUnless(changes.git(), 'Git is not here')
+    def test_a_path_is_read_as_git_reads_it(self):
+        folder, git = self.project()
+        real = folder / 'real'
+        git('init', str(real))
+        inner, store = folder / 'inner', folder / '.git' / 'objects' / 'info' / 'alternates'
+        inner.mkdir()
+        store.parent.mkdir(exist_ok=True)
+        good = (real / '.git').as_posix()
+        for name, start, ends in ((inner / '.git', 'gitdir: ', ('\n', '\r\n', '')), (real / '.git' / 'commondir', '', ('\n', '')), (store, '', ('\n', ''))):
+            for end in ends:
+                name.write_text(start + good + end, encoding='utf-8', newline='')
+                changes._last.clear()
+                changes.since_last_commit(str(folder))
+            for odd in (f'{good}\u00a0', f'{good}\u2003', f' {good}', f'{good}\x85', f'{good}\u2028', f'{good} ', f'"{good}"', f'{good}/' + 'x/' * 600, f'{good}\ufffd'):
+                name.write_text(start + odd, encoding='utf-8', newline='')
+                self.refused(folder)
+            name.unlink()
+        (inner / '.git').write_bytes(b'gitdir: ' + good.encode() + b'\xff')
+        self.refused(folder)
+
+    @unittest.skipUnless(changes.git(), 'Git is not here')
     def test_an_earlier_look_does_not_allow_a_later_one(self):
         folder, _ = self.project()
         first = changes.since_last_commit(str(folder))
