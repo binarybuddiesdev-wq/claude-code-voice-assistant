@@ -108,12 +108,12 @@ const terms = (() => {
   /** Nothing that you paste may run by itself, and no sign in it may act as a key. */
   function paste(t, text) {
     const s = t.screen, clean = text.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, ''), lines = clean.replace(/\n+$/, '').split('\n'), many = lines.length > 1;
-    const wrapped = s.T.modes.bracketedPasteMode && (t.state == 'claude' || t.shell == 'bash' || !t.alone);   // any text on the screen can switch this on; PowerShell and cmd do not know it and would run each line
+    const marked = `\x1b[200~${clean.replace(/\n/g, '\r')}\x1b[201~`, says = s.T.modes.bracketedPasteMode;   // any text on the screen can say this, so it is believed only of those who are known to do it
     if (!clean) return tell('There is no text to paste');
-    if (wrapped) type_(t, `\x1b[200~${clean.replace(/\n/g, '\r')}\x1b[201~`);
+    if (says && (t.state == 'claude' || t.shell == 'bash' && t.alone)) type_(t, marked);
     else if (t.state == 'claude') type_(t, lines.join('\x1b\r').replace(/\t/g, '    '));
     else if (t.shell == 'powershell' && t.alone || !many) type_(t, lines.join(NEW_LINE).replace(/\t/g, '    '));
-    else if (t.pasted == clean) { t.pasted = ''; return type_(t, lines.join('\r')); }
+    else if (t.pasted == clean) { t.pasted = ''; return type_(t, says ? marked : lines.join('\r')); }
     else { t.pasted = clean; setTimeout(() => { t.pasted = ''; }, 6000); return tell(`This would run ${lines.length} lines at once. Paste it again if you want that.`); }
     if (many) tell(`${lines.length} lines pasted. Nothing runs before you press Enter.`);
   }
@@ -223,7 +223,7 @@ const terms = (() => {
     const b = T.buffer.active, rows = Array.from({length: T.rows}, (_, i) => b.getLine(b.baseY + i)?.translateToString(true) ?? '');
     rows.forEach((row_, i) => {
       const [, number, words] = row_.match(/^[\s│]*(?:[❯>]\s*)?([1-9])\. (.+?)[\s│]*$/) ?? [];
-      if (number == '1') Object.assign(found, {yes: /^Yes\b(?!.*\b(always|again|all)\b)/i.test(words) ? number : '', no: '', title: rows.slice(0, i).reverse().find(each => /[^\s│─╭╮]/.test(each))?.replace(/^[\s│]+|[\s│]+$/g, '') ?? ''});
+      if (number == '1') Object.assign(found, {yes: /^Yes(, proceed)?$/i.test(words) ? number : '', no: '', title: rows.slice(0, i).reverse().find(each => /[^\s│─╭╮]/.test(each))?.replace(/^[\s│]+|[\s│]+$/g, '') ?? ''});
       else if (number && /^No\b/.test(words)) found.no = number;
     });
     return found.yes && found.no ? found : null;

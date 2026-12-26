@@ -1,5 +1,6 @@
 """What is right for a terminal in the app: which folder, which name, which picture, how a path is written there, and whether Claude Code is in it. The page, a program in the terminal and a project choose most of these words."""
 import re
+import unicodedata
 from pathlib import PureWindowsPath
 
 from friday.rules.words import clean
@@ -70,6 +71,11 @@ def quoted(path, program, claude=False):
     return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r'\1\1', path) + "' "   # PowerShell takes the curly ones for the same sign
 
 
+def plain(path):
+    """The same for a program that is not known: only a name that means nothing else to any of them, or ''."""
+    return f'"{path}" ' if all(sign in ' _:\\.-' or unicodedata.category(sign)[0] in 'LMN' for sign in path) else ''   # letters with their vowel signs, and digits
+
+
 def working(title):
     return bool(_WORKING.match(title))
 
@@ -98,8 +104,14 @@ def claude_in(programs, shell):
 
 
 def alone(programs, shell):
-    """Whether nothing else runs in this terminal: another program there takes pasted lines in its own way."""
-    return not any(parent == shell and called != 'conhost.exe' for parent, called in programs.values())
+    """Whether nothing else runs in this terminal: another program there takes pasted lines and quotation marks in its own way."""
+    seen = set()
+    while shell not in seen:
+        seen.add(shell)
+        inside = [(pid, called) for pid, (parent, called) in programs.items() if parent == shell and called != 'conhost.exe']
+        if len(inside) == 1 and inside[0][1] == 'bash.exe' == programs.get(shell, (0, ''))[1]:   # Git Bash is a small program that starts the real one
+            shell = inside[0][0]
+    return not inside
 
 
 def jpeg(data):

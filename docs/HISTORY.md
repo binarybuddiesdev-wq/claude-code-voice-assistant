@@ -110,7 +110,8 @@
     Several open-source ones were tried in a throw-away folder; xterm.js, which VS Code uses, too, was the lightest that runs in the window we have. The look was agreed on in a clickable design before a line was built.
     A terminal must outlive the app, so each lives in a small program of its own; Windows has the console for it since version 10. One key needs 4 milliseconds to the screen, 20,000 lines 2.7 seconds, with 61 pictures a second beside it.
     Its page can type commands, which no page of the app could before, so the review looked for ways into it. Five things were repaired: lines pasted into a program inside PowerShell would have run at once; text on the screen could switch on a way of pasting that PowerShell does not know; a Git store could lead to another computer by way of a second one;
-    Git LFS could be started by a project; and a question that opened while words were written could have got a digit out of them as its answer. A code editor in the app is an idea for later.
+    Git LFS could be started by a project; and a question that opened while words were written could have got a digit out of them as its answer. Anthropic's reviewer then found four more of the same kinds: a project inside the project whose Git folder lies on another computer, a file name quoted for PowerShell while another program was reading, "Yes" buttons for answers that allow more than once, and
+    the way of pasting still believed of unknown programs. What the screen says is believed now only of Claude Code and Git Bash, and a Yes only of the exact words. A code editor in the app is an idea for later.
 
 ## Tried and dropped
 

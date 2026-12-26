@@ -35,13 +35,13 @@ SHOW = '''
 PASTE = '''
 const send = async (shell, state, bracketed, text, times = 1, alone = true) => { const t = {id: 'x', shell, state, alone, screen: {out: '', T: {modes: {bracketedPasteMode: bracketed}}}}; askedHere.length = 0; for (let i = 0; i < times; i++) terms.paste(t, text); await new Promise(done => setTimeout(done, 5)); return askedHere.filter(([what]) => what == 'terminal_type').map(([, , sent]) => sent).join(''); };
 const TEXT = 'one\\r\\n\\x1b[201~\\x03two\\x9b\\n';
-(async () => { console.log(JSON.stringify([await send('powershell', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT, 2), await send('cmd', 'shell', false, 'one\\n'), await send('bash', 'shell', true, TEXT), await send('cmd', 'claude', false, TEXT), await send('powershell', 'shell', true, TEXT), await send('powershell', 'shell', false, TEXT, 1, false), await send('powershell', 'shell', true, 'a\\nb', 1, false)])); process.exit(0); })();
+(async () => { console.log(JSON.stringify([await send('powershell', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT, 2), await send('cmd', 'shell', false, 'one\\n'), await send('bash', 'shell', true, TEXT), await send('cmd', 'claude', false, TEXT), await send('powershell', 'shell', true, TEXT), await send('powershell', 'shell', false, TEXT, 1, false), await send('powershell', 'shell', true, 'a\\nb', 1, false), await send('powershell', 'shell', true, 'a\\nb', 2, false), await send('bash', 'shell', true, 'a\\nb', 1, false)])); process.exit(0); })();
 '''
 QUESTION = '''
 const questionOn = (rows, state = 'claude') => terms.question({state, screen: {T: {rows: rows.length, buffer: {active: {baseY: 0, getLine: i => ({translateToString: () => rows[i]})}}}}});
 console.log(JSON.stringify([
   questionOn(['Bash command', '', ' Do you want to proceed?', ' ❯ 1. Yes', '   2. Yes, and don’t ask again for: npm *', '   3. No', '']), questionOn(['│ Do you want to make this edit? │', '│ > 1. Yes │', '│   2. No, and tell Claude what to do differently (esc) │']),
-  questionOn(['Which one?', '❯ 1. Red', '  2. Blue', '  3. No colour']), questionOn(['1. Yes', 'and then nothing']), questionOn(['1. Yes', '2. No'], 'shell'), questionOn(['1. Yes', '2. No', 'Really?', '❯ 1. Delete all', '  2. Keep']), questionOn(['Really?', '❯ 1. Yes, and always allow it', '  2. No']),
+  questionOn(['Which one?', '❯ 1. Red', '  2. Blue', '  3. No colour']), questionOn(['1. Yes', 'and then nothing']), questionOn(['1. Yes', '2. No'], 'shell'), questionOn(['1. Yes', '2. No', 'Really?', '❯ 1. Delete all', '  2. Keep']), ...['and always allow it', 'for this session', 'for every project', 'I trust it'].map(words => questionOn(['Really?', `❯ 1. Yes, ${words}`, '  2. No'])).filter(Boolean),
 ])); process.exit(0);
 '''
 
@@ -79,19 +79,20 @@ class TheTerminalPage(unittest.TestCase):
 
     def test_nothing_that_you_paste_runs_or_acts_as_a_key(self):
         line = '\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_'
-        powershell, cmd, cmd_twice, one_line, bash, claude, lied, inside, python = self.run_there(PASTE)
+        powershell, cmd, cmd_twice, one_line, bash, claude, lied, inside, unknown, python, in_bash = self.run_there(PASTE)
         self.assertEqual(powershell, f'one{line}[201~two')
         self.assertEqual((cmd, cmd_twice, one_line), ('', 'one\r[201~two', 'one'), 'the old command line would run each line: only when you paste it again')
         self.assertEqual(bash, '\x1b[200~one\r[201~two\r\x1b[201~', 'the sign for the end comes only at the end')
         self.assertEqual((lied, inside), (powershell, ''), 'text on the screen says it takes pasted lines; another program runs in PowerShell')
+        self.assertEqual((unknown, in_bash), ('', ''), 'only the screen says that this program can take lines together')
         self.assertEqual(python, '\x1b[200~a\rb\x1b[201~')
         self.assertEqual(claude, 'one\x1b\r[201~two')
 
     def test_yes_and_no_only_for_a_question_that_is_there(self):
-        asked, framed, other, half, shell, older, always = self.run_there(QUESTION)
+        asked, framed, other, half, shell, older, *more = self.run_there(QUESTION)
         self.assertEqual((asked['yes'], asked['no'], asked['title']), ('1', '3', 'Do you want to proceed?'))
         self.assertEqual((framed['yes'], framed['no'], framed['title']), ('1', '2', 'Do you want to make this edit?'))
-        self.assertEqual((other, half, shell, older, always), (None,) * 5)
+        self.assertEqual((other, half, shell, older, more), (None, None, None, None, []), 'and only a plain yes')
 
 
 if __name__ == '__main__':

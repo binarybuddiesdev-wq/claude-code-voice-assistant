@@ -207,8 +207,14 @@ class Terminals:
     def drop(self, number, paths):
         """Files that you let fall on a terminal: their names are written there, and nothing happens before you press Enter."""
         one = self._one(number)
-        inside = bool(aim.claude(number))
-        keeper.ask(number, 'type', text=''.join(shells.quoted(path, one['shell'], inside) for path in paths[:MOST_DROPPED] if os.path.isabs(path) and path.isprintable()))
+        inside, good = bool(aim.claude(number)), [path for path in paths[:MOST_DROPPED] if os.path.isabs(path) and path.isprintable()]
+        if inside or shells.alone(window.processes(), keeper.ask(number, 'facts')['pid']):
+            written = [shells.quoted(path, one['shell'], inside) for path in good]
+        else:
+            written = [shells.plain(path) for path in good]
+        if not all(written):
+            raise Refused('Another program runs in this terminal, and this name could mean something else to it. Type it yourself.')
+        keeper.ask(number, 'type', text=''.join(written))
 
     def rename(self, number, name):
         self._change(number, name=shells.name(name, [one['name'] for one in _kept()['terminals'] if one['id'] != number]))

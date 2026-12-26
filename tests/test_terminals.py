@@ -71,6 +71,10 @@ class Rules(unittest.TestCase):
         programs = {5: (1, 'powershell.exe'), 6: (5, 'conhost.exe'), 7: (1, 'cmd.exe')}
         self.assertTrue(shells.alone(programs, 5))
         self.assertFalse(shells.alone({**programs, 8: (5, 'cmd.exe')}, 5))
+        bash = {5: (1, 'bash.exe'), 6: (5, 'bash.exe')}
+        self.assertTrue(shells.alone(bash, 5))
+        self.assertFalse(shells.alone({**bash, 7: (6, 'python.exe')}, 5))
+        self.assertFalse(shells.alone({5: (1, 'cmd.exe'), 6: (5, 'bash.exe')}, 5))
 
     def test_claude_code_shows_in_its_title_that_it_works(self):
         for title, works in (('◐ Fix the page', True), ('⠂ Fix', True), ('✳ Fix the page', False), ('Claude Code', False), ('', False), ('PS ◐', False)):
@@ -143,6 +147,33 @@ class Differences(unittest.TestCase):
             with mock.patch.object(changes.subprocess, 'run') as run, self.assertRaises(changes.NotKnown):
                 changes.since_last_commit(str(folder))
             run.assert_not_called()
+
+    @unittest.skipUnless(changes.git(), 'Git is not here')
+    def test_nor_one_of_a_project_inside(self):
+        folder, git = self.project()
+        inner = folder / 'deep' / 'inner'
+        inner.mkdir(parents=True)
+        git('init', str(folder / 'fine'))
+        self.assertIn('a.txt', [one['file'] for one in changes.since_last_commit(str(folder))], 'a project inside is no harm by itself')
+        away = {'.git': 'gitdir: //server/share/.git', '.GIT': 'gitdir: \\\\server\\share'}
+        for name, written in away.items():
+            changes._looked_through.clear()
+            (inner / name).write_text(written)
+            with mock.patch.object(changes.subprocess, 'run') as run, self.assertRaises(changes.NotKnown):
+                changes.since_last_commit(str(folder))
+            run.assert_not_called()
+            (inner / name).unlink()
+        changes._looked_through.clear()
+        with mock.patch.object(changes, 'PATIENCE', -1), mock.patch.object(changes.subprocess, 'run') as run:
+            for _ in range(2):   # the second time without looking again
+                with self.assertRaisesRegex(changes.NotKnown, 'too many'):
+                    changes.since_last_commit(str(folder))
+            run.assert_not_called()
+        changes._looked_through.clear()
+        (folder / 'fine' / '.git' / 'commondir').write_text('//server/share')
+        with mock.patch.object(changes.subprocess, 'run') as run, self.assertRaises(changes.NotKnown):
+            changes.since_last_commit(str(folder))
+        run.assert_not_called()
 
     def test_without_git_it_says_why(self):
         with self.assertRaisesRegex(changes.NotKnown, 'not under Git'):
@@ -520,11 +551,29 @@ class WhatThePageCanDo(unittest.TestCase):
 
     def test_files_that_you_let_fall_are_only_written(self):
         aim.claude.return_value = 0
+        self.alone(True)
         self.all._terminals.drop(self.A, ['C:\\my shop\\a.txt', 'relative.txt', 'C:\\x\r\ndel y', 'C:\\x\x1b[A'])
-        written = self.typed[0][2]['text']
+        written = self.typed[-1][2]['text']
         self.assertIn('C:\\my shop\\a.txt', written)
         for bad in ('\r', '\n', '\x1b', 'relative', 'del y'):
             self.assertNotIn(bad, written)
+
+    def alone(self, is_it):
+        keeper.ask.side_effect = lambda number, do, **more: self.typed.append((number, do, more)) or {'pid': 5}
+        patch = mock.patch.object(terminals.window, 'processes', return_value={5: (1, 'cmd.exe'), **({} if is_it else {6: (5, 'powershell.exe')})})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_file_for_an_unknown_program_has_a_plain_name_or_none(self):
+        aim.claude.return_value = 0
+        self.alone(False)
+        self.all._terminals.drop(self.A, ['C:\\my shop\\రాము-1.txt'])
+        self.assertEqual(self.typed[-1][1:], ('type', {'text': '"C:\\my shop\\రాము-1.txt" '}))
+        self.typed.clear()
+        for sign in "$`%^&()';!{}[]=,~#@+\u2018\u2019\u201c\u201d":
+            with self.assertRaises(Refused, msg=sign):
+                self.all._terminals.drop(self.A, ['C:\\good.txt', f'C:\\a{sign}b.txt'])
+        self.assertNotIn('type', [do for _, do, _ in self.typed])
 
     def test_only_addresses_leave_the_app(self):
         with mock.patch.object(terminals.programs.os, 'startfile') as started:

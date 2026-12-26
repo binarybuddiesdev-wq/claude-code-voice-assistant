@@ -66,7 +66,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | "The terminal did not start" | `friday status` shows the reason. Is the folder still there? For Git Bash, Git has to be on this computer |
 | "This terminal is closed" | Windows was shut down or its program ended. **Open it again** starts a new one in the same folder. What stood on the screen is gone; Claude Code's conversation is not: press Enter behind `claude --continue` |
 | "This would run 5 lines at once" | The Command Prompt, or a program in the terminal, runs each pasted line at once. Look at them, and paste again within six seconds if you want that |
-| "I have nothing to compare it with" under What changed | The project has no Git folder. "I cannot look into the Git folder": its commits lie on another computer or drive that the app does not touch |
+| "I have nothing to compare it with" under What changed | The project has no Git folder. "I cannot look into the Git folder": its commits, or a project inside it, lie on another computer that the app does not touch. "Too many folders": looking through them took over four seconds |
+| "Another program runs in this terminal, and this name could mean something else to it" | You let a file fall on a program that the app does not know, and its name has signs such as `$` or `&`. Type it there yourself |
 | No Yes and No buttons, although Claude asks | The question has other answers. Choose in the terminal itself |
 | The ring makes the text hard to read | Background: make it darker, or choose Plain |
 
