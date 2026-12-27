@@ -97,7 +97,7 @@ class Learning:
 
     def that_was_you(self):
         """You pressed "That was me" in the window."""
-        if self.refused.has(state.MINE.read_text(encoding='utf-8')):
+        if self.refused.has(state.patiently(state.MINE.read_text, encoding='utf-8')):
             self.refused.answer(self.learn_refused)
         else:
             self.just_missed.answer(self.learn_what_you_say_was_you)

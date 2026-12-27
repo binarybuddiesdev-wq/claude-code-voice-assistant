@@ -267,7 +267,7 @@ def on_ask(data):
     while answer is None and time.monotonic() < until and mark.exists():   # the mark goes away when you use the keyboard
         time.sleep(0.1)
         if reply.exists():
-            answer = reply.read_text(encoding='utf-8')
+            answer = state.patiently(reply.read_text, encoding='utf-8')
             state.remove(reply)
     if answer not in ('yes', 'no'):
         if mark.exists():

@@ -53,7 +53,7 @@ class Speaking:
         return self.on_it() or self.reminder() or self.long_work()
 
     def from_queue(self, file):
-        text, self.ready_at = file.read_text(encoding='utf-8'), None
+        text, self.ready_at = state.patiently(file.read_text, encoding='utf-8'), None
         state.remove(file)   # first of all: a damaged one must not come again and again
         item = json.loads(text)
         if 'command' in item:
@@ -177,7 +177,7 @@ class Speaking:
 
     def obey(self, command, working=False):
         if command == 'repeat' and state.LAST.exists():
-            return voice.synthesize(state.LAST.read_text(encoding='utf-8'), self.config), True
+            return voice.synthesize(state.patiently(state.LAST.read_text, encoding='utf-8'), self.config), True
         entry = LANGUAGES[self.config['language']]
         answer, listen = self.carry_out(command, working)
         return iter([voice.phrase(entry[answer], self.config)]), listen

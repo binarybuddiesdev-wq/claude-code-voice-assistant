@@ -997,6 +997,43 @@ class DamagedOrInUse(unittest.TestCase):
         with mock.patch.object(state, 'remove', side_effect=lambda path: (_ for _ in ()).throw(PermissionError()) if path == old else path.unlink(missing_ok=True)), mock.patch.object(Path, 'unlink', autospec=True, side_effect=self.refuse(old)):
             listener.clear_leftovers()
 
+    @contextlib.contextmanager
+    def held(self, file, seconds=0.15):
+        """Windows really refuses the file for a moment, as it does right after another part has written it."""
+        open_file = ctypes.WinDLL('kernel32', use_last_error=True).CreateFileW
+        open_file.argtypes, open_file.restype = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p], ctypes.c_void_p
+        handle = open_file(str(file), 0x80000000, 0, None, 3, 0, None)   # to read, shared with nobody, only one that is there
+        self.assertNotEqual(handle, ctypes.c_void_p(-1).value)
+        close = ctypes.WinDLL('kernel32').CloseHandle
+        close.argtypes = [ctypes.c_void_p]
+        later = threading.Timer(seconds, close, (handle,))
+        with self.assertRaises(PermissionError):
+            file.read_text(encoding='utf-8')
+        later.start()
+        try:
+            yield
+        finally:
+            later.join()
+
+    def test_what_another_part_has_just_written_is_read_a_moment_later(self):
+        from friday.logic import missed, speaking
+        line, mark, mine = state.QUEUE / '5-0-0.json', state.ASKING / 'held', state.MINE
+        forget(self, line, mark, mine)
+        state.write_atomic(line, '{"phrase": "okay"}')
+        with self.held(line):
+            self.assertTrue(speaking.Speaking.from_queue(mock.Mock(config=state.load_config()), line))
+        self.assertFalse(line.exists())
+        state.mark_question(mark, 'shown', 7, 'small')
+        for ask, expected in ((state.question_kind, 'shown'), (state.question_owner, 7), (state.is_small, True), (lambda mark: mark in state.open_questions(), True)):
+            with self.held(mark):
+                self.assertEqual(ask(mark), expected)   # else a key could be pressed while a question is open
+        state.write_atomic(mine, '12')
+        calls, learn = missed.JustMissed(), mock.Mock(return_value='learned')
+        calls.calls = [(12, 'sound')]
+        with self.held(mine), mock.patch.object(calls, '_tell'):
+            calls.answer(learn)
+        learn.assert_called_once_with('sound')
+
     @staticmethod
     def refuse(file, real=Path.unlink):
         def unlink(path, missing_ok=False):

@@ -2255,8 +2255,8 @@ class Permissions(unittest.TestCase):
                 if waiting := list(state.QUEUE.glob('*.json')):
                     break
                 time.sleep(0.05)
-            item = json.loads(waiting[0].read_text(encoding='utf-8'))
-            waiting[0].unlink()
+            item = json.loads(state.patiently(waiting[0].read_text, encoding='utf-8'))   # it is there a moment before Windows lets anybody read it
+            state.remove(waiting[0])
             self.assertEqual(item['question'], 'may_look')
             state.write_atomic(state.ANSWERS / item['reply'], answer)
             out = running.stdout.read().decode()

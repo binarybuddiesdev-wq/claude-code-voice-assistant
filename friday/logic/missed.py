@@ -27,7 +27,7 @@ class JustMissed:
 
     def answer(self, learn):
         """The window says that one of them was you. `learn` gets what was heard and returns a word for how it went."""
-        wanted = state.MINE.read_text(encoding='utf-8')
+        wanted = state.patiently(state.MINE.read_text, encoding='utf-8')
         if not wanted.isdigit():   # an answer that the window has not taken yet
             return
         call = next((call for call in self.calls if call[0] == int(wanted)), None)
@@ -61,7 +61,7 @@ def that_was_me(when):
     try:
         while time.monotonic() < until:
             time.sleep(0.1)
-            if (answer := state.MINE.read_text(encoding='utf-8')) and not answer.isdigit():
+            if (answer := state.patiently(state.MINE.read_text, encoding='utf-8')) and not answer.isdigit():
                 return answer
         return 'off'
     finally:

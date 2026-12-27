@@ -274,7 +274,7 @@ def call_small(mark, claude):
 
 def _question(mark):
     try:
-        return mark.read_text(encoding='utf-8').split()
+        return patiently(mark.read_text, encoding='utf-8').split()
     except (OSError, ValueError):
         return []
 
@@ -285,7 +285,7 @@ def is_small(mark):
 
 def question_kind(mark):
     try:
-        return (mark.read_text(encoding='utf-8').split() or [''])[0]
+        return (patiently(mark.read_text, encoding='utf-8').split() or [''])[0]
     except OSError:
         return ''
 
@@ -293,7 +293,7 @@ def question_kind(mark):
 def question_owner(mark):
     """The number of its Claude Code program, or 0."""
     try:
-        return int((mark.read_text(encoding='utf-8').split() + ['0', '0'])[1])
+        return int((patiently(mark.read_text, encoding='utf-8').split() + ['0', '0'])[1])
     except (OSError, ValueError):
         return 0
 

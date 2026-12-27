@@ -313,7 +313,7 @@ def _placed(pieces, settle):
 
 def answer(file):
     """One message, from the question to the spoken answer."""
-    asked = json.loads(file.read_text(encoding='utf-8'))
+    asked = json.loads(state.patiently(file.read_text, encoding='utf-8'))
     config = state.load_config()
     moment = telling.Moment(asked['prompt'], SMALL_TALK, config, asked['who'], not asked['beside'], asked['project'], asked['signs'])
     message = _question(moment)

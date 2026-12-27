@@ -45,7 +45,7 @@ Decide for each error which kind it is, before you write `except`:
 | Safety: who spoke, what is allowed, private or not, on or off | The file with the voices cannot be read | **It means no**, or "not known", and the keyboard. Never "it was the user", never "everybody may" |
 | The user is waiting for it | A message that cannot be sent | A tone or a word, and a line in the log |
 | Something small on the side | Your way of talking could not be compared | A line in the log, and go on |
-| It passes by itself | A file is in use for a moment | `state.patiently`; then one of the kinds above |
+| It passes by itself | A file is in use for a moment, most of all one that another part has just written | `state.patiently`, for reading, too; then one of the kinds above |
 | Not to be expected | A mistake in the program | Let it through to the outermost place, which writes it down and goes on |
 
 - Think of the whole way: when the hook stopped because of an error, Claude was told nothing, and a friend's words looked like typed ones.

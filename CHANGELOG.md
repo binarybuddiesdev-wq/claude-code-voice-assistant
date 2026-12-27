@@ -9,6 +9,9 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - **Claude can use it, if you allow it.** It opens what it built, clicks, writes and looks, while you watch, and **Stop** ends it. Your own pages are free; it asks before each other website and never fills in passwords, codes or payments. Off until you switch it on.
 - **Nothing stays** of what websites saved when the app is closed, unless you switch on "Keep me signed in".
 
+**Better**
+- **Nothing is lost when Windows holds a file for a moment.** What it should say, your spoken yes or no and the sign that a question is open are read again until they can be read.
+
 ## After 0.9 beta: it learns more surely (`885b356`)
 
 **Better**
