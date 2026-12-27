@@ -7,6 +7,8 @@ description: Use when installing the voice assistant on a new or another compute
 
 Follow `docs/INSTALL.md` in order; "Setting it up on a new computer" in `CLAUDE.md` says what you may run. Check each step before the next one.
 
+**With `voice-assistant-setup.exe`** Python and the libraries are inside: the user double-clicks it, and steps 1 to 4 fall away. Never run it for them: its questions wait for a voice.
+
 **You**
 1. Look, without changing anything: `claude --version`, `py -3 --version` (3.12 or newer), `git --version`. Is the folder in its final place, and not in OneDrive?
 2. `.\install.cmd --files-only` makes `venv` and loads the libraries. It takes some minutes.

@@ -11,8 +11,8 @@ listens only to the voices you teach it.
 ## Quick start
 
 1. Install Claude Code and sign in with a claude.ai account.
-2. Get this folder onto the computer, for example at `C:\friday-voice`.
-3. Double-click `install.cmd` and follow the questions. It takes about five minutes, most of it teaching the assistant your voice.
+2. Get this folder onto the computer, for example at `C:\friday-voice`, and double-click `install.cmd` in it. With the setup file `voice-assistant-setup.exe`, if you got one, you need neither this folder nor Python.
+3. Follow the questions. It takes about five minutes, most of it teaching the assistant your voice.
 4. That is all: it is connected to the Claude Code you use already, also in windows that are open. No second sign-in, no restart.
 5. Say the name you gave it, wait for the tones, and speak a full sentence.
 
@@ -124,10 +124,12 @@ These parts in this folder were made by others and keep their own terms. The tex
 | The glass in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
 | The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
 | The console behind it: `conpty.dll`, `OpenConsole.exe` | [Windows Terminal](https://github.com/microsoft/terminal) 1.25, Microsoft | MIT, `licenses/Windows-Terminal-MIT.txt` |
+| Only in the setup file: [Python](https://www.python.org) 3.14 | Python Software Foundation | PSF licence, in the file `LICENSE.txt` beside it |
+| Only in the setup file: `msvcp140.dll`, `vcruntime140.dll` and their seconds | Microsoft Visual C++ runtime | Microsoft's terms for its redistributable files |
 | Icons | [Lucide](https://lucide.dev) | ISC |
 | Fonts | [Funnel Display and Funnel Sans](https://github.com/Dicotype/Funnel), Anek Telugu | OFL 1.1 |
 
-The installer loads the libraries in `requirements.txt` from their makers, each with its own licence. Private mode, group mode and a short "turn off" load Meta's Omnilingual ASR, through sherpa-onnx, when you first use them.
+`install.cmd` loads the libraries in `requirements.txt` from their makers, each with its own licence; the setup file, packed with [Inno Setup](https://jrsoftware.org/isinfo.php), has them inside, with their licences. Private mode, group mode and a short "turn off" load Meta's Omnilingual ASR, through sherpa-onnx, when you first use them.
 The voices luna and leo load [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone when you first choose one. Its code is MIT, the model has the
 [OpenRAIL-M licence](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which forbids harmful uses.
 No sound of the online voices is in this folder: the app gets an example from Microsoft when you press play. Microsoft's and Sarvam's own terms hold for what their voices say.

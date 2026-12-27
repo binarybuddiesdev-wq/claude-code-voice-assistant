@@ -71,6 +71,7 @@ Follow each value that somebody from section 2 can choose, from where it comes i
 | Presses keys | `window.py`, `box.py` | Asked just before: right window, no open question, a real recording. Text only in private mode, one sign and Ctrl+U for your own waiting words, and into the window of a project that you named: only into an empty box, sent only when all of it was read there |
 | Opens the microphone | `microphone.py` | Not while off or paused, and closed again on every way out |
 | Reads arrays | `backup.py`, `speaker.py`, `voice.py`, `wake.py` | `allow_pickle` stays off, else a file is a program |
+| Is given to others | `tools/installer.py`, `tools/setup/assistant.iss` | Only what is committed, and what has a fingerprint; nothing that names who built it; for one user, without an administrator; it ends no program and deletes nothing that it did not bring |
 | Changes Windows' settings | `shim.py`, `startup.py` | Only its own entries, and a trial only in its own place |
 
 **The three that decide:** `permission.py` with `disk.py` (what a yes may do), `voices.py`, `together.py` and `whose.py` (whose voice, whose word), `private.py` (what may be spoken or kept). Any change there is the full review, however small.

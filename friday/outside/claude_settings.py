@@ -99,6 +99,13 @@ def connected(settings):
     return all(any(str(SCRIPT) in hook['args'] and Path(hook['command']).exists() for hook in ours(event)) for event in EVENTS)
 
 
+def other_copy(settings):
+    """The folder of another copy of the assistant that Claude Code uses in place of this one, when that is still there, or None."""
+    scripts = [Path(part) for groups in settings.get('hooks', {}).values() for group in groups for hook in group.get('hooks', []) if _is_ours(hook) for part in hook['args'] if str(part).replace('\\', '/').endswith('friday/hook.py')]
+    others = [script for script in scripts if script != SCRIPT and script.is_file()]
+    return others[0].parent.parent if others and SCRIPT not in scripts else None
+
+
 def program():
     """Claude Code itself, or None. Only from where its installers put it: in the PATH a project can have a program of that name, too."""
     places = (Path.home() / '.local' / 'bin' / 'claude.exe', Path(os.environ.get('APPDATA', '')) / 'npm' / 'claude.cmd', Path(os.environ.get('LOCALAPPDATA', '')) / 'Microsoft' / 'WinGet' / 'Links' / 'claude.exe')

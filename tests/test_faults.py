@@ -446,6 +446,7 @@ class TheCommand(unittest.TestCase):
         from friday.logic import upkeep
         with mock.patch.object(upkeep, 'off', side_effect=Refused('not yet')), mock.patch.multiple(upkeep, startup=mock.DEFAULT, claude_settings=mock.DEFAULT, identity=mock.DEFAULT, shim=mock.DEFAULT) as parts, \
                 mock.patch.object(state, 'is_running', return_value=True), mock.patch('builtins.print'):
+            parts['claude_settings'].other_copy.return_value = None
             self.assertRaises(Refused, upkeep.uninstall)
         parts['claude_settings'].uninstall.assert_called_once()
         parts['shim'].remove.assert_called_once()

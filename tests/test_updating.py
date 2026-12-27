@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,11 +21,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 from friday.logic import history, updating, upkeep  # noqa: E402
 from friday.logic.channel import Refused  # noqa: E402
-from friday.outside import programs, fetch, state, swap  # noqa: E402
+from friday.outside import claude_settings, programs, fetch, state, swap  # noqa: E402
 from friday.ui import app, cli  # noqa: E402
 from friday.rules import settings  # noqa: E402
 from friday.rules import versions  # noqa: E402
-import release  # noqa: E402  it is in the folder tools
+import installer  # noqa: E402  both are in the folder tools
+import release  # noqa: E402
 
 SECRET, PUBLIC = release.new_key('made up')
 KEY = serialization.load_pem_private_key(SECRET, b'made up')
@@ -121,7 +123,7 @@ class OnlyTheOriginal(unittest.TestCase):
         self.refused('could not be prepared')
 
     def test_a_place_outside_of_the_program_is_refused(self):
-        for name in ('../x', '/x', 'C:/x', 'C:x', 'a\\b', 'friday/../../x', 'x.', 'x ', 'friday/con', 'NUL.txt', 'a//b', '', 'venv/x', 'VENV/x', '.git/config', '.update/swap.py', '.claude/settings.json', '.claude/settings.local.json', 'x:y', 'x\n', 'é'):
+        for name in ('../x', '/x', 'C:/x', 'C:x', 'a\\b', 'friday/../../x', 'x.', 'x ', 'friday/con', 'NUL.txt', 'a//b', '', 'venv/x', 'VENV/x', 'python/x', 'Python/x', '.git/config', '.update/swap.py', '.claude/settings.json', '.claude/settings.local.json', 'x:y', 'x\n', 'é'):
             self.assertFalse(versions.inside(name), name)
         for name in subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True, encoding='utf-8').stdout.splitlines():   # noqa: S607  git has no fixed place
             self.assertTrue(versions.inside(name), name)
@@ -485,6 +487,56 @@ class MakingAVersion(unittest.TestCase):
         with mock.patch.object(release, 'git', return_value=' M x'):
             self.assertIn('GAVE UP: Something is not committed', told(release.make, lambda _: 'x'))
         self.assertIn('GAVE UP', told(lambda: release.news('## 1.0, x\n', '2.0')))
+
+
+
+class TheSetupFile(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+
+    def test_only_the_original_python_goes_in(self):
+        other = self.folder / 'python.zip'
+        other.write_bytes(b'something else')
+        with self.assertRaises(SystemExit) as refused:
+            installer.small_python(other, self.folder / 'python')
+        self.assertIn('not the original', str(refused.exception))
+        self.assertFalse((self.folder / 'python').exists())
+
+    def test_nothing_in_it_says_who_built_it(self):
+        (self.folder / 'good.py').write_text('nothing', encoding='utf-8')
+        self.assertEqual(installer.names_this_computer(self.folder), [])
+        (self.folder / 'bad.pyc').write_bytes(b'x' + str(Path.home()).encode('utf-16-le'))
+        (self.folder / 'worse.cfg').write_text(f'home = {self.folder.as_posix()}', encoding='utf-8')
+        (self.folder / 'worst.json').write_text(json.dumps(str(Path.home() / 'x')).upper(), encoding='utf-8')
+        self.assertEqual(sorted(installer.names_this_computer(self.folder)), ['bad.pyc', 'worse.cfg', 'worst.json'])
+
+    def test_it_is_for_one_user_and_ends_no_terminal(self):
+        text = (ROOT / 'tools' / 'setup' / 'assistant.iss').read_text(encoding='utf-8')
+        for line in ('PrivilegesRequired=lowest', 'CloseApplications=no', r'DefaultDirName={localappdata}\Programs\friday-voice'):
+            self.assertIn(f'\n{line}\n', text)
+        self.assertNotIn('taskkill', text.lower())
+        self.assertIn("if Runs(Place + '\\venv\\Scripts')", text, 'that a folder can be moved does not show that nothing in it runs')
+        self.assertNotRegex(text, r'Type: .*(USERPROFILE|\.friday-voice)', 'what is yours stays')
+
+
+class AnotherCopy(unittest.TestCase):
+    def test_a_copy_that_claude_code_does_not_use_takes_nothing_out(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        theirs = folder / 'friday' / 'hook.py'
+        theirs.parent.mkdir()
+        theirs.write_text('', encoding='utf-8')
+        entry = {'hooks': {'Stop': [{'hooks': [{'type': 'command', 'command': 'python.exe', 'args': ['-I', str(theirs), 'stop']}]}]}}
+        with mock.patch.object(upkeep.claude_settings, 'read', return_value=entry), mock.patch.object(upkeep.claude_settings, 'uninstall') as out, mock.patch.object(upkeep, 'off') as off, mock.patch.object(upkeep.shim, 'remove') as command:
+            with self.assertRaises(Refused):
+                upkeep.uninstall()
+            for untouched in (out, off, command):
+                untouched.assert_not_called()
+        self.assertIsNone(claude_settings.other_copy(claude_settings.with_friday(entry, 'python.exe')), 'this one is used')
+        self.assertIsNone(claude_settings.other_copy({}))
+        theirs.unlink()
+        self.assertIsNone(claude_settings.other_copy(entry), 'it is gone, so there is nothing to spare')
 
 
 if __name__ == '__main__':

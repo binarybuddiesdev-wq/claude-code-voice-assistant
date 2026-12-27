@@ -5,6 +5,12 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 ## After 0.9 beta: a browser in the app
 
 **New**
+- **One setup file for people without Python:** a double click, and Python and all libraries are there, only for your own Windows account. A newer one goes over it and keeps your voice, your names and open terminals. It is not signed yet, so Windows warns about it.
+- **`friday uninstall` spares another copy:** in a folder that Claude Code does not use, it takes nothing out.
+- **The app needs much less memory, and looks the same.** The part that draws took about 510 MB with the ring moving, now about 320, and about 220 instead of 330 while it rests. When the window is minimised or a website lies over the ring, nothing is drawn. With 20 terminals that write at once it stays at 60 pictures a second.
+- **It fits itself to a computer with little memory** (8 GB, or hardly any left): the ring is drawn with fewer points, and moves as before. Nothing has to be set.
+- **Ctrl+C stops what runs in a terminal of the app**, such as `npm run dev`. Before, Windows had told every program in there to take no notice of it. It works in terminals that you open from now on.
+- **The glass ring is seen on the Browser page**, too: a new page is clear glass, and the ring stands beside the words.
 - **A browser in the app.** Its own page, **Browser**, or beside a terminal with the globe or Alt+B. Type an address or words to look for; a new page shows what runs in your terminals. An address in a terminal opens there with a click.
 - **Claude can use it, if you allow it.** It opens what it built, clicks, writes and looks, while you watch, and **Stop** ends it. Your own pages are free; it asks before each other website and never fills in passwords, codes or payments. Off until you switch it on.
 - **Nothing stays** of what websites saved when the app is closed, unless you switch on "Keep me signed in".

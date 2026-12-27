@@ -30,4 +30,4 @@ def inside(name):
     parts = name.split('/')
     if not all(re.fullmatch(r'[A-Za-z0-9_.-]*[A-Za-z0-9_-]', part) and not re.match(r'(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)', part, re.IGNORECASE) for part in parts):
         return False
-    return parts[0].lower() not in ('venv', '.git', '.update') and not (parts[0].lower() == '.claude' and parts[1:2] != ['skills'] and name != '.claude/claude-security-guidance.md')
+    return parts[0].lower() not in ('venv', 'python', '.git', '.update') and not (parts[0].lower() == '.claude' and parts[1:2] != ['skills'] and name != '.claude/claude-security-guidance.md')

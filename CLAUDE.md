@@ -16,6 +16,8 @@ Follow `docs/INSTALL.md` in order and check each step before the next. What you 
 4. The user must also allow the microphone in Windows and sign in to Claude Code with a claude.ai account.
 5. Claude Code need not be reopened, and nobody signs in again. Check `friday status`, and offer the commands in step 7 of `docs/INSTALL.md`. Then go through `docs/FIRST-STEPS.md` with them.
 
+With the setup file `voice-assistant-setup.exe` Python and the libraries are inside, and steps 2 and 3 are one double click by the user. `tools/installer.py` builds it; never run a built one on a computer where a copy is in use, not even to look: Claude Code would then use that one.
+
 If a step fails, look in `docs/TROUBLESHOOTING.md`, then in `%USERPROFILE%\.friday-voice\friday.log`.
 
 ## Skills

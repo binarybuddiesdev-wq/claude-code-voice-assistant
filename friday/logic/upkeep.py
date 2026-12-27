@@ -13,7 +13,7 @@ from friday.rules.languages import change_to
 
 SETTINGS_DAMAGED = f'Its settings file cannot be read: {claude_settings.SETTINGS}. Nothing in it was changed. Put it right, or bring back an older copy, and try again.'
 WINDOWS_SPEAKS = {0x4A: 'telugu', 0x39: 'hindi', 0x49: 'tamil', 0x4B: 'kannada'}   # the first ten bits of Windows' number for its language
-NOT_EXPORTED, HIDDEN_BUT_NEEDED = {'venv', '__pycache__', 'export'}, {'.gitignore', '.gitattributes', '.githooks', '.github'}
+NOT_EXPORTED, HIDDEN_BUT_NEEDED = {'venv', 'python', '__pycache__', 'export'}, {'.gitignore', '.gitattributes', '.githooks', '.github'}
 
 
 def connect_again():
@@ -187,6 +187,12 @@ def restore_backup(file, password):
 
 
 def uninstall():
+    try:
+        other = claude_settings.other_copy(claude_settings.read())
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        other = None   # damaged: said below
+    if other:   # it would lose its connection, its command and its place in the Start menu
+        raise Refused(f'Claude Code uses the copy in {other}, not this one. Nothing was taken out. You can delete {state.ROOT} yourself.')
     try:
         off()
     except Refused as problem:   # the rest is taken out all the same

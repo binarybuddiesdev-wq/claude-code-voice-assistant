@@ -34,6 +34,9 @@ turns your speech into text, needs the account. The current instructions are at 
 
 ## 3. Get the assistant
 
+**With the setup file, the shortest way:** do step 4 first, then double-click `voice-assistant-setup.exe`. Python and all libraries are inside, it asks for no administrator, and it goes into `%LOCALAPPDATA%\Programs\friday-voice`. It is not signed: Windows may say "Windows protected your PC".
+Go on with "More info" and "Run anyway" only when it comes from the page of this project; `Get-FileHash voice-assistant-setup.exe` shows its fingerprint, to compare with the one published there. At the end it asks the questions 6 to 9 of step 5. Then go on with step 6. No setup file on that page yet? Then take one of the other ways.
+
 Choose a folder that will stay where it is, such as `C:\friday-voice`. Not OneDrive, and not a USB stick.
 
 **Without Git:** on the [page of the project](https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant/releases/latest) press "Source code (zip)" under the newest version, and unzip it to `C:\friday-voice`, so that `install.cmd` lies directly in it.
@@ -138,7 +141,11 @@ connection, the Start menu entry and the start with Windows point to the old one
 **Go back to a version that worked:** `git tag -n` lists the saved ones. Then `friday off`, `git switch --detach v0.9-beta`, `friday on`.
 `git switch main` returns to the newest.
 
+**With the setup file:** a newer one goes over it. Close the app and the windows of Claude Code first; terminals in the app go on. Your voice, names and settings stay. The assistant is off afterwards.
+
 ## Remove
+
+**It came with the setup file:** Windows' Settings → Apps → Installed apps → Voice Assistant for Claude Code → Uninstall. That does all of the following, except for your voice data.
 
 `friday uninstall` stops the assistant, takes it out of Claude Code, the Start menu and the start with Windows, and puts Claude Code's earlier voice setting back.
 Terminals that are open in the app go on: end them there first, with the × beside each name.

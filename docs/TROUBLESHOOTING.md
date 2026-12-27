@@ -98,6 +98,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `THESE PACKAGES DO NOT MATCH THE HASHES` | A download was damaged or changed. Try again. Never remove the hashes to get past it |
 | No matching version of a library | Python is too new for it. Install Python 3.13 or 3.14, delete the `venv` folder, run `install.cmd` again |
 | `DLL load failed` | Install "Microsoft Visual C++ Redistributable" (x64) from Microsoft and try again |
+| The setup file says that the version before is still used | Close the app and every window of Claude Code, press Back and try again. Until then nothing was changed |
+| `Claude Code uses the copy in ..., not this one` | There are two copies on this computer. `friday uninstall` works for the one that is used; the other folder can simply be deleted |
 | `belongs to another program` | Another tool already has a `friday` command in `%USERPROFILE%\.local\bin`. Rename that one |
 | `friday uninstall` says that it still runs in the background | Everything else is removed. Sign out of Windows once |
 | The assistant did not start after a restart | It was turned off before, and stays off on purpose. Open the app and press **Turn on**. Otherwise check Settings → App → Start with Windows |

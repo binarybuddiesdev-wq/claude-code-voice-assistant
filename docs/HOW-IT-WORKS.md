@@ -93,6 +93,12 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 3. Then it turns the assistant off, asks the window to close and starts a copy of **swap.py** with the Python outside of `venv`, because no program can move the folder it runs from.
 4. **swap.py** waits until both have ended, keeps a copy of the old files, and puts each new one in the place of the old one in a single step. While they are mixed there is the file `swapping`; `run.py` looks for it at each start. The new version is asked to load all its parts (`run.py updating try`), and turned on if it was on before. When one of these fails, everything goes back.
 
+## The setup file
+
+`tools/installer.py` builds `releases\voice-assistant-setup.exe` out of a commit, for people who have no Python. Inside are Python's own small package from python.org (checked by its fingerprint), the libraries of `requirements.txt` in a finished `venv`, and Microsoft's C++ runtime, which a new Windows may lack.
+The small Python gets `venv` and `ensurepip` from the full one of the same number, because an update with newer libraries needs them. Nothing in it may name the computer it was built on: the tool looks through every file and refuses. `tools/setup/assistant.iss` tells Inno Setup what to do on the other computer:
+all of the version before is moved aside, and comes back when anything goes wrong; the Python of a terminal that is open stays where it is; the place of Python is written into `venv\pyvenv.cfg`.
+
 ## Four layers
 
 ```mermaid
@@ -235,6 +241,9 @@ These hold, too:
 - **After every push** somebody looks how the run "tests" on GitHub ended, and notes it with `--green <address of the run>` or, for its repair, `--red "what failed"`. The same lock refuses the next push until then, also one of guides, a new branch or a version. It believes the note; it cannot look at GitHub itself.
 - `.claude/claude-security-guidance.md` tells Anthropic's plugin `security-guidance`, which looks at each commit, what matters in this project.
 - Restart after a change: `friday off`, then `friday on`.
+- **Memory of the picture.** What costs most is drawing, not the terminals, so four rules hold. Edges are smoothed in four strips through one small buffer (`Smooth` in `src/engine.js`), not in one for the whole window. Frosted glass is drawn by the engine (`Frost`; which parts are made of it stands in `FROSTED` in `window.js`):
+  for a single `backdrop-filter` the browser copies the whole window for each picture, so only what opens for a moment may use it, and a test looks. Nothing is drawn, and the buffers are given back, when the ring rests, the window is minimised or a website covers it (`release`, `cover`).
+  And the text of a terminal that you have not looked at for ten minutes is let go, except of the last six, and read again from its keeper.
 - `friday/ui/engine.js` is built from `friday/ui/src/engine.js` with three.js (revision 180) and esbuild. Only for changes to the glass, in a folder outside this one with Node.js:
   `npm install --ignore-scripts three@0.180.0 esbuild@0.28.2`, copy `src/engine.js` there as `src.js`, then in Git Bash
   `npx esbuild src.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline --banner:js="/* built from src/engine.js, sha256 $(sha256sum src.js | cut -d' ' -f1), see docs/HOW-IT-WORKS.md */"`, and copy `out.js` over `friday/ui/engine.js`.

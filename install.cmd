@@ -1,6 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set "PY="
+if exist python\python.exe set "PY=python\python.exe"
+if defined PY goto :found
 call :find_python
 if defined PY goto :found
 echo The assistant needs Python, a free program from python.org. It is not on this computer yet, or it is too old.
