@@ -479,6 +479,10 @@ class HandingOver(unittest.TestCase):
         there = test_friday.text_window(self, code, self.TEXT)
         programs.begin('projects', 'two', str(there.pid), str(window.born(there.pid)), given=self.TEXT.encode())
         self.assertEqual(there.wait(100), 0)
+        until = time.monotonic() + 30
+        while not queued() and time.monotonic() < until:   # it says so a moment after Enter, and on a slow computer that came into the next test
+            time.sleep(0.02)
+        self.assertEqual(queued(), [{'phrase': 'handed_over'}])
 
 
 class Report(unittest.TestCase):
