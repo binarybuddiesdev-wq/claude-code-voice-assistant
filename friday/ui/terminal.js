@@ -7,7 +7,7 @@ const terms = (() => {
   const here = () => tab == 'terminal', fill = (el, text) => { if (el.was != text) { el.was = text; el.innerHTML = text; return true; } };
   const pause = ms => new Promise(done => setTimeout(done, ms)), files = n => `${n} ${n == 1 ? 'file' : 'files'}`;
 
-  let all = [], panes = [], focus = 0, aimed = '', loaded = false, usual = {kind: 'app', dark: 66}, told = '', felt = '', styled = '';
+  let all = [], panes = [], focus = 0, aimed = '', loaded = false, usual = {kind: 'app', dark: 66}, told = '', felt = '', styled = '', programs = [], begun = false;
   const now = () => panes[focus]?.t, screenIn = t => panes.find(p => p.screen && p.t == t);
   const tell = words => { const toast = $('#toast'); (sheets.walls || $('#sheet').open ? $('#sheet') : body).append(toast); void toast.offsetWidth; say(words); };
   const good = answer => { if (typeof answer == 'string' || answer?.problem) { tell(answer.problem ?? answer); return null; } return answer ?? {}; };
@@ -37,9 +37,10 @@ const terms = (() => {
   }
   setInterval(() => { if (!document.hidden) for (const t of all) if (t.asks && t.small && !screenIn(t) && !question(t)) glance(t).then(around.show); }, 1500);   // the question is drawn a moment after its mark
   async function load() {
-    const answer = good(await ask('terminals'));
+    const [answer, icons] = await Promise.all([ask('terminals').then(good), loaded ? null : ask('terminal_icons')]);
     if (!answer?.list) return;
-    walls.known(answer.walls); usual = answer.usual; loaded = true;
+    if (icons && !icons.problem) shellMark.real = icons;
+    walls.known(answer.walls); usual = answer.usual; programs = list(answer.shells); loaded = true;
     if (!panes.length && here()) { const last = answer.list.find(t => t.id == answer.last); if (last) { merge(answer.list); if (panes[0]) put(panes[0], all.find(t => t.id == last.id)); } }
     merge(answer.list); settle();
   }
@@ -49,8 +50,10 @@ const terms = (() => {
   const fonts = () => `'${P.terminal_font}',Indian,Consolas,'Nirmala UI',monospace`;
   const REPORT = /^\x1b(\[[?>=]?[\d;]*[cnRuy]|\]|P)/;   // what a terminal says about itself when a program asks: not again for old questions
   const NEW_LINE = '\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_';   // Shift and Enter, as Windows writes keys down: a new line in PowerShell without running it
+  // The sixteen colours of Windows Terminal. Only its dark blue and dark violet are the bright ones here: they could not be read before the ring.
+  const WINDOWS = {black: '#0c0c0c', red: '#c50f1f', green: '#13a10e', yellow: '#c19c00', blue: '#3b78ff', magenta: '#b4009e', cyan: '#3a96dd', white: '#cccccc', brightBlack: '#767676', brightRed: '#e74856', brightGreen: '#16c60c', brightYellow: '#f9f1a5', brightBlue: '#3b78ff', brightMagenta: '#b4009e', brightCyan: '#61d6d6', brightWhite: '#f2f2f2'};
   function makeScreen(t) {
-    const T = new Terminal({...looks(), allowTransparency: true, allowProposedApi: true, reflowCursorLine: true, scrollback: SCROLL, theme: {background: '#00000000', foreground: '#ffffff', cursor: '#ffffff', selectionBackground: '#ffffff55'}, linkHandler: {activate: (_, address) => hidden(address)}});
+    const T = new Terminal({...looks(), allowTransparency: true, allowProposedApi: true, reflowCursorLine: true, scrollback: SCROLL, theme: {background: '#00000000', foreground: '#ffffff', cursor: '#ffffff', selectionBackground: '#ffffff55', ...WINDOWS}, linkHandler: {activate: (_, address) => hidden(address)}});
     const s = {T, el: document.createElement('div'), fit: new FitAddon.FitAddon(), at: 0, on: false, running: false, caught: false, out: ''};
     s.el.className = 'term'; T.loadAddon(s.fit); letters.begin(T);
     T.onData(data => { if (s.caught || !REPORT.test(data)) type_(t, data); });
@@ -63,6 +66,24 @@ const terms = (() => {
     s.el.addEventListener('paste', e => { e.preventDefault(); e.stopPropagation(); paste(t, e.clipboardData?.getData('text/plain') ?? ''); }, true);
     return s;
   }
+  /** Drawn by the graphics card while you see it. Without one, or when it is taken away, xterm.js draws with the page: slower, and with gaps in pictures out of blocks when the lines stand further apart. */
+  function onCard(s) {
+    if (s.card || !s.T.element) return;
+    const card = new WebglAddon.WebglAddon();
+    try { card.onContextLoss(() => offCard(s)); s.T.loadAddon(card); s.card = card; clear(card); } catch { card.dispose(); }
+    document.fonts.load(`16px Indian`, 'తె').then(() => s.card?.clearTextureAtlas());   // a word drawn before its font was there would stay as it is
+  }
+  /** xterm-webgl.js paints black behind grey letters, because it takes "no colour" for one that covers everything. Behind ours is the ring, so there it has to stay clear. Its newest version does it, too. */
+  function clear(card) {
+    const own = Object.getPrototypeOf(card._renderer?._rectangleRenderer?.value ?? {}), paint = own._updateRectangle;
+    if (!paint || paint.clear) return;
+    own._updateRectangle = function (to, at, ink, ground, ...rest) {
+      paint.call(this, to, at, ink, ground, ...rest);
+      if (!(ink & 0x4000000) && !(ground & 0x3000000)) to.attributes[at + 7] = 0;   // not turned round, and no colour of its own
+    };
+    own._updateRectangle.clear = true;
+  }
+  function offCard(s) { const {card} = s; s.card = null; card?.dispose(); }
   function open(p) {   // it can be measured only in its place
     const s = p.screen = p.t.screen ??= makeScreen(p.t);
     p.el.insertBefore(s.el, $('.rail', p.el));
@@ -73,9 +94,9 @@ const terms = (() => {
     const {t, screen: s} = p, closed = t.state == 'closed';
     $('.asleep', p.el).hidden = !closed; s.el.hidden = closed;
     if (closed) { s.on = s.caught = false; if (s.at) { s.at = 0; s.T.reset(); } if (here() && !t.tried) { t.tried = true; again(t); } }
-    else { s.on = here(); s.brief = false; if (s.on && !s.running) follow(t, s); fitted(p); }
+    else { s.on = here(); s.brief = false; if (s.on) onCard(s); if (s.on && !s.running) follow(t, s); fitted(p); }
   }
-  const sleep = s => { s.on = false; };
+  const sleep = s => { s.on = false; offCard(s); };   // a browser has room for 16 pictures of the graphics card, and there can be 30 terminals
   async function follow(t, s) {
     s.running = true;
     while (s.on) {
@@ -122,7 +143,7 @@ const terms = (() => {
     if (!clean) return tell('There is no text to paste');
     if (says && (t.state == 'claude' || t.shell == 'bash' && t.alone)) type_(t, marked);
     else if (t.state == 'claude') type_(t, lines.join('\x1b\r').replace(/\t/g, '    '));
-    else if (t.shell == 'powershell' && t.alone || !many) type_(t, lines.join(NEW_LINE).replace(/\t/g, '    '));
+    else if (['powershell', 'vs-powershell'].includes(t.shell) && t.alone || !many) type_(t, lines.join(NEW_LINE).replace(/\t/g, '    '));
     else if (t.pasted == clean) { t.pasted = ''; return type_(t, says ? marked : lines.join('\r')); }
     else { t.pasted = clean; setTimeout(() => { t.pasted = ''; }, 6000); return tell(`This would run ${lines.length} lines at once. Paste it again if you want that.`); }
     if (many) tell(`${lines.length} lines pasted. Nothing runs before you press Enter.`);
@@ -255,7 +276,7 @@ const terms = (() => {
   const titled = (rows, at, wide) => ({title: rows[at]?.replace(/^[\s│]+|[\s│]+$/g, '') ?? '', ...above(rows, Math.max(0, at), wide)});
   const button = (does, words, main = '') => `<button class="b ${main}" data-act="${does}">${words}</button>`;
   function line() {   // [large, small, buttons]
-    const t = now(), name = esc(t?.name), other = all.find(each => each.asks && each != t), called = esc(P.wake_phrase);
+    const t = now(), name = esc(t?.name), called = esc(P.wake_phrase);
     if (mood == 'listening') { const to = all.find(each => each.id == aimed); return ['Listening to you…', to ? `It goes into ${esc(to.name)}` : 'It goes into another window', button('send', 'Send now', 'main') + button('cancel', 'Cancel')]; }
     if (mood == 'speaking') return [esc(said || MOODS.speaking[1]()), 'Here’s your answer', button('hush', 'Stop')];
     if (!t) return ['No terminal is open', 'Choose a project, or press New terminal', ''];
@@ -264,7 +285,6 @@ const terms = (() => {
       return asked ? [esc(asked.title.slice(0, 160)) || 'Claude asks you something', `Claude asks in ${name}. Click, or press ${asked.yes} or ${asked.no}${voice}`, button('yes', 'Yes', 'main') + button('no', 'No')] : ['Claude asks you something', `Answer it in ${name}${voice}`, ''];
     }
     if (around.named) return ['Your message is there', `It went into ${esc(around.by(around.named)?.name ?? 'another project')}, because you named it`, ''];
-    if (other) return [`${esc(other.name)} asks you something`, 'Claude waits there for your answer', button('look', 'Look', 'main')];
     if (t.state == 'closed') return ['This terminal is closed', 'It opens in the folder where you were last', ''];
     if (t.busy) return ['Claude is working', `In ${name}. You can close this window, it goes on`, button('stop', 'Stop')];
     if (mood == 'off') return ['I’m off', 'You can type here. Turn me on to talk', button('on', 'Turn on')];
@@ -326,17 +346,18 @@ const terms = (() => {
   }
   let beside = false, opening = false;
   function choose(side_ = false) { beside = side_; sheets.choose(); }
-  async function openTo(folder) {
+  async function openTo(folder, shell = '') {
     if (opening) return;
     opening = true;
-    const answer = good(await ask('terminal_new', folder));
+    const first = !all.length && !begun, answer = good(await ask('terminal_new', folder, '', shell));
     opening = false;
     if (!answer?.id) return;
     $('#chooser').hidden = true; merge(answer.list);
     const t = all.find(each => each.id == answer.id);
     if (!t) return;
     if (beside && panes.length == 1 && panes[0].t != t) { addPane(t); focus = 1; }
-    pick(t);
+    pick(t); begun = true;
+    if (first) tell('Your terminals go on when you close this window');
   }
   async function again(t) { const answer = good(await ask('terminal_again', t.id)); if (answer?.list) { merge(answer.list); settle(); keyboard(); } }
   async function end(t) {
@@ -352,7 +373,7 @@ const terms = (() => {
     if (!t.allSure) { t.allSure = true; setTimeout(() => { t.allSure = false; }, 4500); return tell(`This ends all ${tabs.length} terminals of ${t.name}. Press × again to do it.`); }
     for (const each of tabs) { each.sure = true; await end(each); }
   }
-  const newTab = t => { beside = false; return openTo(t.home); };
+  const newTab = (t, shell = '') => { beside = false; return openTo(t.home, shell); };
   function visit(t) { if (!here()) go('terminal'); pick(t); }
   async function project(name) {   // where something was finished
     const found = good(await ask('terminal_project', name));
@@ -428,10 +449,10 @@ const terms = (() => {
   const textOf = T => { const b = T.buffer.active, rows = []; for (let y = 0; y < b.length;) { const {to, text} = whole(T, y); rows.push(text.trimEnd()); y = to + 1; } return rows.join('\n').trimEnd(); };
 
   const around = makeSidebar({
-    here, now, tell, good, fill, ic, IC, question, glance, merge, settle, pick, end, endAll, newTab, visit, beside: putBeside, diff: t => { if (now() != t) pick(t); diff(t); }, stop: t => type_(t, '\x1b'), keyboard: () => keyboard(), get all() { return all; }, get panes() { return panes; },
+    here, now, tell, good, fill, ic, IC, question, programs: () => programs, settings: () => sheets.acts.set(), glance, merge, settle, pick, end, endAll, newTab, visit, beside: putBeside, diff: t => { if (now() != t) pick(t); diff(t); }, stop: t => type_(t, '\x1b'), keyboard: () => keyboard(), get all() { return all; }, get panes() { return panes; },
   });
   const sheets = makeSheets({
-    IC, tell, now, noMenus, paper, fonts, restyle, set, openTo, type: keyboard,
+    IC, tell, now, noMenus, programs: () => programs, paper, fonts, restyle, set, openTo, type: keyboard,
     peek(rows) { const T = now()?.screen?.T, b = T?.buffer.active; return b ? Array.from({length: Math.min(rows, b.length)}, (_, i) => b.getLine(b.viewportY + i)?.translateToString(true) ?? '').join('\n') : ''; },
     keepGround(t) { t.mine = performance.now(); ask('terminal_ground', t.id, t.ground).then(good); },
     noWall(id, ground) { for (const t of all) if (t.ground.pic == id) t.ground = {...ground}; },
@@ -444,7 +465,7 @@ const terms = (() => {
     prev: (b, p) => jump(p, -1), next: (b, p) => jump(p, 1), unfind: (b, p) => unfind(p), copyall: (b, p) => { copy(textOf(p.screen.T)); tell('Everything is copied'); },
     copysel: (b, p) => { if (p.screen.T.hasSelection()) { copy(p.screen.T.getSelection()); tell('Copied'); } else tell('Select some text first'); keyboard(); },
     paste: (b, p) => navigator.clipboard.readText().then(text => { paste(p.t, text); keyboard(); }, () => tell('Press Ctrl+V to paste')),
-    yes: () => answer(true), no: () => answer(false), stop: () => { type_(now(), '\x1b'); keyboard(); }, look: () => pick(all.find(t => t.asks && t != now()) ?? now()), send: () => ask('terminal_button', 'send'), cancel: () => ask('terminal_button', 'cancel'), hush: () => ask('hush'), resume: () => ask('pause'), on: () => turn(true),
+    yes: () => answer(true), no: () => answer(false), stop: () => { type_(now(), '\x1b'); keyboard(); }, send: () => ask('terminal_button', 'send'), cancel: () => ask('terminal_button', 'cancel'), hush: () => ask('hush'), resume: () => ask('pause'), on: () => turn(true),
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -465,6 +486,8 @@ const terms = (() => {
     const key = e.key.toLowerCase(), p = panes[focus];
     if (e.key == 'Escape' && $('.menu:not([hidden])')) return () => { noMenus(); keyboard(); };
     if (e.key == 'F11') return () => full();
+    const nth = e.ctrlKey && e.shiftKey && !e.altKey && /^Digit([1-5])$/.exec(e.code)?.[1];   // where the key is, because Shift changes its sign
+    if (nth && now() && programs[nth - 1]) return () => { around.menu.close(); if (!e.repeat) newTab(now(), programs[nth - 1][0]); };
     if (e.key == 'F2' && p) return () => around.rename(p.t);
     if (e.altKey && !e.ctrlKey) return WITH_ALT[key] ?? (/^[1-9]$/.test(key) && around.projects()[key - 1] && (() => pick(around.projects()[key - 1])));
     if (!e.ctrlKey || e.altKey || !p) return null;
@@ -482,7 +505,8 @@ const terms = (() => {
   document.addEventListener('contextmenu', e => {
     const row_ = e.target.closest('.t,.a,.leaf'), p = panes.find(each => each.screen && each.el.contains(e.target));
     around.menu.close();
-    if (e.target.closest('#rowmenu,#terminals aside,.strip') && !e.target.closest('input')) e.preventDefault();
+    if (e.target.closest('#rowmenu,#terminals aside,.strip,.add_') && !e.target.closest('input')) e.preventDefault();
+    if (p && here() && !around.naming && e.target.closest('.add_')) { noMenus(); focus = panes.indexOf(p); settle(); return around.menu.shells(p); }
     if (row_ && here() && !around.naming) { noMenus(); return around.menu.open(row_); }
     if (!p || e.target.closest('input,.menu,.top')) return;
     e.preventDefault(); noMenus(); focus = panes.indexOf(p); settle();

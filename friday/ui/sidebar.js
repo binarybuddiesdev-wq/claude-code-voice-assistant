@@ -11,7 +11,7 @@ function makeSidebar(about) {
   const home = t => t.home.toLowerCase(), tabsOf = t => about.all.filter(each => home(each) == home(t)), last = new Map();
   const lastOf = t => { const one = last.get(home(t)); return about.all.includes(one) ? one : tabsOf(t)[0]; };   // the tab that you used last
   const projects = () => about.all.filter((t, i) => about.all.findIndex(each => home(each) == home(t)) == i).map(lastOf);
-  const SHELLS = {powershell: 'PowerShell', cmd: 'Command Prompt', bash: 'Git Bash'}, kind = t => t.tab || (isAgent(t) ? 'Claude' : SHELLS[t.shell] ?? 'Terminal');
+  const SHELLS = {powershell: 'PowerShell', cmd: 'Command Prompt', bash: 'Git Bash', 'vs-cmd': 'Dev Prompt', 'vs-powershell': 'Dev PowerShell'}, kind = t => t.tab || (isAgent(t) ? 'Claude' : SHELLS[t.shell] ?? 'Terminal');
   function label(t) {   // what stands on a tab
     const all = tabsOf(t), nth = all.filter(each => kind(each) == kind(t)).indexOf(t);
     return t.tab || (all.length < 2 ? t.name : `${kind(t)}${nth > 0 ? ` ${nth + 1}` : ''}`);
@@ -86,7 +86,7 @@ function makeSidebar(about) {
     const front = now(), shown_ = about.panes.map(p => home(p.t));
     fill($('#list'), projects().map((t, i) => {
       const many = tabsOf(t).length, on = front && home(front) == home(t), claude = worst(t), branch = t.branch ?? '';
-      return `<div class="t ${on ? 'on' : shown_.includes(home(t)) ? 'also' : ''}"><button data-act="pick" data-t="${esc(t.id)}" ${on ? 'aria-current="true"' : ''} aria-label="${esc(t.name)}" title="${slim() ? '' : `${esc(t.folder)}&#10;Double-click to rename`}">${badgeOf(t, claude ? stateOf(claude) : '')}<b>${esc(t.name)}</b>${claude ? '<i class="cc" title="Claude is running here">✻</i>' : ''}${branch ? `<small>${esc(branch)}</small>` : ''}${many > 1 ? `<span class="many_" title="${many} tabs">${many}</span>` : ''}</button>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<button class="end" data-act="endall" data-t="${esc(t.id)}" aria-label="End ${esc(t.name)}" title="${many > 1 ? `End all ${many} terminals of this project` : 'End this terminal'}">×</button></div>`;
+      return `<div class="t ${on ? 'on' : shown_.includes(home(t)) ? 'also' : ''}"><button data-act="pick" data-t="${esc(t.id)}" ${on ? 'aria-current="true"' : ''} aria-label="${esc(t.name)}" title="${slim() ? '' : `${esc(t.folder)}&#10;Double-click to rename`}">${badgeOf(t, claude ? stateOf(claude) : '')}<b>${esc(t.name)}</b>${branch ? `<small>${esc(branch)}</small>` : ''}${many > 1 ? `<span class="many_" title="${many} tabs">${many}</span>` : ''}</button>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<button class="end" data-act="endall" data-t="${esc(t.id)}" aria-label="End ${esc(t.name)}" title="${many > 1 ? `End all ${many} terminals of this project` : 'End this terminal'}">×</button></div>`;
     }).join(''));
   }
   const groups = agents => {
@@ -124,6 +124,40 @@ function makeSidebar(about) {
   for (const which_ of ['#list', '#crew', '#herd']) $(which_).addEventListener('scroll', ends, {passive: true});
   addEventListener('resize', () => { menu.close(); requestAnimationFrame(() => { reach(); ends(); }); });
 
+  // The line between Terminals and Agents: pull it, use the arrow keys, or double-click to let the lists decide again
+  const cut = {
+    line: $('#cut'), from: null,
+    high: which_ => $(which_).getBoundingClientRect().height,
+    put(wanted) {   // returns whether it could go there
+      const aside = this.line.parentElement, zoom = $('#list').currentCSSZoom || 1, room = parseFloat(getComputedStyle($('#room')).minHeight) || 0;
+      const most = this.high('#list') + this.high('#agents') + this.high('#room') - 90 - room, now_ = Math.round(Math.max(68 * zoom, Math.min(most, wanted)));
+      aside.style.setProperty('--cut', `${now_ / zoom}px`); aside.classList.add('split'); P.terminal_split = now_;
+      return Math.abs(wanted - now_) < 1;
+    },
+    show() {
+      if (this.from) return;
+      const aside = this.line.parentElement, on = P.terminal_split > 0;
+      aside.classList.toggle('split', on);
+      if (on) aside.style.setProperty('--cut', `${P.terminal_split / ($('#list').currentCSSZoom || 1)}px`);
+    },
+    keep() { ends(); change('terminal_split', P.terminal_split); },
+  };
+  cut.line.addEventListener('pointerdown', e => { e.preventDefault(); cut.line.setPointerCapture(e.pointerId); cut.from = {y: e.clientY, high: cut.high('#list'), at: e.clientY - cut.line.getBoundingClientRect().top}; cut.line.classList.add('held'); });
+  cut.line.addEventListener('pointermove', e => {
+    if (!cut.from || !cut.from.moved && Math.abs(e.clientY - cut.from.y) < 2) return;
+    cut.from.moved = true;
+    const free = cut.put(cut.from.high + e.clientY - cut.from.y), r = cut.line.getBoundingClientRect(), hand = $('i', cut.line);
+    hand.style.left = `${Math.max(0, Math.min(r.width, e.clientX - r.left))}px`; hand.style.top = `${cut.from.at}px`;
+    cut.line.classList.toggle('atlimit', !free);   // at the end the sign of the mouse stays on the line, as the line does
+    wake();
+  });
+  for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) cut.line.addEventListener(over, () => { const {from} = cut; cut.from = null; cut.line.classList.remove('held', 'atlimit'); if (from?.moved) cut.keep(); });
+  cut.line.addEventListener('dblclick', () => { P.terminal_split = 0; cut.show(); cut.keep(); wake(); });
+  cut.line.addEventListener('keydown', e => {
+    const by_ = {ArrowUp: -34, ArrowDown: 34}[e.key];
+    if (by_) { e.preventDefault(); e.stopPropagation(); cut.put(cut.high('#list') + by_); cut.keep(); wake(); }
+  });
+
   // The first page: a line for each Claude, and what happened while you were away
   let left = '';
   function away() {
@@ -145,14 +179,14 @@ function makeSidebar(about) {
   function show() {
     flock();
     if (here() && !naming) { list_(); crew(); $('#agents').classList.toggle('hearing', mood == 'listening'); }
-    reach();
+    reach(); cut.show();
     if (card.t) { if (card.t.asks && about.all.includes(card.t)) card.fill(); else card.close(); }
     ends();
   }
   setInterval(() => { if (!document.hidden && about.all.length) show(); }, 20000);   // the minutes
 
   // Tabs, as a browser has them
-  const strip = t => `<div class="strip" role="tablist" aria-label="Terminals of ${esc(t.name)}">${tabsOf(t).map(each => `<div class="leaf ${each == t ? 'here' : ''}" draggable="true" data-id="${esc(each.id)}"><button role="tab" aria-selected="${each == t}" data-act="pick" data-t="${esc(each.id)}" title="${esc(label(each))}&#10;Double-click to rename">${isAgent(each) ? '<i class="cc">✻</i>' : '<i class="pr">&gt;</i>'}<span>${esc(label(each))}</span>${isAgent(each) && stateOf(each) != 'idle' ? sign(stateOf(each)) : ''}</button><button class="end_" data-act="end" data-t="${esc(each.id)}" aria-label="End ${esc(label(each))}" title="End this terminal">×</button></div>`).join('')}</div>${ic('newtab', 'New tab in this project (Alt+T)', 'plus').replace('class="ic"', 'class="ic plus_"')}<i class="gap_"></i>`;
+  const strip = t => `<div class="strip" role="tablist" aria-label="Terminals of ${esc(t.name)}">${tabsOf(t).map(each => `<div class="leaf ${each == t ? 'here' : ''}" draggable="true" data-id="${esc(each.id)}"><button role="tab" aria-selected="${each == t}" data-act="pick" data-t="${esc(each.id)}" title="${esc(label(each))}&#10;Double-click to rename">${isAgent(each) && stateOf(each) != 'idle' ? sign(stateOf(each)) : shellMark(each.shell)}<span>${esc(label(each))}</span></button><button class="end_" data-act="end" data-t="${esc(each.id)}" aria-label="End ${esc(label(each))}" title="End this terminal">×</button></div>`).join('')}</div><div class="add_"><button class="plus_" data-act="newtab" aria-label="New tab in this project" title="New tab (Alt+T)&#10;Right-click to choose the shell">${svg('<path d="M10 4v12M4 10h12"/>')}</button><button class="more_" data-act="shells" aria-haspopup="menu" aria-label="Choose the shell for a new tab" title="Choose the shell">${svg('<path d="m5.5 8 4.5 4.5L14.5 8"/>')}</button></div><i class="gap_"></i>`;
   function field(place, name, words, save) {   // a name that you write anew where it stands
     if (!place) return;
     const box = Object.assign(document.createElement('input'), {type: 'text', value: name, maxLength: 24, className: 'name', ariaLabel: words});
@@ -194,7 +228,7 @@ function makeSidebar(about) {
     tip.style.left = `${r.right + 12}px`; tip.style.top = `${Math.max(12, Math.min(innerHeight - tip.offsetHeight - 12, r.y + r.height / 2 - tip.offsetHeight / 2))}px`;
   }
   document.addEventListener('pointerover', point); document.addEventListener('focusin', e => { if (e.target.matches?.(':focus-visible')) point(e); });
-  document.addEventListener('pointerdown', e => { $('#tip').hidden = true; if (!e.target.closest?.('#rowmenu')) menu.close(); }, true);
+  document.addEventListener('pointerdown', e => { $('#tip').hidden = true; menu.shut = !$('#rowmenu').hidden && $('#rowmenu').className == 'shells_' && !!e.target.closest?.('.more_'); if (!e.target.closest?.('#rowmenu')) menu.close(); }, true);
   addEventListener('blur', () => { $('#tip').hidden = true; menu.close(); });
   function fold() { const on = body.classList.toggle('slim'), b = $('#fold'); b.ariaExpanded = String(!on); b.title = b.ariaLabel = on ? 'Open the sidebar' : 'Fold the sidebar'; $('#tip').hidden = true; menu.close(); show(); wake(); }
 
@@ -214,7 +248,18 @@ function makeSidebar(about) {
       const r = row.getBoundingClientRect(), high = box.offsetHeight, below = r.bottom + 4 + high < innerHeight - 10;
       box.style.width = `${aside ? 210 : leaf ? 230 : r.width}px`; box.style.left = `${aside ? r.right + 8 : Math.min(r.x, innerWidth - 250)}px`;
       box.style.top = `${aside ? Math.max(8, Math.min(r.y, innerHeight - high - 10)) : below ? r.bottom + 4 : Math.max(10, r.y - 4 - high)}px`; box.className = below || aside ? '' : 'up';
-      row.classList.add('held'); $('button', box)?.focus();
+      row.classList.add('held'); box.ariaLabel = 'This terminal'; $('button', box)?.focus();
+    },
+    /** Which shell a new tab gets. Nothing is lit until you point at it, or use the arrow keys. */
+    shells(p, arrow) {
+      if (arrow && this.shut) { this.shut = false; return about.keyboard(); }   // the second click on the arrow
+      const box = $('#rowmenu'), place = $('.add_', p.el), usual_ = P.terminal_shell;
+      this.close(); card.close(); $('#tip').hidden = true; this.t = p.t;
+      box.innerHTML = `${about.programs().map(([shell, name], i) => `<button role="menuitem" tabindex="-1" data-act="shell" data-v="${esc(shell)}"><span class="pick_">${shellMark(shell)}<span ${shell == usual_ ? 'class="usual_" title="Opens with a plain click on +"' : ''}>${esc(name)}</span></span><kbd>Ctrl+Shift+${i + 1}</kbd></button>`).join('')}<hr><button role="menuitem" tabindex="-1" data-act="shell" data-v=""><span class="pick_"><svg class="sh_ line_" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>Terminal settings</span><kbd>Ctrl+,</kbd></button>`;
+      box.hidden = false; box.className = 'shells_'; box.ariaLabel = 'Shell for the new tab'; box.tabIndex = -1;
+      const r = place.getBoundingClientRect(), wide = Math.min(424, innerWidth - 16);
+      box.style.width = `${wide}px`; box.style.left = `${Math.max(8, Math.min(r.x, innerWidth - wide - 8))}px`; box.style.top = `${r.bottom + 4}px`;
+      place.classList.add('held'); box.focus();
     },
     close(back = false) { const box = $('#rowmenu'); if (box.hidden) return; box.hidden = true; this.t = null; $$('.held').forEach(each => each.classList.remove('held')); if (back) about.keyboard(); },
     does(what) {
@@ -226,14 +271,15 @@ function makeSidebar(about) {
   };
   $('#rowmenu').addEventListener('keydown', e => {
     e.stopPropagation();
-    const all = $$('button', e.currentTarget), i = all.indexOf(document.activeElement), to = {ArrowDown: i + 1, ArrowUp: i - 1 + all.length, Home: 0, End: all.length - 1}[e.key];
+    const all = $$('button', e.currentTarget), i = all.indexOf(document.activeElement), to = {ArrowDown: i + 1, ArrowUp: (i < 0 ? 0 : i) - 1 + all.length, Home: 0, End: all.length - 1}[e.key];
     if (to !== undefined) { e.preventDefault(); all[to % all.length].focus(); } else if (e.key == 'Escape' || e.key == 'Tab') { e.preventDefault(); menu.close(true); }
   });
   const pin = async t => { t.pin = !t.pin; show(); await saved('terminal_pin', t.id, t.pin); show(); };
 
   const acts = {
     shut: b => { shut[shut.has(b.dataset.v) ? 'delete' : 'add'](b.dataset.v); show(); }, order: () => { order = order == 'urgent' ? 'project' : 'urgent'; show(); }, pin: b => pin(by(b.dataset.t)), okay: () => { left = ''; show(); },
-    afar: reply, visit: b => { card.close(); const t = by(b.dataset.t); if (t) about.visit(t); }, row: b => menu.does(b.dataset.v), fold: () => { fold(); about.keyboard(); },
+    afar: reply, visit: b => { card.close(); const t = by(b.dataset.t); if (t) about.visit(t); }, row: b => menu.does(b.dataset.v), shells: (b, p) => menu.shells(p, true),
+    shell(b) { const {t} = menu, shell = b.dataset.v; menu.close(); if (!shell) about.settings(); else if (about.all.includes(t)) about.newTab(t, shell); }, fold: () => { fold(); about.keyboard(); },
   };
   return {
     acts, show, strip, label, home, tabsOf, lastOf, projects, badge, rename, renameTab, dropped, away, slim, status, by, menu, noCard: () => card.close(),

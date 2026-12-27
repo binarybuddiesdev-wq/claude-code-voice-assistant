@@ -39,18 +39,19 @@ DEFAULTS = {
     'learn': True,              # get better at your voice and the wake phrase from messages that were really yours
     'private': False,           # turn speech into text on this computer, see stt.py
     'local_voice': False,       # speak only with the plainer voice on this computer, never online
-    'terminal_size': 14.5, 'terminal_font': 'Cascadia Mono', 'terminal_gap': 1.28, 'terminal_cursor': 'block', 'terminal_blink': True,   # how the terminals of the app look, all alike
+    'terminal_size': 14.5, 'terminal_font': 'Cascadia Mono', 'terminal_gap': 1.0, 'terminal_cursor': 'block', 'terminal_blink': True,   # how the terminals of the app look, all alike
     'terminal_shell': 'powershell', 'terminal_where': 'ask',   # what a new one starts, and whether it asks for the folder or takes that of the one you are in
     'terminal_copy': False, 'terminal_warn': True, 'terminal_rest': True,   # copy what is selected; ask before ending one in which Claude works; the ring rests while you type
+    'terminal_split': 0.0,      # how high the list of terminals is above the agents, in points of the page; 0 = as high as it needs to be
     'update_check': False,      # the app looks once a day whether there is a newer version; the installer asks
 }
 CHOICES = {'material': ('ultramarine', 'paper', 'carbon'), 'movement': ('full', 'calm'),
            'text_size': ('normal', 'large', 'largest'), 'corner': ('left', 'right')}
 OPTIONS = {**CHOICES, 'sensitivity': ('easy', 'normal', 'strict'), 'speak_replies': ('voice', 'always', 'never'), 'listen_to': ('me', 'friends', 'everyone'),
-           'terminal_font': ('Cascadia Mono', 'Consolas', 'Courier New'), 'terminal_gap': (1.1, 1.28, 1.5), 'terminal_cursor': ('block', 'bar', 'underline'),
-           'terminal_shell': ('powershell', 'cmd', 'bash'), 'terminal_where': ('ask', 'same')}
+           'terminal_font': ('Cascadia Mono', 'Consolas', 'Courier New'), 'terminal_gap': (1.0, 1.25, 1.5), 'terminal_cursor': ('block', 'bar', 'underline'),
+           'terminal_shell': ('powershell', 'cmd', 'bash', 'vs-cmd', 'vs-powershell'), 'terminal_where': ('ask', 'same')}
 CAREFUL = {'private': True, 'local_voice': True, 'voice_answers': False}   # when it is not clear what you had chosen: rather too little sent or allowed than too much
-LIMITS = {'speed': (-48, 48), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30), 'terminal_size': (10, 26)}   # for the command, the voice and the window alike
+LIMITS = {'speed': (-48, 48), 'end_silence_seconds': (1, 15), 'follow_up_seconds': (5, 30), 'terminal_size': (10, 26), 'terminal_split': (0, 4000)}   # for the command, the voice and the window alike
 
 SPEED_STEP = 12
 

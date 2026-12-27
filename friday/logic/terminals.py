@@ -8,18 +8,20 @@ import secrets
 import tempfile
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from friday.logic import choices, extras
 from friday.logic.channel import Refused
 from friday.outside import aim, changes, claude_settings, keeper, programs, state, window
-from friday.rules import shells
+from friday.rules import settings, shells
 from friday.rules.private import project_name
 from friday.rules.words import clean
 
 LIST = keeper.FOLDER / 'list.json'
 WALLS = state.HOME / 'wallpapers'   # <number>.jpg, <number>-small.jpg, and list.json with their names
 MOST, MOST_WALLS, MOST_FOLDERS = 30, 24, 30
+LARGEST_ICON = 300_000
 LARGEST_WALL, SMALL_WALL = 6_000_000, 100_000   # bytes
 LONGEST_TEXT, LONGEST_WAIT = 1_000_000, 15   # letters of one paste; seconds for one look
 LONGEST_NOTE, MOST_DROPPED = 2000, 20   # letters that the page writes for you into Claude's box; files at a time
@@ -37,7 +39,7 @@ def _kept():
     """{'terminals': [{id, name, folder, place: where you went in it, shell, ground, claude, tab: its own name, or '', pin: always at the top, and NO_NEWS}], 'usual': what is behind a new one, 'folders': {folder: when it was used}}. Whatever cannot be right is left out."""
     try:
         saved = json.loads(state.patiently(LIST.read_text, encoding='utf-8'))
-        found = [{'id': str(one['id']), 'name': shells.name(one['name']), 'folder': shells.folder(one['folder']), 'place': shells.folder(one.get('place') or '') or shells.folder(one['folder']), 'shell': one['shell'] if one['shell'] in shells.PROGRAMS else 'powershell',
+        found = [{'id': str(one['id']), 'name': shells.name(one['name']), 'folder': shells.folder(one['folder']), 'place': shells.folder(one.get('place') or '') or shells.folder(one['folder']), 'shell': one['shell'] if one['shell'] in settings.OPTIONS['terminal_shell'] else 'powershell',
                   'ground': shells.ground(one.get('ground')) or shells.USUAL_GROUND, 'claude': one.get('claude') is True, 'tab': _tab(one), 'pin': one.get('pin') is True, **_news(one)} for one in saved['terminals'] if keeper.NUMBER.fullmatch(str(one['id']))]
         return {'terminals': _named([one for one in found if one['folder']]), 'usual': shells.ground(saved.get('usual')) or shells.USUAL_GROUND,
                 'folders': {folder: used for folder, used in saved.get('folders', {}).items() if shells.folder(folder) and type(used) in (int, float)}}
@@ -74,15 +76,40 @@ def _save(kept):
     state.write_atomic(LIST, json.dumps(kept, ensure_ascii=False, indent=1))
 
 
+def _shells():
+    """[[program, its name]] of all that are on this computer."""
+    studio, _ = programs.visual_studio()
+    here = {'powershell': True, 'cmd': True, 'bash': bool(_bash()), 'vs-cmd': bool(studio), 'vs-powershell': bool(studio)}
+    return [[program, shells.called(program, studio)] for program in settings.OPTIONS['terminal_shell'] if here[program]]
+
+
+def _bash():
+    git = changes.git()
+    found = Path(git).parents[1] / 'bin' / 'bash.exe' if git else None
+    return str(found) if found and found.is_file() else ''
+
+
+def _icons():
+    """{program: its real icon, as an address of a picture}. Windows Terminal and Git bring them along; where they are not, the page draws one."""
+    git = changes.git()
+    places = {**programs.shell_icons(), 'bash': Path(git).parents[1] / 'mingw64/share/git/git-for-windows.ico' if git else None}
+    found = {}
+    for program, file in places.items():
+        with suppress(OSError):
+            if file and file.stat().st_size <= LARGEST_ICON:
+                kind, data = ('x-icon', shells.small_icon(file.read_bytes())) if file.suffix == '.ico' else ('png', file.read_bytes())
+                if data:
+                    found[program] = f'data:image/{kind};base64,{base64.b64encode(data).decode()}'
+    return found
+
+
 def _program(shell):
     """Its full path. Never by its name alone: a project could have a file with that name."""
     if shell == 'bash':
-        git = changes.git()
-        found = Path(git).parents[1] / 'bin' / 'bash.exe' if git else None
-        if not (found and found.is_file()):
+        if not (found := _bash()):
             raise Refused('Git Bash is not on this computer. Choose another program in the terminal settings.')
-        return str(found)
-    return window.system_program('cmd.exe' if shell == 'cmd' else r'WindowsPowerShell\v1.0\powershell.exe')
+        return found
+    return window.system_program('cmd.exe' if shells.kind(shell) == 'cmd' else r'WindowsPowerShell\v1.0\powershell.exe')
 
 
 def recent():
@@ -218,20 +245,26 @@ class Terminals:
         if not os.path.isdir(folder):
             raise Refused('This folder is not there.')
         sign = secrets.token_hex(8)
-        command, environment = shells.starts(shell, _program(shell), sign)
+        tools = programs.visual_studio()[1] if shell.startswith('vs-') else ''
+        if shell.startswith('vs-') and not tools:
+            raise Refused('Visual Studio is not on this computer any more. Choose another program in the terminal settings.')
+        command, environment = shells.starts(shell, _program(shell), sign, tools)
         try:
-            keeper.begin(number, {'command': command, 'folder': folder, 'sign': sign, 'environment': {'COLORTERM': 'truecolor', 'TERM_PROGRAM': 'friday', **environment}, 'size': [100, 30]})
+            keeper.begin(number, {'command': command, 'folder': folder, 'sign': sign, 'environment': {'TERM': 'xterm-256color', 'COLORTERM': 'truecolor', 'TERM_PROGRAM': 'friday', **environment}, 'size': [100, 30]})
         except OSError as problem:
             state.log(f'a terminal did not start: {type(problem).__name__}')
             raise Refused('The terminal did not start. The reason is in the log.') from None
 
-    def new(self, folder, name=''):
+    def new(self, folder, name='', shell=''):
+        """`shell`: only for this one; '' is the usual one of the settings."""
+        if shell and shell not in settings.OPTIONS['terminal_shell']:
+            raise Refused('That is not possible.')
         good = shells.folder(folder) or self._refuse('Give a folder on this computer, such as C:\\projects\\shop.')
         with self.lock:
             kept = _kept()
             if len(kept['terminals']) >= MOST:
                 raise Refused(f'{MOST} terminals are open. End one of them first.')
-            number, shell = secrets.token_hex(6), state.load_config()['terminal_shell']
+            number, shell = secrets.token_hex(6), shell or state.load_config()['terminal_shell']
             self._begin(number, shell, good)
             one = {'id': number, 'name': next((other['name'] for other in kept['terminals'] if _home(other) == os.path.normcase(good)), None) or shells.name(name or Path(good).name or good[:2], [other['name'] for other in kept['terminals']]), 'folder': good, 'place': good, 'shell': shell, 'ground': kept['usual'], 'claude': False, 'tab': '', 'pin': False, **NO_NEWS}
             kept['terminals'].append(one)
@@ -406,15 +439,19 @@ class Asked:
     @answers
     def terminals(self):
         kept = _kept()
-        return {'list': self._terminals.look(), 'usual': kept['usual'], 'last': aim.shown().get('id', ''), 'walls': [{'id': number, **about} for number, about in _walls().items()]}
+        return {'list': self._terminals.look(), 'usual': kept['usual'], 'shells': _shells(), 'last': aim.shown().get('id', ''), 'walls': [{'id': number, **about} for number, about in _walls().items()]}
+
+    @answers
+    def terminal_icons(self):
+        return _icons()
 
     @answers
     def terminal_folders(self):
         return recent()
 
     @answers
-    def terminal_new(self, folder, name=''):
-        number = self._terminals.new(str(folder)[:shells.LONGEST_PATH + 1], str(name)[:100])
+    def terminal_new(self, folder, name='', shell=''):
+        number = self._terminals.new(str(folder)[:shells.LONGEST_PATH + 1], str(name)[:100], str(shell)[:20])
         return {'id': number, 'list': self._terminals.look()}
 
     @answers

@@ -169,7 +169,8 @@ class Engine {
       this.soft += (this.breath() - this.soft) * .18; this.heard[this.head] = this.soft; this.head = (this.head + 1) % PAST; this.energy += (this.soft - this.energy) * .11;
     }
     const [air, lamps, glow, speed] = STATES[this.state], {mix, tint} = this, k = 1 - Math.exp(-dt * 3.2);
-    this.turned[0] += dt * speed * still; this.turned[1] -= dt * speed * still * (this.state == 'thinking' ? 1 : .55);
+    const turns = speed * still * (['now', 'terminal'].includes(this.place) ? 1 : .6);   // calmer beside a page that you read
+    this.turned[0] += dt * turns; this.turned[1] -= dt * turns * (this.state == 'thinking' ? 1 : .55);
     for (const [one, wanted] of [[mix.a, air[0]], [mix.b, air[1]], [mix.l1, lamps[0]], [mix.l2, lamps[1]], [mix.g, glow]]) one.lerp(tint.set(wanted), k);
     this.lit += ((this.state == 'off' ? .12 : this.state == 'paused' ? .45 : 1) - this.lit) * (1 - Math.exp(-dt * 3.6));
     const [eye, aim] = EYES[this.small ? 'small' : this.place], c = this.calm ? 1 : 1 - Math.exp(-dt * 2.3);

@@ -16,9 +16,9 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 
 | What happens | What to do |
 |---|---|
-| It does not wake up, and the log says `almost woke up` | Press "That was me" on the app's Today page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "<your name for it>" --again` |
+| It does not wake up, and the log says `almost woke up` | Press **Me** under "Was that you?" on the app's Today page within ten minutes. If it goes on: `friday sensitivity easy`, or record the name afresh: `friday name "<your name for it>" --again` |
 | It wakes up by itself | `friday sensitivity strict`, or a longer name such as "Hey Nova" |
-| Your words appear while you speak but are not sent, and the log says `that was not a voice I know` | The assistant was not sure that it was you. It says so and listens again, or leaves your words in the box for your Enter. Speak a full sentence: one or two words are hard to recognise. Press **That was me** on the app's Today page within ten minutes, and it learns how you sounded. If it happens often, your voice or microphone sounds different now: `friday me` |
+| Your words appear while you speak but are not sent, and the log says `that was not a voice I know` | The assistant was not sure that it was you. It says so and listens again, or leaves your words in the box for your Enter. Speak a full sentence: one or two words are hard to recognise. Press **Me** under "Was that you?" on the app's Today page within ten minutes, and it learns how you sounded. If it happens often, your voice or microphone sounds different now: `friday me` |
 | "Your words are in the box", and the log says `your words wait in the input box for your Enter` | It was not certain of your voice after your own call. Read them, then press Enter to send them, or call again |
 | Your key does nothing | `friday check` says whether another program has it: choose another one on the Listening page. It does nothing while the assistant is paused or off, and only a low tone while a question is open |
 | `the key to talk was held down` | Press it shortly and let it go: it begins when you let go |
@@ -63,7 +63,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | What happens | What to do |
 |---|---|
 | "Voice works here as soon as Claude Code is running" | Type `claude` in that terminal. Without it your words would be commands, so nothing is written |
-| "The terminal did not start" | `friday status` shows the reason. Is the folder still there? For Git Bash, Git has to be on this computer |
+| "The terminal did not start" | `friday status` shows the reason. Is the folder still there? For Git Bash, Git has to be on this computer, and for the two of Visual Studio, Visual Studio or its Build Tools in the usual folder |
 | "This terminal could not be opened again" | After Windows was shut down, a terminal opens by itself where you were last. This one did not: is the folder still there? **Open it again** tries once more. What stood on the screen before is gone; Claude Code's conversation is not: press Enter behind `claude --continue` |
 | "This would run 5 lines at once" | The Command Prompt, or a program in the terminal, runs each pasted line at once. Look at them, and paste again within six seconds if you want that |
 | "I have nothing to compare it with" under What changed | The project has no Git folder. "I cannot look into the Git folder": its commits, or a project inside it, lie on another computer that the app does not touch. "Too many folders": looking through them took over four seconds |
@@ -73,7 +73,7 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | Only **Open** beside a Claude that needs you | You can answer from the list only what you could also allow by voice, and only when the whole question fits on the screen of its terminal. Everything else you read and answer there |
 | "The question has changed. Read it once more." | Another question came in the same moment. Nothing was answered |
 | A Claude is missing in the list of agents | It shows those that run in the terminals of the app, not in other windows, and not the helpers that a Claude starts itself |
-| The ring stands still, and the App page says "Calmer now, because this computer is busy" | The computer was slow for a while. The ring moves again by itself after some minutes |
+| The ring stands still for a while | The computer was slow for a while. The ring moves again by itself after some minutes |
 | The ring makes the text hard to read | Background: make it darker, or choose Plain |
 
 ## Microphone

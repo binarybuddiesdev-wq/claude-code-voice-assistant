@@ -1,4 +1,10 @@
 // The three windows in the middle of the Terminal page: what is behind a terminal, the settings, and where a new one opens. `about` is what terminal.js shares with them.
+// The sign of each shell, the same on a tab, in the menu and in the settings: its real one, from Windows Terminal and Git on this computer. These here are drawn, for a computer that does not have them.
+const SLANT = '<path class="z" d="M4.6 2.5h13.2L15.4 17.5H2.2z"/><path class="y" d="m6.7 6.3 4 3.7-5 3.7M10.8 13.7h3"/>', BOX = '<rect class="z" x="1.7" y="2.7" width="16.6" height="14.6" rx="2.5"/><path class="y" d="m5 7 3 3-3 3M9.8 13h4.5"/>';
+const MARKS = {powershell: SLANT, cmd: BOX, 'vs-cmd': BOX, 'vs-powershell': SLANT, bash: '<rect class="z" x="1.7" y="2.7" width="16.6" height="14.6" rx="2.5"/><path class="y" d="M13 7.2c-.6-.9-1.7-1.3-3-1.3-1.7 0-2.9.8-2.9 2 0 2.9 6 1.3 6 4.2 0 1.3-1.3 2.1-3.1 2.1-1.4 0-2.6-.5-3.2-1.5M10 4.3v11.4"/>'};
+const shellMark = shell => shellMark.real[shell] ? `<img class="sh_" src="${esc(shellMark.real[shell])}" alt="" draggable="false">` : `<svg class="sh_ ${MARKS[shell] ? shell : 'powershell'}" viewBox="0 0 20 20" aria-hidden="true">${MARKS[shell] ?? SLANT}</svg>`;
+shellMark.real = {};
+
 function makeSheets(about) {
   const sheet = $('#sheet'), {IC, tell} = about;
   const shut = `<button class="ic" data-act="done" aria-label="Close"><svg viewBox="0 0 20 20">${IC.close}</svg></button>`;
@@ -71,25 +77,23 @@ function makeSheets(about) {
   }
 
   // The settings: one place, for all terminals
-  const TABS = ['Look', 'New terminals', 'Behaviour', 'Keys'];
+  const TABS = ['Look', 'Behaviour'];
   let tabNow = 0, sizing = false;
   function settings() {
     open('sets', `<header><div><h2>Terminal settings</h2><p>For all terminals</p></div>${shut}</header><div class="tabs" role="tablist">${TABS.map((name, i) => `<button role="tab" id="tab${i}" data-act="tab" data-i="${i}" aria-controls="setpage">${name}</button>`).join('')}<i></i></div><section id="setpage" role="tabpanel"></section><footer><button class="b" data-act="usual">Back to the usual settings</button><button class="b main" data-act="done">Done</button></footer>`);
     page_of();
   }
-  const cards = (name, k, all) => `<div class="group"><h3 id="g-${k}">${name}</h3><div class="cards" role="radiogroup" aria-labelledby="g-${k}">${all.map(([v, words, inside]) => `<button role="radio" data-act="setto" data-k="${k}" data-v="${v}">${inside}<small>${words}</small></button>`).join('')}</div></div>`;
+  const cards = (name, k, all) => `<div class="group"><h3 id="g-${k}">${name}</h3><div class="cards" role="radiogroup" aria-labelledby="g-${k}">${all.map(([v, words, inside]) => `<button role="radio" data-act="setto" data-k="${k}" data-v="${esc(v)}">${inside}<small>${words}</small></button>`).join('')}</div></div>`;
   const yes = (name, k, words) => `<label class="yes"><span><b>${name}</b><small>${words}</small></span><input class="s" type="checkbox" role="switch" data-k="${k}"></label>`;
-  const SHORT = [['Switch project', 'Alt', '1–9'], ['New terminal', 'Alt', 'N'], ['New tab in this project', 'Alt', 'T'], ['Go anywhere', 'Ctrl', 'K'], ['Two side by side', 'Alt', 'S'], ['What changed', 'Alt', 'C'], ['Search', 'Ctrl', 'F'], ['Bigger or smaller text', 'Ctrl', '+', '−'], ['Copy the selected text', 'Ctrl', 'C'], ['Rename', 'F2'], ['Full screen', 'F11'], ['These settings', 'Ctrl', ',']];
   const SETS = [
     () => `<pre class="sample"><span>PS C:\\projects\\shop&gt; <b>git</b> status\nOn branch main, all saved\n&gt; <i class="cur"></i></span></pre><div class="group wide_"><h3>Text size</h3><div class="sizes"><span>A</span><input id="size" type="range" min="10" max="26" step="1" aria-label="Text size"><span>A</span><output></output></div></div>
       ${cards('Font', 'font', [['Cascadia Mono', 'Cascadia'], ['Consolas', 'Consolas'], ['Courier New', 'Courier']].map(([v, words]) => [v, words, `<em style="font-family:${v}">Ag</em>`]))}
-      ${cards('Space between lines', 'gap', [[1.1, 'Small'], [1.28, 'Normal'], [1.5, 'Large']].map(([v, words]) => [v, words, `<em class="gap" style="gap:${Math.round((v - .88) * 18)}px"><i></i><i></i><i></i></em>`]))}
+      ${cards('Space between lines', 'gap', [[1, 'As in Windows'], [1.25, 'Wider'], [1.5, 'Widest']].map(([v, words]) => [v, words, `<em class="gap" style="gap:${Math.round((v - .78) * 18)}px"><i></i><i></i><i></i></em>`]))}
       ${cards('Cursor', 'cursor', [['block', 'Block'], ['bar', 'Line'], ['underline', 'Underline']].map(([v, words]) => [v, words, `<em>a<i class="cur ${v}"></i></em>`]))}${yes('Blinking cursor', 'blink', 'Off is calmer for the eyes')}`,
-    () => cards('Program', 'shell', [['powershell', 'PowerShell', '<em class="p">PS C:\\&gt;</em>'], ['cmd', 'Command Prompt', '<em class="p">C:\\&gt;</em>'], ['bash', 'Git Bash', '<em class="p">/c $</em>']])
+    () => cards('Program', 'shell', about.programs().map(([shell, name]) => [shell, esc(name), shellMark(shell)]))
       + cards('Folder', 'where', [['ask', 'Ask me each time', '<svg viewBox="0 0 40 28"><path d="M3 24V5h11l3 4h20v15z"/><path d="M20 13.2a2.4 2.4 0 1 1 2.6 2.4v1.6M22.6 20h.01"/></svg>'], ['same', 'Same as the open one', '<svg viewBox="0 0 40 28"><path d="M9 21h22V7H19l-3-3H9z"/><path d="M5 9v16h21" opacity=".55"/></svg>']])
-      + '<p class="hint">This counts for terminals you open from now on. Those that are open stay as they are.</p>',
-    () => yes('Copy what I select', 'copy', 'You do not need Ctrl+C then') + yes('Ask before ending a terminal', 'warn', 'Only while Claude is still working in it') + yes('Let the ring rest while I type', 'rest', 'Less movement, and it saves battery'),
-    () => `<dl>${SHORT.map(([name, ...keys]) => `<div><dt>${name}</dt><dd>${keys.map(key => `<kbd>${key}</kbd>`).join('')}</dd></div>`).join('')}</dl>`,
+      + '<p class="hint">This counts for terminals you open from now on. Those that are open stay as they are.</p>'
+      + `<div class="group"><h3>While you work</h3>${yes('Copy what I select', 'copy', 'You do not need Ctrl+C then')}${yes('Ask before ending a terminal', 'warn', 'Only while Claude is still working in it')}${yes('Let the ring rest while I type', 'rest', 'Less movement, and it saves battery')}</div>`,
   ];
   function page_of() {
     $$('[role=tab]', sheet).forEach((one, i) => { one.ariaSelected = String(i == tabNow); one.tabIndex = i == tabNow ? 0 : -1; });
@@ -119,7 +123,7 @@ function makeSheets(about) {
     const way = {ArrowLeft: -1, ArrowRight: 1}[e.key], one = way && e.target.closest('[role=tab],[role=radio]');
     if (!one) return;
     e.preventDefault();
-    if (one.role == 'tab') { tabNow = (tabNow + way + 4) % 4; page_of(); $(`#tab${tabNow}`).focus(); }
+    if (one.role == 'tab') { tabNow = (tabNow + way + TABS.length) % TABS.length; page_of(); $(`#tab${tabNow}`).focus(); }
     else { const all = $$('[role=radio]', one.closest('[role=radiogroup]')), next = all[(all.indexOf(one) + way + all.length) % all.length]; next.click(); next.focus(); }
   });
 

@@ -2,7 +2,8 @@
 let tab = 'home', filter = 'all', log = [], busy = null, teaching = null, waiting = false;
 const NAV = {home: 'Now', terminal: 'Terminal', today: 'Today', people: 'People', memory: 'Memory', listening: 'Listening', speaking: 'Speaking', safety: 'Safety', app: 'App', help: 'Help'};
 // The places of the engine, and which pages are in each
-const PLACES = {now: ['home'], terminal: ['terminal'], today: ['today'], people: ['people', 'memory'], settings: ['listening', 'speaking', 'safety', 'app', 'help']};
+const PLACES = {now: ['home'], terminal: ['terminal'], today: ['today'], people: ['people', 'memory'], settings: ['listening', 'speaking', 'safety', 'app'], help: ['help']};
+const CALLED = {people: 'People & memory'};   // the others are called as they are
 const placeOf = page => Object.keys(PLACES).find(place => PLACES[place].includes(page));
 const LISTEN = {me: 'Only me', friends: 'Me and friends', everyone: 'Everyone'};
 const DAYS = {today: 'Today', yesterday: 'Yesterday', week: 'This week'};
@@ -28,7 +29,7 @@ const keyBox = () => {
   const ask = choosing || !P.talk_key;
   return `<div class="box" aria-live="polite"><b>${ask ? 'Press the key you want' : `${esc(P.talk_key)} makes me listen`}</b><span class="h">${ask ? 'One of F1 to F11, or a letter together with Ctrl+Alt or Ctrl+Shift. Then press it whenever you want to talk.' : P.key_taken ? 'Another program uses it now, so it does not work. Choose another one.' : 'Press it, let go, and talk after the two tones. Press it again when you have finished, or just stop talking.'}</span><div class="acts" style="margin-top:12px">${ask ? `${btn('use-key', `Use ${esc(P.key_suggested)}`, 'check', 'key', P.key_suggested)}${P.talk_key ? btn('keep-key', 'Keep the old one') : ''}` : btn('new-key', 'Choose another key')}</div></div>`;
 };
-const nameForm = () => teaching?.form ? `<div class="box"><b>What should I be called?</b><span class="h">Any language. Say it three times after that, so that I know the sound.</span><form data-form="name"><input type="text" name="n" aria-label="New name" maxlength="24" required autocomplete="off" spellcheck="false"><button class="b key">Record</button></form></div>` : `<div style="margin-top:18px">${btn('new-name', 'Teach a new name', 'plus', 'key')}</div>`;
+const nameForm = () => teaching?.form ? `<div class="box"><b>What should I be called?</b><span class="h">Any language. Say it three times after that, so that I know the sound.</span><form data-form="name"><input type="text" name="n" aria-label="New name" maxlength="24" required autocomplete="off" spellcheck="false"><button class="b key">Record</button></form></div>` : `<div class="acts">${btn('new-name', 'Teach a new name', 'plus', 'key')}</div>`;
 
 const dayName = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'});
 let counts = [0, 0, 0];
@@ -106,9 +107,10 @@ function draw(fresh) {
       if (again && !fresh) $(again, p)?.focus({preventScroll: true});
     }
   }
-  if (!$('#nav').children.length) $('#nav').innerHTML = Object.entries(PLACES).map(([place, [first]]) => `<button data-to="${first}" data-place="${place}">${cap(place)}</button>`).join('');
-  $$('#nav button').forEach(e => e.dataset.place == placeOf(tab) ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
+  if (!$('#nav').children.length) $('#nav').innerHTML = Object.entries(PLACES).filter(([place]) => place != 'help').map(([place, [first]]) => `<button data-to="${first}" data-place="${place}">${CALLED[place] ?? cap(place)}</button>`).join('');
+  $$('header [data-place]').forEach(e => e.dataset.place == placeOf(tab) ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
   $('#nav [data-place=settings]').textContent = P.update.news ? 'Settings •' : 'Settings';   // a newer version is ready
+  unsure();
   $('#panel').inert = !PAGES[tab]; $('#home').inert = tab != 'home'; $('#terminals').inert = tab != 'terminal';
   p.style.zoom = $('#home').style.zoom = $('#list').style.zoom = $('#crew').style.zoom = $('#flock').style.zoom = $('#bar').style.zoom = {normal: 1, large: 1.12, largest: 1.25}[P.text_size];
   if (!calm()) for (const k of $$('.keys')) { const e = $('[aria-pressed=true]', k), x = old.get(k.ariaLabel); if (e && x != null && x != e.offsetLeft) e.animate([{translate: `${x - e.offsetLeft}px 0`}, {translate: '0 0'}], {duration: 420, easing: EASE}); }
@@ -134,13 +136,23 @@ function strain(ms) {
   pressed.sum = pressed.count = 0;
   if (pressed.slow >= PATIENCE) { pressed.slow = 0; rests(true); setTimeout(() => rests(false), pressed.minutes * 60000); pressed.minutes = Math.min(32, pressed.minutes * 2); }
 }
-function rests(on) { strained = on; document.body.classList.toggle('calm', calm()); if (tab == 'app') draw(); wake(); }
+function rests(on) { strained = on; document.body.classList.toggle('calm', calm()); wake(); }
+// Where the ring stands beside the words of each place: across, down, and how high, of the window. In a narrow window it goes back to its usual place.
+const USUAL = [.64, .52, .79], STAND = {now: [.735, .54, .63], today: [.83, .56, .71], people: [.755, .52, .7], settings: [.79, .52, .68], help: [.79, .52, .68]};
+function stands() {
+  if (tab == 'terminal') return terms.ring();
+  const wide = Math.min(1, Math.max(0, (innerWidth - 760) / 400)), [x, y, high] = USUAL.map((one, i) => (one + (STAND[placeOf(tab)][i] - one) * wide) * [innerWidth, innerHeight, innerHeight][i]);
+  const card = tab == 'home' ? $('#flock').getBoundingClientRect().right : 0;   // never behind the list of your Claudes: you read and answer there
+  if (!card) return [x, y, high];
+  const size = Math.max(90, Math.min(high, innerWidth - card - 48));
+  return [Math.max(x, card + 24 + size / 2), y, size];
+}
 function loop(ms) {
   const sound = audible();
   strain(ms);
   if (document.hidden) { sky.running = false; return; }
   engine.calm = calm(); engine.level = sound ? Math.min(1, sound.reduce((sum, one) => sum + one, 0) / sound.length * 2.2) : loudness();
-  engine.show(sound ? 'speaking' : shining()); engine.go(placeOf(tab)); engine.stand(tab == 'terminal' ? terms.ring() : null); engine.size(innerWidth, innerHeight); terms.wave();
+  engine.show(sound ? 'speaking' : shining()); engine.go(tab == 'help' ? 'settings' : placeOf(tab)); engine.stand(stands()); engine.size(innerWidth, innerHeight); terms.wave();
   sky.running = engine.frame(ms) || !!sound;
   if (sky.running) requestAnimationFrame(loop);
 }
@@ -177,11 +189,21 @@ async function play(v) {
 const change = async (k, v) => say(await ask('change', k, v));
 const teach = async (what, name = '', again = false) => { teaching = null; say(await ask('teach', what, name, again)); };
 const READS = {   // what a page shows besides the settings; looked at again every few seconds
-  today: async () => { const days = which, [waiting, done, calls, messages] = await Promise.all([ask('reminders'), ask('finished', days), ask('just_missed'), ask('just_refused')]); if (days != which) return null;   // another button was pressed meanwhile
-    page_.reminders = waiting?.waiting ? waiting : {waiting: [], last: ''}; return [page_.reminders, page_.finished = list(done), page_.missed = list(calls), page_.refused = list(messages)]; },
+  today: async () => { const days = which, [waiting, done] = await Promise.all([ask('reminders'), ask('finished', days), doubts()]); if (days != which) return null;   // another button was pressed meanwhile
+    page_.reminders = waiting?.waiting ? waiting : {waiting: [], last: ''}; return [page_.reminders, page_.finished = list(done), page_.missed, page_.refused]; },
   help: async () => { const [all, now] = await Promise.all([ask('history'), ask('counts')]); log = list(all); counts = Array.isArray(now) ? now : [0, 0, 0]; return [log, counts]; },
 };
 const list = answer => Array.isArray(answer) ? answer : [];
+/** The sounds that may have been you. "Not me" only takes one out of sight; it teaches nothing. */
+async function doubts() {
+  const [calls, messages] = await Promise.all([ask('just_missed'), ask('just_refused')]), open = all => list(all).filter(([when]) => !page_.others.has(when));
+  page_.missed = open(calls); page_.refused = open(messages);
+  unsure();
+}
+function unsure() {   // their number beside "Today", on every page
+  const place = $('#nav [data-place=today]'), n = mood == 'off' ? 0 : page_.missed.length + page_.refused.length, words = `Today${n ? `<i class="num_" title="Was that you?">${n}</i>` : ''}`;
+  if (place && place.was != words) { place.was = words; place.innerHTML = words; }
+}
 let seen = '';
 async function read() {
   const at = tab, found = await READS[at]?.(), now = found && JSON.stringify([at, found]);
@@ -210,13 +232,13 @@ async function takeKey(keys) {
 const ACT = {
   why: v => { page_.told[page_.told.has(v) ? 'delete' : 'add'](v); draw(); }, adding: () => { page_.adding = !page_.adding; draw(); if (page_.adding) $('[data-form=reminder] [name=n]')?.focus(); }, project: v => terms.project(v), terminals: () => { go('terminal'); terms.acts.set(); },
   go, play, hush: () => ask('hush'), pause: () => ask('pause'), repeat: () => ask('repeat'), on: () => turn(true), off: () => turn(false),
-  name: v => teach('name', v), also: v => teach('also', v), not: v => ask('forget', 'not', v).then(say), 'name-again': v => teach('name', v, true), 'also-again': v => teach('also', v, true),
+  names: () => { page_.naming = !page_.naming; if (!page_.naming) teaching = null; draw(); }, name: v => { page_.naming = false; teach('name', v); }, also: v => teach('also', v), not: v => ask('forget', 'not', v).then(say), 'name-again': v => teach('name', v, true), 'also-again': v => teach('also', v, true),
   'new-name': () => { teaching = {form: 1}; draw(); $('[name=n]').focus(); }, voice: v => change('voice', v), me: () => teach('me'), answers: () => teach('answers'),
   forget: v => ask('forget', 'forget', v).then(say), 'forget-key': () => ask('forget_key').then(say), 'forget-note': v => ask('forget_note', v).then(say), 'forget-fact': v => ask('forget_fact', v).then(say), 'forget-reminder': v => told('forget_reminder', ...JSON.parse(v)), 'forget-word': v => ask('forget_word', v).then(say),
   'new-key': () => { choosing = true; draw(); }, 'keep-key': () => { choosing = false; draw(); }, 'use-key': takeKey, 'forget-command': v => ask('forget_command', v).then(say),
   report: async () => { page_.report = String(await ask('report')); draw(); $('#report')?.focus(); },
   'copy-report': () => { const text = $('#report'); if (!text) return; page_.report = text.value; text.select(); say(document.execCommand('copy') ? 'Copied. Paste it where you want.' : 'Press Ctrl+C now.'); },
-  snooze: () => told('snooze'), 'was-me': v => told('was_me', +v), check, easier: () => { P.sensitivity = 'easy'; draw(); change('sensitivity', 'easy'); }, backup: () => told('backup'), 'look-update': () => told('look_for_update'), update: () => ask('update').then(say),
+  snooze: () => told('snooze'), 'was-me': v => told('was_me', +v), 'not-me': v => { page_.others.add(+v); for (const kind of ['missed', 'refused']) page_[kind] = page_[kind].filter(([when]) => when != v); draw(); }, check, easier: () => { P.sensitivity = 'easy'; draw(); change('sensitivity', 'easy'); }, backup: () => told('backup'), 'look-update': () => told('look_for_update'), update: () => ask('update').then(say),
 };
 const TERMINALS = '#terminals,#sheet,#chooser,#flock,#asks,#rowmenu,#jump';
 const RECORDS = ['name', 'also', 'me', 'answers', 'friend'];
@@ -267,10 +289,10 @@ document.addEventListener('keydown', e => {
   if (e.key == 'Escape' && choosing) { choosing = false; return draw(); }
   if (!/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input,select,textarea') || e.target.closest(TERMINALS)) return;
   const all = Object.keys(NAV), to = all[all.indexOf(tab) + (e.key == 'ArrowRight' ? 1 : -1)];
-  if (to) { go(to); ($(`#panel [data-to=${to}]`) ?? $(`#nav [data-to=${to}]`)).focus({preventScroll: true}); }
+  if (to) { go(to); ($(`#panel [data-to=${to}]`) ?? $(`header [data-to=${to}]`)).focus({preventScroll: true}); }
 });
 addEventListener('resize', wake);
-setInterval(() => document.hidden || read(), 3000);
+setInterval(() => { if (!document.hidden) { read(); if (tab != 'today') doubts(); } }, 3000);
 let hiddenAt = 0;
 const LONG_AWAY = 5 * 60000;
 document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > LONG_AWAY) terms.load().then(terms.away); });

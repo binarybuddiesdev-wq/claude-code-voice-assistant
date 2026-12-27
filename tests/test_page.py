@@ -19,7 +19,8 @@ from friday.rules import settings
 from friday.ui import app, cli
 
 UI = Path(__file__).resolve().parent.parent / 'friday' / 'ui'
-NOT_ON_A_PAGE = {'material', 'terminal_cursor', 'terminal_font', 'terminal_gap', 'terminal_shell', 'terminal_size', 'terminal_where'}   # the terminals have a window of their own, and the old looks are gone
+NOT_ON_A_PAGE = {'material', 'terminal_cursor', 'terminal_font', 'terminal_gap', 'terminal_shell', 'terminal_size', 'terminal_split', 'terminal_where',   # the terminals have a window of their own, and the old looks are gone
+                 'widget', 'on_top', 'corner'}   # the small window is asked for with `friday widget on` only
 BAD = '<b id=planted>" onplanted="1" \'${1}`&'
 # Everything that a page asks its browser for gives itself back, so the files load as they are.
 BROWSER = '''const any = new Proxy(function () {}, {get: (_, name) => name == Symbol.toPrimitive ? () => 0 : name == Symbol.iterator ? [][Symbol.iterator] : name == 'length' ? 0 : any, set: () => true, apply: () => any, construct: () => any});
@@ -43,7 +44,8 @@ made.answers = ['', 'All tests pass. The page is ready.', 'Done! Look.', 'One sh
 made.places = [PLACES, Object.keys(NAV)];
 page_.told.add('Private mode'); made.told = PAGES.safety(); page_.told.clear();
 page_.search = 'nowhere'; made['memory searched'] = PAGES.memory(); page_.search = '';
-P.widget = false; made['no widget'] = PAGES.app(); P.widget = true; made['a widget'] = PAGES.app();
+mood = 'waiting'; page_.naming = true; made['listening names'] = PAGES.listening(); made['listening one'] = (page_.naming = false, PAGES.listening()); { const was = P; P = null; ACT['not-me']('5'); P = was; }   // nothing is drawn here
+made['not me'] = [page_.missed.map(([when]) => when), page_.refused.map(([when]) => when), [...page_.others]]; page_.told.clear();
 const slow = pace => { let now = 0; pressed.last = 0; while (now < 30000 && !strained) strain(now += pace); const was = strained; strained = false; Object.assign(pressed, {sum: 0, count: 0, slow: 0, minutes: 2}); return was; };
 made.strained = [16, 33, 60, 1500].map(slow);
 let far = 0; made.moment = (() => { for (let i = 0; i < 1000; i++) strain(far += 16); for (let i = 0; i < 100; i++) strain(far += 60); for (let i = 0; i < 1000; i++) strain(far += 16); return strained; })();
@@ -78,8 +80,18 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
         pages = ''.join(text for name, text in made.items() if isinstance(text, str))
         shown = set(re.findall(r'data-(?:flip|set|slide|clock|choose)="(\w+)"', pages))
         self.assertEqual({*choices.SWITCHES, *settings.OPTIONS, *settings.LIMITS} - shown, NOT_ON_A_PAGE)
-        self.assertNotIn('data-flip="on_top"', made['no widget'])
-        self.assertIn('data-flip="on_top"', made['a widget'])
+        self.assertNotIn('idget', made['app waiting'])
+
+    def test_only_the_name_in_use_until_you_ask_for_the_others(self):
+        made = self.made()
+        self.assertNotIn('data-act="name" ', made['listening one'])
+        self.assertIn('data-act="name-again"', made['listening one'], 'recording it again needs no search')
+        for act in ('name', 'also', 'new-name'):
+            self.assertIn(f'data-act="{act}"', made['listening names'], act)
+
+    def test_not_me_takes_only_that_one_out_of_sight(self):
+        missed, refused, others = self.made()['not me']
+        self.assertEqual((missed, refused, others), ([], [6], [5]))
 
     def test_more_words_come_only_when_you_ask(self):
         made = self.made()

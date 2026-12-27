@@ -79,8 +79,8 @@ and delete what it knows on the Memory page, beside People.
 
 | What happens | Do this |
 |---|---|
-| It does not wake up | Call once more. Then the app's Today page: **That was me** |
-| A low tone, nothing sent | It was not sure that it was you. Are your words in the input box? Enter sends them. Otherwise say a whole sentence, or press **That was me** on the Today page; if it happens often, `friday me` |
+| It does not wake up | Call once more. Then the app's Today page, "Was that you?": **Me** |
+| A low tone, nothing sent | It was not sure that it was you. Are your words in the input box? Enter sends them. Otherwise say a whole sentence, or press **Me** on the Today page; if it happens often, `friday me` |
 | It sends too early | Just go on talking. It notices, and waits longer from then on |
 | Wrong words | Tell Claude what you said: "not X, I said Y" |
 

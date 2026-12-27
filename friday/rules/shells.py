@@ -4,7 +4,7 @@ from pathlib import PureWindowsPath
 
 from friday.rules.words import clean
 
-PROGRAMS = 'powershell', 'cmd', 'bash'
+_YEARS = {'2017': 15, '2019': 16, '2022': 17}   # Visual Studio was named after years; its folders since then have the number itself
 LONGEST_NAME, LONGEST_PATH, LONGEST_TASK = 24, 240, 120
 KINDS = 'app', 'none', 'pic'   # what is behind a terminal: the ring, nothing, a picture
 USUAL_GROUND = {'kind': 'app', 'dark': 66}
@@ -64,8 +64,24 @@ def address(text):
     return text if re.fullmatch(r"https?://[A-Za-z0-9\[][!#-;=?-\[\]_a-z~%]{0,1999}", text) else ''
 
 
+def kind(program):
+    """Which of the three it is underneath: those of Visual Studio are the usual ones with the tools of Visual Studio in them."""
+    return program.removeprefix('vs-')
+
+
+def studio_number(folder):
+    """How new a Visual Studio is, from the name of its folder (2022, 18), or 0 for a folder that is something else."""
+    return _YEARS.get(folder) or (int(folder) if re.fullmatch('[1-9][0-9]', folder) else 0)
+
+
+def called(program, studio=''):
+    """Its name in the menu. `studio`: the name of the folder of Visual Studio."""
+    return {'powershell': 'Windows PowerShell', 'cmd': 'Command Prompt', 'bash': 'Git Bash', 'vs-cmd': f'Developer Command Prompt for VS {studio}', 'vs-powershell': f'Developer PowerShell for VS {studio}'}[program]
+
+
 def quoted(path, program, claude=False):
     """A dropped file as one word for whoever reads the line. A name such as `$(calc)` must stay a name when you press Enter."""
+    program = kind(program)
     if claude or program == 'cmd':
         return f'"{path}" '
     if program == 'bash':
@@ -135,13 +151,29 @@ def jpeg(data):
     return None
 
 
-def starts(program, where, sign):
-    """(the command line, what must stand in its environment). Each of them says after every command which folder it is in; the app reads that, and you do not see it. `where`: its full path. `sign`: a secret word before the folder. Any text on the screen could name a folder, only the shell knows the word."""
-    if program == 'cmd':
-        return [where, '/k'], {'PROMPT': f'$e]9;9;{sign};$P$e\\$P$G'}
+_ONLY_WINDOWS = 'NoDefaultCurrentDirectoryInExePath'   # with it Windows does not look for a program in the folder you are in
+
+
+def small_icon(data):
+    """An .ico file with only one of its pictures, the smallest that has 32 points or more; b'' when there is none."""
+    entries = [data[at:at + 16] for at in range(6, 6 + 16 * int.from_bytes(data[4:6], 'little'), 16)] if data[:4] == b'\0\0\1\0' else []
+    for one in sorted((one for one in entries if len(one) == 16 and (one[0] or 256) >= 32), key=lambda one: one[0] or 256):
+        size, begin = int.from_bytes(one[8:12], 'little'), int.from_bytes(one[12:], 'little')
+        if 0 < size and begin + size <= len(data):
+            return data[:4] + b'\1\0' + one[:12] + (22).to_bytes(4, 'little') + data[begin:begin + size]
+    return b''
+
+
+def starts(program, where, sign, tools=''):
+    """(the command line, what must stand in its environment). Each of them says after every command which folder it is in; the app reads that, and you do not see it. `where`: its full path. `sign`: a secret word before the folder. Any text on the screen could name a folder, only the shell knows the word. `tools`: the folder Common7\\Tools of Visual Studio, for the two that need it. Its script calls `reg` and others by their name alone, and a project could have a `reg.bat`: so until it is done nothing is taken from the project's folder. After that it is as in every other one."""
+    safe = {_ONLY_WINDOWS: '1'} if tools else {}
+    if kind(program) == 'cmd':
+        return [where, '/k', *(['call', f'{tools}\\VsDevCmd.bat', '-no_logo', '&', 'set', f'{_ONLY_WINDOWS}='] if tools else [])], {'PROMPT': f'$e]9;9;{sign};$P$e\\$P$G', **safe}
     if program == 'bash':
         return [where, '--login', '-i'], {'CHERE_INVOKING': '1', 'PROMPT_COMMAND': rf'printf "\033]9;9;{sign};%s\007" "$(pwd -W)"'}
-    return [where, '-NoLogo', '-NoExit', '-Command', '$global:promptBefore = $function:prompt; function global:prompt { "$([char]27)]9;9;' + sign + ';$($PWD.ProviderPath)$([char]7)" + (& $global:promptBefore) }'], {}
+    # As the entry in the Start menu does it: a module, because Windows does not run script files before you allow them
+    studio = f"Import-Module '{tools}\\Microsoft.VisualStudio.DevShell.dll'; Enter-VsDevShell -VsInstallPath '{PureWindowsPath(tools).parents[1]}' -SkipAutomaticLocation -DevCmdArguments '-no_logo' | Out-Null; Remove-Item Env:{_ONLY_WINDOWS} -ErrorAction Ignore; " if tools else ''
+    return [where, '-NoLogo', '-NoExit', '-Command', studio + '$global:promptBefore = $function:prompt; function global:prompt { "$([char]27)]9;9;' + sign + ';$($PWD.ProviderPath)$([char]7)" + (& $global:promptBefore) }'], safe
 
 
 def when(days, weekday):

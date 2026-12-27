@@ -2,7 +2,7 @@
 const letters = (() => {
   const WIDE = [[0x1100, 0x115f], [0x2329, 0x232a], [0x2e80, 0x303e], [0x3041, 0x4dbf], [0x4e00, 0xa4cf], [0xa960, 0xa97c], [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xfe10, 0xfe19], [0xfe30, 0xfe6b], [0xff01, 0xff60], [0xffe0, 0xffe6],
     [0x16fe0, 0x18dff], [0x1aff0, 0x1b2ff], [0x1f200, 0x1f265], [0x20000, 0x3fffd]];
-  const INDIAN = /[\u0900-\u0dff]/, WORD = /[\u0900-\u0dff][\u0900-\u0dff\u200c\u200d]+/g;
+  const INDIAN = /[\u0900-\u0dff]/, WORD = /[\u0900-\u0dff][\u0900-\u0dff\u200c\u200d]+/g, ONE_WORD = /^[\u0900-\u0dff][\u0900-\u0dff\u200c\u200d]*$/;
   const TIES = [0x94d, 0x9cd, 0xacd, 0xb4d, 0xc4d, 0xd4d];   // the sign that ties two consonants into one letter, in those scripts where Unicode counts them as one
   const TIED = 1, JOINER = 2;
   const known = new Map();
@@ -41,7 +41,17 @@ const letters = (() => {
     if (!sizes.has(key)) { if (sizes.size > 5000) sizes.clear(); paper.font = font; sizes.set(key, paper.measureText(text).width); }
     return sizes.get(key);
   }
-  /** A word of an Indian script is drawn as one, in the room that its letters have together: narrower when it does not fit, never over its neighbours. */
+  /* The terminal is drawn by the graphics card (xterm-webgl.js, as in VS Code), which has blocks and lines drawn edge to edge. It writes each word once on a canvas of its own. There a word of an Indian script gets the room that its letters have together, and the browser makes it narrower when it does not fit. */
+  function narrow() {
+    const pen = CanvasRenderingContext2D.prototype, write = pen.fillText;
+    if (write.narrow) return;
+    pen.fillText = function (text, x, y, ...room) {
+      if (room.length || this == paper || !ONE_WORD.test(text)) return write.call(this, text, x, y, ...room);
+      return write.call(this, text, x, y, places(text, whole) * Math.floor(this.measureText('W').width));
+    };
+    pen.fillText.narrow = true;
+  }
+  /** The same without a graphics card, where every word is a piece of the page. */
   function drawn(T, from, to) {
     const rows = T.element?.querySelector('.xterm-rows')?.children, one = T.element?.querySelector('.xterm-screen')?.clientWidth / T.cols, count = T.unicode.activeVersion == 'whole' ? whole : single;
     for (let y = from; rows && y <= to; y++) for (const span of rows[y]?.children ?? []) {
@@ -54,6 +64,7 @@ const letters = (() => {
     }
   }
   function begin(T) {
+    narrow();
     T.unicode.register(single); T.unicode.register(whole); T.unicode.activeVersion = 'single';
   }
   function opened(T) {   // only then it can draw

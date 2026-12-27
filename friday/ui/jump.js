@@ -15,7 +15,7 @@ const jump = (() => {
     all.push(...recent.filter(([name]) => !known_.has(name)).map(([name, folder, when]) => ({kind: 'Project', name, hint: when, go: () => { go('terminal'); terms.openTo(folder); }})));
     for (const [name, words] of Object.entries(NAV)) {
       const place = placeOf(name);
-      all.push({kind: 'Page', name: words, hint: place == 'settings' ? 'Settings' : 'Page', go: () => open(name)});
+      all.push({kind: 'Page', name: words, hint: place == 'settings' ? 'Settings' : CALLED[place] ?? 'Page', go: () => open(name)});
       if (place != 'settings') continue;
       const page_of = document.createElement('template');
       page_of.innerHTML = PAGES[name]();

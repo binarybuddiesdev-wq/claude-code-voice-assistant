@@ -28,9 +28,9 @@ A ring of 168 glass blades moves with the real sound, and the sky has another co
 | **It answers** | **Claude needs a yes or no** |
 | ![A green sky with the answer in large words, and a Stop button](docs/images/speaking.jpg) | ![A golden sky, and the words Yes, or no?](docs/images/asking.jpg) |
 
-It has five places: **Now** (above), **Terminal**, **Today**, **People** and **Settings**. The glass takes another shape in each, and every change works at once.
+It has five places: **Now** (above), **Terminal**, **Today**, **People & memory** and **Settings**. The glass takes another shape in each, and every change works at once.
 
-**Your terminals are in the app, too.** They are real ones (PowerShell, the Command Prompt or Git Bash): type `claude`, and Claude Code opens there with the sign-in that you have. Talk to it, see what changed in the project, and close the window: the work goes on.
+**Your terminals are in the app, too.** They are real ones (PowerShell, the Command Prompt, Git Bash, and those of Visual Studio): type `claude`, and Claude Code opens there with the sign-in that you have. Talk to it, see what changed in the project, and close the window: the work goes on.
 
 ![The Terminal page: a list of terminals at the left, Claude Code in a terminal at the right, the glass ring behind it](docs/images/terminal.jpg)
 
@@ -40,9 +40,9 @@ It has five places: **Now** (above), **Terminal**, **Today**, **People** and **S
 
 | See what was finished, and add reminders | Whose voice counts, and what it knows about you |
 |---|---|
-| ![The Today page: finished work with the project of each, and two reminders](docs/images/today.jpg) | ![The People page](docs/images/people.jpg) |
+| ![The Today page: Was that you, with the buttons Me and Not me, and finished work with the project of each](docs/images/today.jpg) | ![The People page](docs/images/people.jpg) |
 | **Give it any name, in any script** | **Say yes or no to small questions; risky ones need the keyboard** |
-| ![The Listening page with Nova, Jarvis and a Telugu name](docs/images/names.jpg) | ![The Safety page](docs/images/safety.jpg) |
+| ![The Listening page: I answer to Nova, with a button Change](docs/images/names.jpg) | ![The Safety page](docs/images/safety.jpg) |
 | **Choose the language and the voice** | **See and delete what it remembers about you** |
 | ![The Speaking page with a play button for each voice](docs/images/voice.jpg) | ![The Memory page with a place to search](docs/images/memory.jpg) |
 | **Check that everything works, and see what it did with each sound** | **Off is off: the glass goes dark, and the microphone is closed** |
@@ -72,7 +72,7 @@ It has five places: **Now** (above), **Terminal**, **Today**, **People** and **S
 - **Turn it off completely:** **Turn off** on the Now page, or say the name and then only "turn off", or `friday off`. The microphone closes, and
   the assistant stays off, also after a restart, until you press **Turn on** or run `friday on`.
   Meanwhile Claude Code's own voice key works your way again, for example hold Space and speak.
-- **It did not hear you:** press "That was me" on the app's Today page, and it learns how you called, or how you sounded in a message that it did not send. Your words then wait in the input box, and Enter sends them.
+- **It did not hear you:** press **Me** under "Was that you?" on the app's Today page, and it learns how you called, or how you sounded in a message that it did not send. Your words then wait in the input box, and Enter sends them.
 - **A newer version:** the App page in the settings, "Check for updates", or `friday update`. Your names, voices and settings stay.
 - **Something is wrong:** the Help page, or `friday check`, looks at every part and says what to do. "Write a report" there makes a text without anything private for whoever helps you. See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
@@ -117,7 +117,7 @@ These parts in this folder were made by others and keep their own terms. The tex
 | Voice without internet, Telugu | Piper voices, padmavathi, from IndicVoices-R by AI4Bharat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Voice without internet, Hindi | Piper voices, priyamvada | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): **not for commercial use** |
 | The glass in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
-| The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm.css` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
+| The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
 | The console behind it: `conpty.dll`, `OpenConsole.exe` | [Windows Terminal](https://github.com/microsoft/terminal) 1.25, Microsoft | MIT, `licenses/Windows-Terminal-MIT.txt` |
 | Icons | [Lucide](https://lucide.dev) | ISC |
 | Fonts | [Funnel Display and Funnel Sans](https://github.com/Dicotype/Funnel), Anek Telugu | OFL 1.1 |

@@ -50,12 +50,12 @@ Friends, groups, unknown voices and typed messages always go to Claude Code. Whe
 
 ## A terminal in the app
 
-1. The page shows what a terminal writes with **xterm.js**. The terminal itself does not live in the app: `run.py keeper <number>` (**keeper.py**) is a program of its own for each, started with the Python outside of `venv`, so that an update can exchange the libraries meanwhile. It holds a console of Windows (**console.py**), in which PowerShell runs, and remembers the last four million bytes.
+1. The page shows what a terminal writes with **xterm.js**, drawn by the graphics card as in VS Code. Without that part it builds every sign from the font, and pictures out of blocks, such as the one of Claude Code, get gaps. It works only for the terminals that you see, because a browser has room for 16 such surfaces. Two things of ours are added: a Telugu word gets the room of its letters (`narrow` in `letters.js`), and the ground behind grey letters stays clear (`clear` in `terminal.js`). The terminal itself does not live in the app: `run.py keeper <number>` (**keeper.py**) is a program of its own for each, started with the Python outside of `venv`, so that an update can exchange the libraries meanwhile. It holds a console of Windows (**console.py**), in which PowerShell runs, and remembers the last four million bytes.
 2. So closing the app ends nothing. The app comes back through a pipe of this computer whose key lies in `terminals` in your data folder, asks for everything from the first byte it does not know, and goes on.
 3. **aim.py** sees by the programs that run whether Claude Code is in a terminal, and types there by its number. Before every key it looks again: without Claude Code your words would be commands for PowerShell. **aiming.py** is the one place that knows the difference between a window and a terminal of the app; everything about
    sending and speaking uses it.
 4. The app writes down which terminal is on its page. While its window is in front, only that one counts, and never another behind it.
-5. PowerShell, the Command Prompt and Git Bash say after each command in which folder they are, with a sign that you do not see. The app reads the folder there, and from the title whether Claude Code is working.
+5. Which shells there are is decided in `shells.py`; the menu shows those that are on this computer. The two of Visual Studio are PowerShell and the Command Prompt with its tools loaded first; its folder is only looked for where its installer puts it (`programs.visual_studio`). All of them say after each command in which folder they are, with a sign that you do not see. The app reads the folder there, and from the title whether Claude Code is working.
 6. **changes.py** asks Git what changed. A project's own Git settings can name programs that Git then starts, so Git gets an empty settings folder of our own and of the project only its list of files and its commits.
 7. The page can type into a terminal, so whatever became a part of it could run commands. Names, folders, lines of files and titles are written there as text only, and pasted text loses every sign that is a key.
 
@@ -140,7 +140,7 @@ These hold, too:
 | `app.py` | The app window and the optional widget: opens them, passes on what the page asks, colours the title bar |
 | The page: `window.html`, `window.js`, `pages.js`, `jump.js`, `style.css`; the widget: `widget.html`, `widget.js` | The five places: what a press does, the texts and settings of each page, and Ctrl+K, which finds all of them; the small window |
 | The Terminal page: `terminal.js`, `terminal.css`; `sidebar.js`, `sidebar.css`; `sheets.js`, `walls.js` | The terminals and what changed; projects, tabs and the list of Claudes, also the one on the first page; the windows for the background, the settings and a new terminal, and the pictures behind them |
-| `xterm.js`, `xterm-fit.js`, `xterm.css` | Draws a terminal; made by others, see below |
+| `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css` | Draws a terminal, with the graphics card; made by others, see below |
 | `letters.js` | How many places a letter takes there, and Indian scripts drawn as whole words |
 | `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is; without it the page works as well |
 | `ring.jpg`, `friday.ico` | A picture of the glass ring, into which `outside/identity.py` draws the first letter of your name for it; the icon without a letter, for the day on which that does not work |
@@ -150,7 +150,7 @@ These hold, too:
 |---|---|
 | `listener.py`, `sending.py`, `learning.py`, `speaking.py` | The background program: when to listen and recover; what becomes of a message, and the keys that start, send and throw away a recording; what a message teaches it about you; what to say next, and what a spoken command does |
 | `awake.py`, `prompts.py`, `telling.py` | The hook: is the assistant on at all; what happens with a prompt, an answer, a question; what Claude is told together with your message |
-| `desk.py`, `history.py`, `missed.py`, `checkup.py` | What a window can show and ask for; what the History reads out of the log; calls and messages for "That was me"; `friday check` |
+| `desk.py`, `history.py`, `missed.py`, `checkup.py` | What a window can show and ask for; what the History reads out of the log; calls and messages for "Was that you?"; `friday check` |
 | `choices.py`, `teaching.py`, `upkeep.py`, `backup.py` | Changing a setting; names, voices, yes and no; setup, on, off, removal; everything personal in one locked file, and back |
 | `channel.py` | How a step tells what it does, without knowing who listens |
 | `group.py`, `answers.py`, `progress.py` | Several people in one message, while you still talk; your yes and no; short news during long work |
@@ -225,7 +225,7 @@ These hold, too:
   `npm install --ignore-scripts three@0.180.0 esbuild@0.28.2`, copy `src/engine.js` there as `src.js`, then in Git Bash
   `npx esbuild src.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline --banner:js="/* built from src/engine.js, sha256 $(sha256sum src.js | cut -d' ' -f1), see docs/HOW-IT-WORKS.md */"`, and copy `out.js` over `friday/ui/engine.js`.
   The first line then names what it was built from; a test compares it.
-- `xterm.js`, `xterm-fit.js` and `xterm.css` are the files of the npm packages `@xterm/xterm` 6.0.0 and `@xterm/addon-fit` 0.11.0, without the last line that names a source map. Exchange them only for a newer version as a whole.
+- `xterm.js`, `xterm-fit.js`, `xterm-webgl.js` and `xterm.css` are the files of the npm packages `@xterm/xterm` 6.0.0, `@xterm/addon-fit` 0.11.0 and `@xterm/addon-webgl` 0.19.0, without the last line that names a source map. Exchange them only for a newer version as a whole.
 - `conpty.dll` and `OpenConsole.exe` in `friday/conpty` are Microsoft's console 1.25.260303002 of Windows Terminal and VS Code, signed by Microsoft. `console.py` loads them only with the right fingerprint (`FILES`), otherwise the console inside Windows is used. That one gives each vowel sign of Telugu, Hindi and others a place of its own, Claude Code does not, and so
   letters were lost and old lines stayed. `letters.js` counts in the page as the console in use does.
 - A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones, also of its own tools for the tests (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.

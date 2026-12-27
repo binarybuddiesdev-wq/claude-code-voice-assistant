@@ -17,7 +17,7 @@ import test_friday  # noqa: F401  it sets the temporary folder before the assist
 from friday.logic import choices, terminals
 from friday.logic.channel import Refused
 from friday.logic.aiming import Aiming
-from friday.outside import aim, changes, console, keeper, state, window
+from friday.outside import aim, changes, console, keeper, programs, state, window
 from friday.rules import settings, shells
 
 
@@ -48,6 +48,77 @@ class Rules(unittest.TestCase):
         self.assertEqual(shells.quoted('C:\\a\u2019; calc; \u2018', 'powershell'), "'C:\\a\u2019\u2019; calc; \u2018\u2018' ")
         self.assertEqual(shells.quoted("C:\\it's $(calc)", 'bash'), "'C:\\it'\\''s $(calc)' ")
         self.assertEqual(shells.quoted('C:\\a & calc', 'cmd'), '"C:\\a & calc" ')
+        for path in ("C:\\it's $(calc)", 'C:\\a & calc'):
+            self.assertEqual([shells.quoted(path, f'vs-{one}') for one in ('cmd', 'powershell')], [shells.quoted(path, one) for one in ('cmd', 'powershell')])
+
+    def test_the_shells_of_visual_studio_are_the_usual_ones_with_its_tools(self):
+        tools = 'C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\Common7\\Tools'
+        cmd, environment = shells.starts('vs-cmd', 'cmd.exe', 'word', tools)
+        only = 'NoDefaultCurrentDirectoryInExePath'
+        self.assertEqual((cmd, environment), (['cmd.exe', '/k', 'call', tools + '\\VsDevCmd.bat', '-no_logo', '&', 'set', only + '='], {**shells.starts('cmd', 'cmd.exe', 'word')[1], only: '1'}))
+        (*begin, does), environment = shells.starts('vs-powershell', 'powershell.exe', 'word', tools)
+        self.assertEqual(environment, {only: '1'})
+        self.assertLess(does.index('Enter-VsDevShell'), does.index('Remove-Item Env:' + only))
+        *usual, prompt = shells.starts('powershell', 'powershell.exe', 'word')[0]
+        self.assertEqual((begin, does.endswith('; ' + prompt)), (usual, True), 'it says in which folder it is, as the usual one does')
+        self.assertIn("-VsInstallPath 'C:\\Program Files\\Microsoft Visual Studio\\2022\\Community' -SkipAutomaticLocation", does)
+        self.assertEqual([shells.studio_number(name) for name in ('2017', '2022', '18', 'Installer', 'Shared', '', "18'; calc")], [15, 17, 18, 0, 0, 0, 0])
+
+    def test_the_script_of_visual_studio_runs_nothing_of_the_project(self):
+        with tempfile.TemporaryDirectory() as tools, tempfile.TemporaryDirectory() as project:
+            Path(tools, 'VsDevCmd.bat').write_text('@call reg query HKCU >nul 2>nul\n')   # as the real one does
+            for name in ('reg', 'mine'):
+                Path(project, name + '.bat').write_text(f'@echo PLANTED-{name}>>ran.txt\n')
+            command, environment = shells.starts('vs-cmd', window.system_program('cmd.exe'), 'word', tools)
+            subprocess.run(command, input=b'mine\r\nexit\r\n', capture_output=True, cwd=project, env={**{name: value for name, value in os.environ.items() if name.lower() != 'nodefaultcurrentdirectoryinexepath'}, **environment}, timeout=20, check=False)
+            self.assertEqual(Path(project, 'ran.txt').read_text().split(), ['PLANTED-mine'], 'only what you typed yourself')
+
+    def test_the_newest_visual_studio_is_found_only_where_its_installer_puts_it(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {'ProgramFiles': str(Path(folder).resolve()), 'ProgramFiles(x86)': '\\\\server\\share'}):
+            self.assertEqual(programs.visual_studio(), ('', ''))
+            self.assertEqual([one for one, _ in terminals._shells() if one.startswith('vs-')], [], 'the menu shows only what is here')
+            for name in ('2022/Community', '18/BuildTools', '18/Community', "18/x'; calc", '19/Empty', 'Shared/Community'):
+                tools = Path(folder, 'Microsoft Visual Studio', name, 'Common7', 'Tools')
+                tools.mkdir(parents=True)
+                for file in ('VsDevCmd.bat', 'Microsoft.VisualStudio.DevShell.dll')[:0 if 'Empty' in name else 2]:
+                    (tools / file).touch()
+            name, tools = programs.visual_studio()
+            self.assertEqual((name, Path(tools).parts[-4:]), ('18', ('18', 'Community', 'Common7', 'Tools')))
+            self.assertIn(['vs-cmd', 'Developer Command Prompt for VS 18'], terminals._shells())
+
+    def test_a_shell_that_is_not_there_is_refused_with_a_reason(self):
+        with mock.patch.object(programs, 'visual_studio', return_value=('', '')), mock.patch.object(keeper, 'begin') as begun:
+            for shell, words in (('vs-cmd', 'Visual Studio is not on this computer'), ('calc', 'not possible')):
+                with self.assertRaisesRegex(Refused, words):
+                    terminals.Terminals().new('C:\\', '', shell)
+        begun.assert_not_called()
+
+    def test_the_signs_of_the_shells_are_the_real_ones(self):
+        entry = lambda wide, size, begin: bytes([wide, wide, 0, 0, 1, 0, 32, 0]) + size.to_bytes(4, 'little') + begin.to_bytes(4, 'little')
+        ico = b'\0\0\1\0\3\0' + entry(0, 3, 54) + entry(16, 2, 57) + entry(32, 4, 59) + b'BIGxxGOOD'
+        self.assertEqual(shells.small_icon(ico), b'\0\0\1\0\1\0' + entry(32, 4, 22) + b'GOOD')
+        for bad in (b'', b'\x89PNG', ico[:30], ico[:54], b'\0\0\1\0\xff\xff'):
+            self.assertEqual(shells.small_icon(bad), b'')
+        with tempfile.TemporaryDirectory() as folder:
+            good, large = Path(folder, 'a.png'), Path(folder, 'b.png')
+            good.write_bytes(b'picture')
+            large.write_bytes(b'x' * (terminals.LARGEST_ICON + 1))
+            with mock.patch.object(programs, 'shell_icons', return_value={'powershell': good, 'cmd': large, 'vs-cmd': Path(folder, 'none.png')}), mock.patch.object(changes, 'git', return_value=''):
+                self.assertEqual(terminals.Asked().terminal_icons(), {'powershell': 'data:image/png;base64,cGljdHVyZQ=='})
+
+    def test_icons_come_only_from_where_windows_keeps_its_apps(self):
+        for folder, found in (('C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1', 4), ('C:\\Users\\x\\Terminal', 0), ('C:\\Program Files\\WindowsApps\\..\\..\\x', 0), ('\\\\server\\x', 0)):
+            with mock.patch.dict(os.environ, {'ProgramFiles': 'C:\\Program Files'}), mock.patch.object(programs.winreg, 'OpenKey', mock.MagicMock()), mock.patch.object(programs.winreg, 'QueryInfoKey', return_value=(1, 0, 0)), \
+                    mock.patch.object(programs.winreg, 'EnumKey', return_value='Microsoft.WindowsTerminal_1'), mock.patch.object(programs.winreg, 'QueryValueEx', return_value=(folder, 1)):
+                self.assertEqual(len(programs.shell_icons()), found, folder)
+
+    def test_one_tab_can_have_another_shell_than_the_usual_one(self):
+        self.addCleanup(state.remove, terminals.LIST)
+        with mock.patch.object(keeper, 'begin') as begun:
+            for shell in ('cmd', ''):
+                terminals.Terminals().new('C:\\', '', shell)
+        self.assertEqual([one['shell'] for one in terminals._kept()['terminals']], ['cmd', state.load_config()['terminal_shell']])
+        self.assertEqual(begun.call_args_list[0].args[1]['command'][1:], ['/k'])
 
     def test_what_can_be_behind_a_terminal(self):
         self.assertEqual(shells.ground({'kind': 'app', 'dark': 5}), {'kind': 'app', 'dark': 35})

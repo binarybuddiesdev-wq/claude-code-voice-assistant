@@ -2,7 +2,28 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: every Claude at a glance
+## After 0.9 beta: a clearer, finer look
+
+**New**
+- **Tabs as Windows Terminal has them:** a dark bar, the open tab is a piece of the terminal, and one sign in front says which shell it is or what its Claude does. **+** opens the usual shell; the arrow beside it, or a right click, lets you choose: Windows PowerShell, Command Prompt, Git Bash, and the Developer Command Prompt and Developer PowerShell of Visual Studio. Only what is on your computer is shown. Also Ctrl+Shift+1 to 5.
+- **Pull the line between Terminals and Agents** to give one of them more room. It stays like that; a double click puts it back.
+- **"Was that you?" is easy to see:** a yellow number beside Today, and the question at the top of that page, with **Me** and **Not me**. "Not me" only takes it away and teaches nothing.
+- **Help has its own button,** the **?** beside the search, with all keys in one list.
+
+**Better**
+- The whole window looks finer: glass for the menu and the list of your Claudes, larger titles, softer lines. The ring stands beside the words, never behind them or behind your Claudes, and turns more calmly beside a page that you read.
+- The terminal you see is bright with a white bar; the one you only point at is not. Folded away, the sidebar is narrower.
+- The Listening page shows the name in use; **Change** opens the saved ones. None was deleted.
+- Terminal settings have two parts instead of four, Safety says in one line what always needs the terminal, and a reminder is **removed**, not forgotten.
+
+- **Claude Code looks as in Windows Terminal.** The terminals are drawn by the graphics card, as in VS Code: Claude's picture is in one piece, frames have no gaps, and the signs are the real ones (`❯`, not `>`). Lines stand as close as in Windows, and the colours are its own; more room between the lines is in the terminal settings. A terminal that was open before gets the signs when you open it anew.
+- **The signs of the shells are the real ones,** from Windows Terminal and Git on your computer. Without these, the app draws its own.
+
+**Gone from the app**
+- The switches of the small window in the corner. It still works as you had it: `friday widget on` and `off`, `friday corner left`, `friday on-top off`.
+- The line that another Claude asks you something, below the terminal: the list of agents says it already. The star beside a project, and the sentence that terminals go on: it is said once, with your first terminal.
+
+## After 0.9 beta: every Claude at a glance (`60ae26f`)
 
 **New**
 - **A list of your Claudes** beside the terminals: which one needs you, which has finished and with what, which works on what, and for how long. The most urgent stands at the top, or they stand by project. Pin one, and it stays at the top. The same list is on the Now page, with "While you were away: 1 finished, 1 needs you".

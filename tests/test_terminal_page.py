@@ -14,8 +14,8 @@ from friday.logic import desk
 
 # What the page writes into itself is caught, and what it asks the program for is answered here.
 STAGE = BROWSER.replace('set: () => true', "set: (_, name, value) => { if (name == 'innerHTML') drawnHere.push(String(value)); return true; }") + '''
-const drawnHere = [], askedHere = [], localStorage = {getItem: () => null, setItem() {}}, Terminal = any, FitAddon = any, ResizeObserver = any, chrome = any, innerWidth = 1280, innerHeight = 800;
-const said_ = {terminals: () => ({list: LIST, usual: {kind: 'app', dark: 66}, walls: [{id: BAD, name: BAD, light: .5}], last: ''}), terminal_folders: () => [[BAD, BAD, BAD]], terminal_changes: () => ({files: [{file: BAD, new: true, lines: [[BAD, BAD, BAD], ['+', 2, BAD]], more: true}], why: BAD}), wall: () => ({data: BAD})};
+const drawnHere = [], askedHere = [], localStorage = {getItem: () => null, setItem() {}}, Terminal = any, FitAddon = any, WebglAddon = any, CanvasRenderingContext2D = any, ResizeObserver = any, chrome = any, innerWidth = 1280, innerHeight = 800;
+const said_ = {terminals: () => ({list: LIST, usual: {kind: 'app', dark: 66}, walls: [{id: BAD, name: BAD, light: .5}], shells: [['powershell', 'Windows PowerShell'], [BAD, BAD]], last: ''}), terminal_icons: () => ({cmd: BAD}), terminal_folders: () => [[BAD, BAD, BAD]], terminal_changes: () => ({files: [{file: BAD, new: true, lines: [[BAD, BAD, BAD], ['+', 2, BAD]], more: true}], why: BAD}), wall: () => ({data: BAD})};
 pywebview.api = new Proxy({}, {get: (_, what) => async (...details) => { askedHere.push([what, ...details]); return said_[what]?.(...details) ?? null; }});
 '''
 STAGE = STAGE.replace('const document = any', '''const standIn = own => new Proxy(function () {}, {get: (_, name) => name in own ? own[name] : any[name], set: (_, name, value) => { own[name] = value; if (name == 'innerHTML') drawnHere.push(String(value)); return true; }});
@@ -30,7 +30,7 @@ SHOW = '''
   terms.acts.diff(null, terms.panes[0]); await new Promise(done => setTimeout(done, 20)); terms.settled();
   folded.yes = true; terms.news(LIST, LIST[0].id); folded.yes = false; terms.news(LIST, '');   // the narrow sidebar, too
   jump.results(); terms.away();
-  terms.acts.split(); terms.acts.bg(); terms.acts.set(); for (const i of [0, 1, 2, 3]) terms.acts.tab({dataset: {i}});
+  terms.acts.shells(null, terms.panes[0]); terms.acts.split(); terms.acts.bg(); terms.acts.set(); for (const i of [0, 1]) terms.acts.tab({dataset: {i}});
   await terms.acts.more(); await new Promise(done => setTimeout(done, 20));
   console.log(JSON.stringify(drawnHere)); process.exit(0);
 })();
@@ -38,7 +38,7 @@ SHOW = '''
 PASTE = '''
 const send = async (shell, state, bracketed, text, times = 1, alone = true) => { const t = {id: 'x', shell, state, alone, screen: {out: '', T: {modes: {bracketedPasteMode: bracketed}}}}; askedHere.length = 0; for (let i = 0; i < times; i++) terms.paste(t, text); await new Promise(done => setTimeout(done, 5)); return askedHere.filter(([what]) => what == 'terminal_type').map(([, , sent]) => sent).join(''); };
 const TEXT = 'one\\r\\n\\x1b[201~\\x03two\\x9b\\n';
-(async () => { console.log(JSON.stringify([await send('powershell', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT, 2), await send('cmd', 'shell', false, 'one\\n'), await send('bash', 'shell', true, TEXT), await send('cmd', 'claude', false, TEXT), await send('powershell', 'shell', true, TEXT), await send('powershell', 'shell', false, TEXT, 1, false), await send('powershell', 'shell', true, 'a\\nb', 1, false), await send('powershell', 'shell', true, 'a\\nb', 2, false), await send('bash', 'shell', true, 'a\\nb', 1, false)])); process.exit(0); })();
+(async () => { console.log(JSON.stringify([await send('powershell', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT), await send('cmd', 'shell', false, TEXT, 2), await send('cmd', 'shell', false, 'one\\n'), await send('bash', 'shell', true, TEXT), await send('cmd', 'claude', false, TEXT), await send('powershell', 'shell', true, TEXT), await send('powershell', 'shell', false, TEXT, 1, false), await send('powershell', 'shell', true, 'a\\nb', 1, false), await send('powershell', 'shell', true, 'a\\nb', 2, false), await send('bash', 'shell', true, 'a\\nb', 1, false), await send('vs-powershell', 'shell', false, TEXT), await send('vs-cmd', 'shell', false, TEXT)])); process.exit(0); })();
 '''
 QUESTION = '''
 const questionOn = (rows, state = 'claude') => terms.question({state, screen: {T: {cols: 40, rows: rows.length, buffer: {active: {baseY: 0, getLine: i => ({translateToString: () => rows[i]})}}}}});
@@ -72,11 +72,11 @@ class TheTerminalPage(unittest.TestCase):
     def test_nothing_foreign_becomes_a_part_of_it(self):
         made = self.run_there(SHOW)
         self.assertEqual(self.planted(made), [])
-        for part in ('What changed in', 'asks you something', 'It goes into', 'Terminal settings', 'Where should it open?', 'data-dir=', 'data-line=', 'class="tile"', 'Double-click to rename', 'class="leaf', 'class="who"', 'role="option"', 'class="hears"', 'aria-current="true" aria-label="&lt;b id=planted&gt;'):
+        for part in ('What changed in', 'asks you something', 'It goes into', 'Terminal settings', 'Where should it open?', 'data-dir=', 'data-line=', 'class="tile"', 'Double-click to rename', 'class="leaf', 'class="who"', 'role="option"', 'class="usual_"', 'data-act="shell" data-v="&lt;b id=planted&gt;', 'class="hears"', 'aria-current="true" aria-label="&lt;b id=planted&gt;'):
             self.assertTrue([text for text in made if part in text], f'{part}: not even drawn')
 
     def test_this_test_would_notice_it(self):
-        for good, bad in (('<b>${esc(t.name)}</b>', '<b>${t.name}</b>'), ('<span>${esc(text)}</span>', '<span>${text}</span>'), ('data-dir="${esc(folder)}"', 'data-dir="${folder}"'), ('data-line="${esc(file)}', 'data-line="${file}'), ('<em>${esc(said_)}</em>', '<em>${said_}</em>'), ('title="${esc(label(each))}', 'title="${label(each)}'), ('<b>${esc(name)}</b>', '<b>${name}</b>')):
+        for good, bad in (('<b>${esc(t.name)}</b>', '<b>${t.name}</b>'), ('<span>${esc(text)}</span>', '<span>${text}</span>'), ('data-dir="${esc(folder)}"', 'data-dir="${folder}"'), ('data-line="${esc(file)}', 'data-line="${file}'), ('<em>${esc(said_)}</em>', '<em>${said_}</em>'), ('title="${esc(label(each))}', 'title="${label(each)}'), ('<b>${esc(name)}</b>', '<b>${name}</b>'), ('>${esc(name)}</span></span><kbd>', '>${name}</span></span><kbd>'), ('[shell, esc(name), shellMark', '[shell, name, shellMark')):
             def broken(text, good=good, bad=bad):
                 self.assertIn(good, text)
                 return text.replace(good, bad)
@@ -89,6 +89,21 @@ class TheTerminalPage(unittest.TestCase):
             self.assertTrue(lines)
             self.assertEqual([line for line in lines if re.search(r'\$\{(?:t|each|one|asked|all\[0\])\.(?:name|task|result|title|what|folder|tab|home)\b', line)], [], file)
 
+    def test_the_library_still_has_what_we_put_right(self):
+        library = (UI / 'xterm-webgl.js').read_text(encoding='utf-8')
+        for part in ('_rectangleRenderer.value=new ', 'this._addRectangle(e.attributes,', 'if(67108864&', 'switch(50331648&'):
+            self.assertIn(part, library, 'a newer one: look at `clear` in terminal.js, and at grey letters before the ring')
+        self.assertRegex(library, r'_updateRectangle\(e,t,i,s,n,o,a\)\{.{500,900}?,g=1,this\._addRectangle\(', 'perhaps it is repaired there, and `clear` can go')
+        self.assertNotIn('sourceMappingURL', library)
+
+    def test_a_telugu_word_stays_in_its_room(self):
+        there = subprocess.run([shutil.which('node'), '-e', 'const paper_ = {}, document = {createElement: () => ({getContext: () => paper_})};\nclass CanvasRenderingContext2D { fillText(...all) { wrote.push(all.length > 3 ? all[3] : 0); } measureText() { return {width: 8.7}; } }\nconst wrote = [];\n'
+                                + (UI / 'letters.js').read_text(encoding='utf-8') + '\nconst T = {unicode: {register() {}}}; letters.begin(T); letters.begin(T);\nconst pen = new CanvasRenderingContext2D();\n'
+                                "for (const word of ['తర్వాత', 'claude', '█', 'క']) pen.fillText(word, 0, 0);\nconsole.log(JSON.stringify([wrote, ['తర్వాత', 'క'].map(word => letters.places(word, letters.whole) * 8)]))"], capture_output=True, encoding='utf-8', timeout=30, check=False)
+        self.assertEqual(there.returncode, 0, there.stderr[-600:])
+        (telugu, claude, block, letter), rooms = json.loads(there.stdout)
+        self.assertEqual(([telugu, letter], claude, block), (rooms, 0, 0), 'everything else is drawn as xterm.js wants it')
+
     def test_letters_take_as_many_places_as_the_program_counts(self):
         words = ['abc', 'పా', 'పాటలు', 'లో', 'క్క', 'చేస్తున్న', 'హమ్మయ్య', 'हिंदी', 'நல்லது', '📝', '👍🏽', '👨‍👩‍👧', 'é', 'e\u0301', '你好', '✳']
         there = subprocess.run([shutil.which('node'), '-e', f'const document = {{createElement: () => ({{getContext: () => ({{}})}})}};\n{(UI / "letters.js").read_text(encoding="utf-8")}\n'
@@ -99,9 +114,10 @@ class TheTerminalPage(unittest.TestCase):
 
     def test_nothing_that_you_paste_runs_or_acts_as_a_key(self):
         line = '\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_'
-        powershell, cmd, cmd_twice, one_line, bash, claude, lied, inside, unknown, python, in_bash = self.run_there(PASTE)
+        powershell, cmd, cmd_twice, one_line, bash, claude, lied, inside, unknown, python, in_bash, vs_powershell, vs_cmd = self.run_there(PASTE)
         self.assertEqual(powershell, f'one{line}[201~two')
         self.assertEqual((cmd, cmd_twice, one_line), ('', 'one\r[201~two', 'one'), 'the old command line would run each line: only when you paste it again')
+        self.assertEqual((vs_powershell, vs_cmd), (powershell, ''), 'those of Visual Studio are the same underneath')
         self.assertEqual(bash, '\x1b[200~one\r[201~two\r\x1b[201~', 'the sign for the end comes only at the end')
         self.assertEqual((lied, inside), (powershell, ''), 'text on the screen says it takes pasted lines; another program runs in PowerShell')
         self.assertEqual((unknown, in_bash), ('', ''), 'only the screen says that this program can take lines together')
