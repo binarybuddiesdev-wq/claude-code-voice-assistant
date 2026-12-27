@@ -10,8 +10,12 @@ listens only to the voices you teach it.
 
 ## Quick start
 
-1. Install Claude Code and sign in with a claude.ai account.
-2. Get this folder onto the computer, for example at `C:\friday-voice`, and double-click `install.cmd` in it. With the setup file `voice-assistant-setup.exe`, if you got one, you need neither this folder nor Python.
+### [⬇ Download for Windows](https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant/releases/latest/download/voice-assistant-setup.exe)
+
+One file of about 160 MB for Windows 11, 64 bit. Python and everything else is inside. Its fingerprint stands on the [page of the release](https://github.com/binarybuddiesdev-wq/claude-code-voice-assistant/releases/latest).
+
+1. Install Claude Code and sign in with a paid claude.ai account.
+2. Double-click the file. It is not signed yet, so Windows warns about it: **More info**, then **Run anyway**. (Without the setup file, or to work on it yourself: get this folder, for example at `C:\friday-voice`, and double-click `install.cmd` in it.)
 3. Follow the questions. It takes about five minutes, most of it teaching the assistant your voice.
 4. That is all: it is connected to the Claude Code you use already, also in windows that are open. No second sign-in, no restart.
 5. Say the name you gave it, wait for the tones, and speak a full sentence.
