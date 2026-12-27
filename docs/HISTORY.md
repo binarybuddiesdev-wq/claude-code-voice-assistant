@@ -122,6 +122,9 @@
 43. **A clearer, finer look.** First drawn as a page to click, then built. The menu of shells was read from the real Windows Terminal; those of Visual Studio load its tools with its module, not its script, because Windows can forbid scripts.
     The height of the list above the agents is a setting, because the window forgets what a page keeps by itself. "Not me" is remembered by the page only and teaches nothing: a wrong press must not make the voice check worse.
     Claude Code looked different here than in Windows Terminal: xterm.js was used without its part for the graphics card, and built the picture of Claude out of letters; and nothing told Claude Code that all signs can be shown. Both were found by putting the same bytes into both. Drawing that picture ourselves was tried first and thrown away: it treats one sign, not the cause.
+44. **A review of what it learns by itself.** Each fault was shown in a copy first; the tests are in `tests/test_learning.py`. The faults were of three kinds. *Learning from its own choice:* the limit for calls was made only from the calls that had passed it, so it rose. An ignored call now counts, too,
+    when your message follows within ten seconds. *Learning the wrong thing:* what comes close on the way to waking up is the same call without its end, and looking for the name in your message left traces of that message. *Losing what is known:* "cannot be read just now" was taken for "nothing there yet", and two lessons
+    at the same moment wrote over each other. Looked at and left as it is: another voice inside your message. The check that it is one person already refuses most of these, and leaving out the parts in a clearly different voice changed nothing (6 speakers, 2 to 9 seconds in 12).
 
 ## Tried and dropped
 

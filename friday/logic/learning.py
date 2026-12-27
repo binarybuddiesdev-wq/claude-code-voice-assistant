@@ -28,7 +28,7 @@ class Learning:
             return
         signs = []
         try:
-            if self.config['learn'] and chat.owner.who == 'me' and (manner := tuning.manner_of(np.concatenate(chat.recording[-300:]))):
+            if self.config['learn'] and chat.owner.who == 'me' and (manner := tuning.manner_of(np.concatenate(chat.recording[-300:]), lambda *kept: in_background(tuning.keep, *kept))):
                 signs.append(f'they said this {manner} than usual')
         except Exception as error:   # your message matters more
             state.log(f'could not compare your way of talking: {error!r}')
@@ -64,9 +64,9 @@ class Learning:
             return
         if chat.called and not chat.by_key:   # otherwise there was no call to learn from
             in_background(self.learn_calls, chat.wake.calls())
-            if chat.call_voice is not None:
-                tuning.call_was_yours(chat.call_voice)
-                chat.bar = tuning.voice_bar()
+            for likeness in chat.call_voices:
+                tuning.call_was_yours(likeness)
+            chat.bar = tuning.voice_bar()
         if owner.seconds >= LEARN_SECONDS and time.monotonic() - self.learned_at >= LEARN_AGAIN:
             self.learned_at = time.monotonic()
             in_background(self.learn_voice, owner, np.concatenate(chat.recording)[:30 * RATE])

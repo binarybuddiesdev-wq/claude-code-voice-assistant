@@ -192,8 +192,9 @@ def me():
     from friday.logic import tuning
     from friday.outside import speaker
     learn_voice('learn_voice', speaker.VOICEPRINT)
-    for learned in (speaker.LEARNED, tuning.FILE):   # it belongs to the recording before
-        learned.unlink(missing_ok=True)
+    with state.one_at_a_time():   # it may just be learning something
+        for learned in (speaker.LEARNED, tuning.FILE):   # it belongs to the recording before
+            state.remove(learned)
     state.save_config(listen_to='me')
     tell('Done. From now on only your voice counts. To undo: friday listen everyone')
     speak_aloud('voice_learned')

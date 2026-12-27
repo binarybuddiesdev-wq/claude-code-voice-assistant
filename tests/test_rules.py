@@ -163,7 +163,7 @@ DOORS = {
     'presses keys': (r'\b(SendInput|keybd_event|WriteConsoleInput\w*|PostMessage\w*)\(', 'box window'),
     'asks for a key': (r'\b(RegisterHotKey|SetWindowsHook\w*|RegisterRawInputDevices)\(', 'talk_key'),
     'opens the microphone': (r'\w*InputStream\(|sounddevice\.rec\(', 'microphone'),
-    'reads arrays': (r'np\.load\(', 'backup speaker voice wake'),
+    'reads arrays': (r'np\.load\b', 'backup speaker voice wake'),
     "changes Windows' settings": (r'winreg\.(Set|Create|Delete)\w+\(', 'shim startup'),
 }
 

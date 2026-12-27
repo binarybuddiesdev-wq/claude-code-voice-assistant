@@ -125,6 +125,7 @@ with at least five other ways to the same end; only the old example failing now 
 - **What is read from the screen:** can a file or a command draw the same frame, line or heading by which its beginning is found? Then what stands above is cut off and not seen.
 - **A click from somewhere else:** who says that it is harmless, the page or the program? Is all of the question seen, is it still the same one at the moment of the key, and what when two are open, and one of them has just been answered? What proves that none is open any more: also a message from the queue, a new start?
 - **Copies of what can be deleted:** is a line that you can forget kept a second time, in a list for the page or in a cache? Then "forget" misses it.
+- **What is learned:** a friend who sounds like you, while only you may talk; somebody who becomes a friend after they were learned; the file in use, damaged, or written twice in the same moment.
 - **Leaks:** put a word such as `SECRETWORD` into every input, and as the name of a friend, then look for it in `friday.log`, printed text, what goes to a voice service, and every file of `FRIDAY_HOME` where it does not belong.
 
 A rule in `permission.py` or `private.py` is tried from both sides: ten things that must be refused, ten harmless ones that must pass. After rewriting one without wanting to change it, send some ten thousand questions through the old and

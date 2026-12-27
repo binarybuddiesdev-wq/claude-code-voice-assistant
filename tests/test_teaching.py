@@ -204,7 +204,7 @@ class LearningFromAMessage(unittest.TestCase):
     def taught(self, *, learn=True, group=False, who='me', best=0.9, called=True, seconds=20.0):
         it = learning.Learning()
         it.config, it.learned_at, it.loaded = {'learn': learn, 'group': group}, -1000.0, 1
-        chat = mock.Mock(called=called, by_key=False, call_voice=0.8, recording=[BLOCK] * 9, owner=mock.Mock(who=who, best=best, seconds=seconds))
+        chat = mock.Mock(called=called, by_key=False, call_voices=[0.8], recording=[BLOCK] * 9, owner=mock.Mock(who=who, best=best, seconds=seconds))
         with mock.patch.object(learning, 'in_background') as begun, mock.patch.object(learning, 'tuning') as tuned:
             it.learn(chat)
         return [call.args[0].__name__ for call in begun.call_args_list], tuned.call_was_yours.called

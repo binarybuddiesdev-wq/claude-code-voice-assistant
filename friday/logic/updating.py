@@ -212,6 +212,7 @@ def update(window=False):
     """`friday update`. `window`: the app asked for it, so it opens again afterwards."""
     if from_git():
         raise Wrong('This copy was made with Git, so it is updated with Git: friday off, git pull, install.cmd --files-only, friday on.')
+    from friday.outside.fetch import Stopped
     with state.hold_lock(LOCK) or _busy():
         offer = look()
         if not offer:
@@ -219,6 +220,8 @@ def update(window=False):
             return
         try:
             job = prepare(offer)
+        except Stopped as problem:
+            raise Wrong(f'{problem} Nothing was changed.') from None
         except (OSError, zipfile.BadZipFile) as error:
             state.log(f'the update could not be prepared: {type(error).__name__}')
             raise Wrong('The update could not be prepared. Nothing was changed. Is the disk full?') from None

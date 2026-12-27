@@ -121,7 +121,7 @@ It cannot hear you while it is off, so it cannot be turned on by voice. For a sh
 With "Keep learning my voice, and remember what we talk about" on (Memory page; it is on unless you switch it off), every message that was certainly yours teaches the assistant something. Switched off, it learns nothing new.
 It still uses the tones, words, style and memory it has, but no longer adapts to your pauses, compares you with your usual way of talking, or ignores calls in another voice:
 
-- **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, which keeps other people out.
+- **Your tones:** up to eight ways you sound, such as tired, happy or in a hurry. Each must resemble your first recording, and be closer to you than to any friend it knows, which keeps other people out.
 - **Your calls:** after eight real calls it knows how your voice sounds when you say the name (a single weak one does not matter), and ignores a similar sound in another voice. If it ever ignores
   you, just call again within ten seconds: the second call always counts.
 - **Your pauses:** if you often go on talking after a message was sent, it waits longer, up to twice as long, and slowly gets quicker again when that stops.

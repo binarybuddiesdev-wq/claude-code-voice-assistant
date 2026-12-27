@@ -327,7 +327,7 @@ class TheMessageOfAGroup(unittest.TestCase):
         from friday.logic import listener
         state.save_config(group=True)
         self.addCleanup(forget_settings)
-        with mock.patch('friday.logic.listener.Voices', FakeVoices), mock.patch('friday.logic.listener.listen_for_names'):
+        with mock.patch('friday.logic.listener.shared_voices', FakeVoices), mock.patch('friday.logic.listener.listen_for_names'):
             one = listener.Listener()
         chat = one.conversation
         self.assertIsNotNone(chat.gather)

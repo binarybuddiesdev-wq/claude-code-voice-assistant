@@ -7,6 +7,7 @@ import json
 import os
 import threading
 from collections import deque
+from copy import copy
 from functools import lru_cache
 
 import numpy as np
@@ -14,7 +15,7 @@ import onnxruntime
 import sherpa_onnx
 
 from friday.rules import matching
-from friday.outside.state import HOME, log, patiently, ROOT, set_aside, without_name, write_atomic
+from friday.outside.state import HOME, log, one_at_a_time, patiently, ROOT, set_aside, without_name, write_atomic
 from friday.rules.sound import RATE
 
 MODELS = ROOT / 'models'
@@ -88,7 +89,7 @@ def _near_talk(content, kind, shape):
 def _saved(path):
     if not path.exists():
         return []
-    with np.load(path) as saved:
+    with patiently(lambda: np.load(path)) as saved:
         return [saved[name] for name in saved.files]
 
 
@@ -111,6 +112,20 @@ def if_readable(read, path):
     except Exception as error:
         log(f'{without_name(path)} is damaged and was left out: {type(error).__name__}')
         return None
+
+
+def before_learning(read, path):
+    """What was learned until now, when it is about to be written again; None when there is nothing yet. A damaged file is kept under another name, and one that cannot be read at the moment raises: otherwise the new example would replace all of it."""
+    try:
+        return read(path)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise
+    except Exception as error:
+        log(f'{without_name(path)} cannot be read: {type(error).__name__}')
+    set_aside(path)   # only here: as long as the error is known, numpy still has the file open
+    return None
 
 
 def save_templates(templates):
@@ -234,7 +249,11 @@ def _learn_for(file, heard, alike=matching.SAME_WORD):
     background = _background()  # an example that ordinary speech comes close to would cause false wake-ups
     if matching.closest(heard, matching.unit(background['vectors'], background['centre'])) - matching.MARGIN < strictness(original):
         return 'too_common'
-    write_arrays(learned_file(file), np.savez, *[*learned, heard][-matching.MOST_LEARNED:])
+    with one_at_a_time():   # you may say "That was me" while it learns from another call
+        learned = before_learning(_saved, learned_file(file)) or []
+        if learned and min(matching.closest(heard, other) for other in learned) < matching.WELL_KNOWN:
+            return 'known'
+        write_arrays(learned_file(file), np.savez, *[*learned, heard][-matching.MOST_LEARNED:])
     return 'learned'
 
 
@@ -250,6 +269,7 @@ class WakeWord:
         self.centre, self.closest, self.near_miss = _background()['centre'], np.inf, None
         self.recent, self.heard, self.missed, self.clock = deque(maxlen=40), None, deque(maxlen=4), 0
         self.misses = deque(maxlen=40)   # when something came close
+        self.began = np.inf   # a little before the call that woke it up began
         self.weak = None   # seconds since the start of a call that was not quite clear enough
 
     def reset(self):
@@ -270,7 +290,7 @@ class WakeWord:
             length = self.matchers[int(np.argmin(distances))].lengths[-1]
             heard = np.array(self.recent)[-length:]
             if self.closest < self.threshold:
-                self.heard = heard
+                self.heard, self.began = heard, self.clock - length * matching.STEP / RATE - matching.CALLED_AGAIN[0]
                 self.misses.clear()
                 self.reset()
                 return True
@@ -283,9 +303,19 @@ class WakeWord:
                 self.missed.append((self.clock, heard))
         return False
 
+    def is_in(self, blocks):
+        """Whether the name is clearly in this sound. It is only a look: what was heard before stays as it was, because the assistant learns from it."""
+        kept = {part: copy(value) if isinstance(value, deque) else value for part, value in vars(self).items() if part not in ('ear', 'matchers')}
+        self.reset()
+        try:
+            return any([self.heard_in(block) for block in blocks])
+        finally:
+            vars(self).update(kept)
+            self.reset()
+
     def calls(self, seconds=8):
-        """The call that woke it up, and the best try that just failed before it."""
-        missed = [heard for clock, heard in self.missed if self.clock - clock <= seconds]
+        """The call that woke it up, and the best try that just failed before it. What came close on the way to waking up is that same call without its end."""
+        missed = [heard for clock, heard in self.missed if self.clock - clock <= seconds and clock <= self.began]
         return [call for call in (missed[-1] if missed else None, self.heard) if call is not None]
 
 

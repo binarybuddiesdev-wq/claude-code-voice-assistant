@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -494,8 +495,8 @@ class PlugBoard(unittest.TestCase):
 
     def test_a_deleted_file_breaks_nothing(self):
         """Really deleted, in a copy of the program, and the hook, the window and the background program really started."""
-        for gone in ('', *extras.EXTRAS):
-            with self.subTest(gone), tempfile.TemporaryDirectory() as folder:
+        def started_without(gone):
+            with tempfile.TemporaryDirectory() as folder:
                 shutil.copytree(state.ROOT / 'friday', Path(folder, 'friday'), ignore=shutil.ignore_patterns('__pycache__', '*.js', '*.css', '*.woff2'))
                 if gone:
                     Path(folder, 'friday', 'logic', f'{gone}.py').unlink()
@@ -503,8 +504,12 @@ class PlugBoard(unittest.TestCase):
                         'channel.told_to(print)\nprompts.on_prompt({"prompt": "let us use blue", "session_id": "a", "cwd": "C:/x/shop"})\n'
                         'prompts.on_stop({"session_id": "a", "cwd": "C:/x/shop", "last_assistant_message": "Fine.\\n📝 remember: likes blue\\n🔊 Done!"})\n'
                         'print([file.read_text(encoding="utf-8") for file in state.QUEUE.glob("*")], len(desk.picture()), app.Asked(None).finished("today"))\nprint(state.LOG.read_text(encoding="utf-8") if state.LOG.exists() else "")\n')
-                done = subprocess.run([sys.executable, '-X', 'utf8', '-c', code], cwd=folder, capture_output=True, encoding='utf-8', env={**os.environ, 'FRIDAY_HOME': str(Path(folder, 'home'))})
-                self.assertEqual((done.returncode, 'voice assistant' in done.stdout, 'Done!' in done.stdout, 'failed' in done.stdout), (0, True, True, False), done.stderr[-600:] + done.stdout[-600:])
+                return subprocess.run([sys.executable, '-X', 'utf8', '-c', code], cwd=folder, capture_output=True, encoding='utf-8', env={**os.environ, 'FRIDAY_HOME': str(Path(folder, 'home'))})
+
+        with ThreadPoolExecutor(3) as several:   # each has a folder of its own, so three can start at once
+            for gone, done in zip(('', *extras.EXTRAS), several.map(started_without, ('', *extras.EXTRAS)), strict=True):
+                with self.subTest(gone):
+                    self.assertEqual((done.returncode, 'voice assistant' in done.stdout, 'Done!' in done.stdout, 'failed' in done.stdout), (0, True, True, False), done.stderr[-600:] + done.stdout[-600:])
 
     def test_a_name_taken_out_of_the_list_is_enough(self):
         with mock.patch.object(extras, 'EXTRAS', ('heard',)), mock.patch.object(sys, 'argv', ['friday', 'memory']):

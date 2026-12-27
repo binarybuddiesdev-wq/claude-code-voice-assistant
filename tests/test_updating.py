@@ -3,6 +3,7 @@ A real one, with a real Python and real libraries, is tried by tools/try_update.
 import contextlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -363,6 +364,12 @@ class TheLastStep(unittest.TestCase):
             self.assertFalse(state.ON_AFTER.exists())
             self.begun(side_effect=Refused('has not stopped'))
             self.assertFalse(state.ON_AFTER.exists())
+
+    def test_a_download_that_cannot_go_on_is_said_in_words(self):
+        """Another try would not help. The command showed a page of Python for it."""
+        for problem in ('The makers no longer have it.', 'Is the disk full?'):
+            with mock.patch.object(updating, 'prepare', side_effect=fetch.Stopped(problem)):
+                self.refused(re.escape(problem) + ' Nothing was changed')
 
     def test_two_at_once_are_not_possible(self):
         with state.hold_lock(updating.LOCK):

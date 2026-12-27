@@ -13,6 +13,7 @@ from friday.rules.words import clean, key, sounds, wanted_in, words
 FILE = HOME / 'sorting.json'
 PLACES = 'work', 'talk'
 MOST_WORDS, MOST_EXAMPLES, LONGEST = 1500, 60, 160
+NEWEST = 300             # so many of the words that came last always stay: each begins with a count of one, and would be the first to go
 FULL = 200               # after so many times the counts of a word are halved, so that new habits can win against old ones
 YOURS = 4                # how many decisions of the others your own word is worth
 SURE, HITS = math.log(12), 2   # how much more a message must look like work than like talk to go to the project without asking, and by how many words
@@ -35,8 +36,10 @@ def _saved():
 
 
 def _save(counts, examples):
-    if len(counts) > MOST_WORDS:   # those that say least go first
-        counts = dict(sorted(counts.items(), key=lambda one: -abs(one[1][0] - one[1][1]))[:MOST_WORDS])
+    if len(counts) > MOST_WORDS:   # of the older ones those that say least go first
+        older = sorted(list(counts)[:-NEWEST], key=lambda word: -abs(counts[word][0] - counts[word][1]))
+        gone = set(older[MOST_WORDS - NEWEST:])
+        counts = {word: two for word, two in counts.items() if word not in gone}
     write_atomic(FILE, json.dumps({'words': counts, 'examples': examples[-MOST_EXAMPLES:]}, ensure_ascii=False) + '\n')
 
 
@@ -54,7 +57,7 @@ def learned(text, place, from_you=False):
 
     def work(counts, examples):
         for word in {key(word) for word in words(text)}:
-            two = counts.setdefault(word, [0, 0])
+            two = counts[word] = counts.pop(word, [0, 0])   # the one that came last stands last
             two[PLACES.index(place)] += YOURS if from_you else 1
             if max(two) >= FULL:
                 counts[word] = [one // 2 for one in two]
@@ -100,13 +103,11 @@ def plug_was_talk(said):
 
 def plug_forgotten(pattern):
     if not pattern:
-        return patiently(FILE.unlink, missing_ok=True)
-    counts, examples = _saved()
-    gone = [one for one in examples if re.search(pattern, one[0], re.IGNORECASE)]
-    single = [word for word in counts if re.search(pattern, word, re.IGNORECASE)]
-    if gone or single:
-        _change(lambda counts, examples: ({word: two for word, two in counts.items() if word not in single}, [one for one in examples if one not in gone]))
-    return None
+        with one_at_a_time():   # otherwise somebody who learns at this moment writes all of it again
+            patiently(FILE.unlink, missing_ok=True)
+    elif FILE.exists():
+        phrase = re.compile(pattern, re.IGNORECASE)
+        _change(lambda counts, examples: ({word: two for word, two in counts.items() if not phrase.search(word)}, [one for one in examples if not phrase.search(one[0])]))
 
 
 def plug_clearly_work(moment):

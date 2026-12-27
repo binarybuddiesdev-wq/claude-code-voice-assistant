@@ -62,8 +62,15 @@ Settings, voices, names and notes cannot be made again. For every change of a sa
 4. **Old backups still open.** `tests/old` has one with everything in it, `tests/test_saved_data.py` opens it. Never make an old one again to get through. For a new format or a new kind of file add a new sample
    beside it, with made-up sounds and names only.
 5. **A list that is read, changed and written again** begins with `state.before_change`: otherwise a damaged file is read as empty, and the next entry replaces everything in it.
+   For arrays it is `wake.before_learning`. Reading and writing both stand inside `state.one_at_a_time`, also when everything is deleted; it cannot be taken twice by the same part, so never call one such function from inside another.
 6. An older version may meet the new file, after going back a version. It must not lose it.
 7. The user's own data is no place to try something. Deleting any of it needs their yes.
+
+## What it learns by itself
+
+- Does it learn only from what its own limit let through? Then the limit moves. Simulate some hundred messages, with the feedback in it.
+- Does the newest entry have a chance in a full list? Is "looking something up" really only a look, or does it leave a trace that is learned?
+- Whose voice or words can get in: compare with everybody who is known, also when only you may talk.
 
 ## Order
 

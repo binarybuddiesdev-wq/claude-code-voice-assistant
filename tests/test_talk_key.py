@@ -269,7 +269,7 @@ class WhoseVoice(unittest.TestCase):
         with mock.patch('friday.logic.learning.in_background') as learn:
             it.learn(chat)
             learn.assert_not_called()
-            chat.by_key, chat.call_voice = False, None
+            chat.by_key, chat.call_voices = False, []
             it.learn(chat)
             learn.assert_called_once()
 

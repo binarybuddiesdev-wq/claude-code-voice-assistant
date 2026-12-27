@@ -9,6 +9,10 @@ import urllib.request
 TRIES, PAUSE = 20, 3   # seconds before the next try
 
 
+class Stopped(ValueError):
+    """Another try would not help. Its words are for the user."""
+
+
 def fetch(source, fingerprint, folder, files, report):
     """`files`: {name in the archive: where it goes}. A file appears only when it is complete. When the download does not finish, what is there stays, and the next call goes on from it."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -53,7 +57,7 @@ def load(source, archive, report, most=None):
             if getattr(error, 'code', None) == 416:  # nothing left to download
                 return True
             if getattr(error, 'code', None) in (404, 410):
-                raise ValueError('The makers no longer have it at its place, so it cannot be downloaded any more.') from error
+                raise Stopped('The makers no longer have it at its place, so it cannot be downloaded any more.') from error
             report(f'  connection problem, continuing: {error}')
             if number + 1 < TRIES:
                 time.sleep(PAUSE)
@@ -64,12 +68,12 @@ def _save(answer, archive, how, most=None):
     with archive.open(how) as file:
         while chunk := answer.read(1 << 20):
             if most is not None and file.tell() + len(chunk) > most:
-                raise ValueError('The download is larger than it should be, so it was stopped.')
+                raise Stopped('The download is larger than it should be, so it was stopped.')
             try:
                 file.write(chunk)
                 file.flush()
             except OSError as error:   # not a problem of the connection, so another try would not help
-                raise ValueError('It could not be saved. Is the disk full?') from error
+                raise Stopped('It could not be saved. Is the disk full?') from error
 
 
 def unpack(archive, fingerprint, files):
@@ -77,7 +81,7 @@ def unpack(archive, fingerprint, files):
         if hashlib.file_digest(file, 'sha256').hexdigest() != fingerprint:
             file.close()
             archive.unlink()
-            raise ValueError('The download was damaged or is not the original, so it was thrown away.')
+            raise Stopped('The download was damaged or is not the original, so it was thrown away.')
     with tarfile.open(archive, 'r|bz2') as packed:  # one pass: unpacking is slow
         for member in packed:
             target = files.get(member.name.rsplit('/', 1)[-1])

@@ -504,6 +504,9 @@ class NeverSilent(unittest.TestCase):
     def test_private_words_survive_another_window_but_never_take_your_keyboard(self):
         self.listener.private = True
         self.listener.transcriber = type('Fake', (), {'text': lambda *_: 'hello there'})()
+        patch = mock.patch('friday.logic.sending.TAKEN_SECONDS', 0.1)   # nobody takes these words, and a real wait is 20 seconds
+        patch.start()
+        self.addCleanup(patch.stop)
         send = lambda: self.listener.send_private(np.zeros(16000), Anyone(), 'me')
         self.window.claude_window.return_value, self.window.go_to_claude.return_value = 8, 7
         send()
@@ -2009,7 +2012,7 @@ class Audit(unittest.TestCase):
         with self.assertRaises(Exception):   # noqa: B017  any error will do. Your own voice: never "then everybody may talk"
             speaker.load_owner('me')
         np.save(speaker.VOICEPRINT, np.ones((2, 4)))
-        with mock.patch.object(speaker, 'Voices'):
+        with mock.patch.object(speaker, 'shared_voices'):
             self.assertEqual(list(speaker.load_owner('friends').people), ['me'])
         self.assertEqual(wake.load_learned(), [])
         self.assertTrue(wake.load_names())

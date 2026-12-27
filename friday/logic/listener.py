@@ -13,7 +13,7 @@ from friday.logic.sending import in_background, Sending
 from friday.logic.speaking import FORGOTTEN, REMINDER_AGAIN, Speaking, STILL_WORKING, Varied
 from friday.outside import claude_settings, live, programs, state, stt, talk_key, voice, window
 from friday.outside.microphone import look_again, microphone, TROUBLES
-from friday.outside.speaker import everybody_known, load_owner, Voices
+from friday.outside.speaker import everybody_known, load_owner, shared_voices
 from friday.outside.state import open_questions, question_times
 from friday.outside.turn import Turn
 from friday.outside.wake import listen_for_names, Speech
@@ -74,7 +74,7 @@ class Listener(Aiming, Sending, Learning, Speaking):
         together = self.config['group']
         if not together and not owner.knows_voices:
             return None
-        voices, people = owner.voices if owner.knows_voices else Voices(), everybody_known()
+        voices, people = owner.voices if owner.knows_voices else shared_voices(), everybody_known()
         return lambda: group.Group(voices, people, self.transcriber if together else None, self.met, together)
 
     def load_transcriber(self):

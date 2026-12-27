@@ -1,12 +1,13 @@
 """Whose voice is it? Compares speech with voiceprints of you and your friends. They never leave this computer."""
 import re
 import unicodedata
+from functools import lru_cache
 
 import numpy as np
 import sherpa_onnx
 
-from friday.outside.state import FRIENDS, HOME, log
-from friday.outside.wake import if_readable, MODELS, write_arrays
+from friday.outside.state import FRIENDS, HOME, log, one_at_a_time, patiently
+from friday.outside.wake import before_learning, if_readable, MODELS, write_arrays
 from friday.rules.sound import RATE
 from friday.rules.voices import Anyone, CONFIRMED, means_you, MOST_TONES, ONE_PERSON, Owner, SAME_TONE, STILL_LIKE_THE_FIRST, unit, WINDOW
 
@@ -48,8 +49,14 @@ class Voices:
         return np.array([unit(parts.sum(axis=0)), unit(self._parts(_with_noise(speech)).sum(axis=0))])
 
 
+@lru_cache(1)
+def shared_voices():
+    """For the background program, which loads everything again after each thing it learned: the model takes 0.3 seconds and never changes."""
+    return Voices()
+
+
 def _rows(path):
-    return np.atleast_2d(np.load(path))
+    return np.atleast_2d(patiently(lambda: np.load(path)))
 
 
 def friend_file(name):
@@ -77,29 +84,41 @@ def everybody_known():
 
 
 def _yours():
-    learned = _tones()
-    return np.concatenate([_rows(VOICEPRINT), *([] if learned is None else [learned])])
+    """Your recording, and the tones learned since. One that is closer to a friend than to your own recording does not count: perhaps it was learned from them, before they were your friend."""
+    first, learned, others = _rows(VOICEPRINT), _tones(), friends().values()
+    if learned is None:
+        return first
+    return np.array([*first, *(tone for tone in learned if all((prints @ tone).max() <= (first @ tone).max() for prints in others))])
+
+
+def _like_a_friend(new):
+    """Whether a friend is at least as close to it as you are."""
+    return any(float((prints @ new[0]).max()) >= float((_yours() @ new[0]).max()) for prints in friends().values())
 
 
 def load_owner(listen_to):
     if listen_to == 'everyone' or not VOICEPRINT.exists():
         return Anyone()
     people = {'me': _yours()}
-    return Owner(Voices(), {**people, **friends()} if listen_to == 'friends' else people)
+    return Owner(shared_voices(), {**people, **friends()} if listen_to == 'friends' else people)
 
 
 def learn_from(voices, speech):
     """Remembers how you sounded in a message that was certainly yours. Never touches the original recording."""
     original, new = _rows(VOICEPRINT)[0], voices.learn(speech)
-    if new is None or new[0] @ original < STILL_LIKE_THE_FIRST:
+    if new is None or new[0] @ original < STILL_LIKE_THE_FIRST or _like_a_friend(new):   # "only me" compares with nobody else, so a friend who sounds a little like you can get this far
         return False
     _keep_tone(new)
     return True
 
 
 def _keep_tone(new):
-    learned, original = _tones(), new[0]
-    tones = [] if learned is None else list(learned.reshape(-1, 2, len(original)))   # each for quiet and for noisy rooms
+    with one_at_a_time():   # you may say "That was me" while it learns from another message
+        learned = before_learning(_rows, LEARNED)
+        write_arrays(LEARNED, np.save, np.concatenate(_with(new, [] if learned is None else list(learned.reshape(-1, 2, len(new[0]))))))   # each for quiet and for noisy rooms
+
+
+def _with(new, tones):
     alike = [float(tone[0] @ new[0]) for tone in tones]
     if tones and max(alike) >= SAME_TONE:   # a tone it knows: the newer one takes its place
         tones.pop(int(np.argmax(alike)))
@@ -107,14 +126,14 @@ def _keep_tone(new):
     if len(tones) > MOST_TONES:   # of the two that are most alike the older one goes
         close = np.array([[one[0] @ other[0] if i < j else -1 for j, other in enumerate(tones)] for i, one in enumerate(tones)])
         tones.pop(int(np.unravel_index(np.argmax(close), close.shape)[0]))
-    write_arrays(LEARNED, np.save, np.concatenate(tones))
+    return tones
 
 
 def learn_confirmed(new):
     """A message that was not sent, and that you say was yours. 'learned', or why not."""
     if float(new[0] @ _rows(VOICEPRINT)[0]) < CONFIRMED:   # another person, or a television
         return 'too_different'
-    if any(float((prints @ new[0]).max()) >= float((_yours() @ new[0]).max()) for prints in friends().values()):   # a friend's message, pressed by mistake
+    if _like_a_friend(new):   # a friend's message, pressed by mistake
         return 'too_different'
     _keep_tone(new)
     return 'learned'

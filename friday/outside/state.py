@@ -130,7 +130,7 @@ def set_aside(file, stay=False):
         kept.write_bytes(patiently(file.read_bytes))
     else:
         patiently(os.replace, file, kept)
-    log(f'{file.name} was damaged; it is kept as {kept.name}')
+    log(f'{without_name(file)} was damaged; it is kept ' + (f'as {kept.name}' if file.parent == HOME else 'beside it'))
 
 
 def before_change(file, kind):

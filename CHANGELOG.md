@@ -2,7 +2,21 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a clearer, finer look
+## After 0.9 beta: it learns more surely
+
+**Better**
+- **Your calls are ignored less often.** The limit for "that is not your voice" went up with every call, because only the calls above it were remembered. In a simulation 11 to 14 % of your own calls were ignored, now 6 to 7 %.
+- **It learns whole calls only.** The beginning of a call counted as a failed try and was learned as a call of its own (in a trial with recordings 65 of 100 times), in place of the try that really had failed. Your message itself is no longer learned as a call either.
+- **It goes on learning which words mean work.** With 1,500 words the list was full, and every new word was thrown away at once.
+- After it has learned something it is ready again at once, instead of after 0.3 seconds.
+
+**Safer**
+- A friend who sounds a little like you is no longer learned as one of your tones. A tone that is closer to a friend than to your own recording does not count as you; nothing is deleted.
+- What was learned stays when its file is in use for a moment, or when two things are learned at the same time. A damaged file is kept beside the new one, and the name you call it by stays out of the log.
+- More files that hold logins (`web.config`, `.psqlrc`, `sftp.json` and others) need the keyboard, and so do changes to files that later run by themselves or tell another assistant what to do (`gunicorn.py`, `AGENT.md`).
+- When an update cannot be downloaded, it says why in a sentence.
+
+## After 0.9 beta: a clearer, finer look (`766b9ab`)
 
 **New**
 - **Tabs as Windows Terminal has them:** a dark bar, the open tab is a piece of the terminal, and one sign in front says which shell it is or what its Claude does. **+** opens the usual shell; the arrow beside it, or a right click, lets you choose: Windows PowerShell, Command Prompt, Git Bash, and the Developer Command Prompt and Developer PowerShell of Visual Studio. Only what is on your computer is shown. Also Ctrl+Shift+1 to 5.

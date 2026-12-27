@@ -650,6 +650,21 @@ class SmallPermissions(unittest.TestCase):
         for name in ('src/envs.md', 'src/seed.py', 'src/profiles.py', 'src/application.py', 'src/settings.py', 'android/gradle/x.md', 'docs/otpravka.md', 'src/vars.css', 'src/googleServices.ts', 'src/passwordless.md', 'config/app.yml', '.gitignore', '.github/workflows/tests.yml'):
             self.assertEqual(self.ask('Read', file_path=name), permission.LOOK, name)
 
+    def test_files_with_logins_of_more_programs(self):
+        for name in ('local.settings.json', '.sentryclirc', 'sentry.properties', 'web.config', 'ConnectionStrings.config', 'config/database.yml', 'keystore.properties', 'signing.properties', 'LocalSettings.php', 'config.inc.php', 'ormconfig.json',
+                     '.psqlrc', '.wgetrc', '.curlrc', '.condarc', 'msal_token_cache.bin', 'oauth2.json', '.ngrok2/ngrok.yml', '.vscode/sftp.json', '.ftpconfig', 'sftp-config.json', 'sitemanager.xml', '.remote-sync.json', '.idea/dataSources.local.xml',
+                     '.dbeaver/data-sources.json', '.msmtprc', '.fetchmailrc', '.muttrc', '.gitcredentials', '.netlify/config.json', 'jwt.txt', 'pass.txt', 'WEB.CONFIG', 'Web.Release.config', 'database.yml.bak'):
+            self.assertIsNone(self.ask('Read', file_path=name), name)
+            self.assertIsNone(self.ask('Bash', command=f'cat {name}'), name)
+        for name in ('src/database.py', 'docs/database.md', 'src/oauth2.ts', 'web/config.ts', 'src/ormconfig_notes.md', '.eslintrc', 'src/sftp.py', 'docs/ngrok.md', 'pass.py', 'private.md'):
+            self.assertEqual(self.ask('Read', file_path=name), permission.LOOK, name)
+
+    def test_files_that_later_run_or_tell_a_claude_what_to_do(self):
+        for name in ('AGENT.md', 'WARP.md', 'QWEN.md', 'docs/CODEX.md', 'gunicorn_conf.py', 'gunicorn.py', 'celeryconfig.py', 'locustfile.py', 'dangerfile.ts', 'src/setupTests.ts', 'test-setup.ts', 'globalSetup.js'):
+            self.assertIsNone(self.ask('Edit', file_path=name), name)
+        for name in ('src/agent.py', 'docs/agents_notes.md', 'src/setup_page.ts', 'src/celery_tasks.py', 'tests/setup_test_data.py', 'docs/warping.md'):
+            self.assertEqual(self.ask('Edit', file_path=name), permission.EDIT, name)
+
     def test_outside_the_project_only_what_is_written_to_be_read(self):
         """No list of secret names is ever complete, and there the assistant knows nothing about the files."""
         home = Path.home()
@@ -928,7 +943,7 @@ class NobodyBecomesYou(unittest.TestCase):
         np.save(wrong, np.ones((2, 3)))
         np.save(good, np.ones((2, 3)))
         np.save(speaker.VOICEPRINT, np.zeros((2, 3)))
-        with mock.patch.object(speaker, 'Voices'):
+        with mock.patch.object(speaker, 'shared_voices'):
             people = speaker.load_owner('friends').people
         self.assertEqual(set(people), {'me', 'Meera'})
         self.assertFalse(people['me'].any())
