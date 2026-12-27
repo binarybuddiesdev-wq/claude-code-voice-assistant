@@ -4,6 +4,7 @@ import base64
 import secrets
 import threading
 import time
+from functools import partial
 
 from friday.logic.channel import Refused
 from friday.outside import aim, keeper, state, window
@@ -250,9 +251,16 @@ class Hand:
         nodes = self._call(number, 'Accessibility.getPartialAXTree', backendNodeId=thing, fetchRelatives=False)['nodes']
         return ' '.join(str((node.get('name') or {}).get('value', '')) for node in nodes)
 
-    def _on(self, number, thing, does, *details, frame=''):
-        there = self._call(number, 'DOM.resolveNode', backendNodeId=thing, executionContextId=self._beside(number, frame))['object']['objectId']
-        return self._call(number, 'Runtime.callFunctionOn', objectId=there, functionDeclaration=does, arguments=[{'value': one} for one in details], returnByValue=True).get('result', {}).get('value')
+    def _held(self, number, thing, frame=''):
+        return self._call(number, 'DOM.resolveNode', backendNodeId=thing, executionContextId=self._beside(number, frame))['object']['objectId']
+
+    @staticmethod
+    def _does(call, held, does, *details):
+        """Runs `does` on something that is held. `call`: how the page is reached."""
+        return call('Runtime.callFunctionOn', objectId=held, functionDeclaration=does, arguments=[{'value': one} for one in details], returnByValue=True).get('result', {}).get('value')
+
+    def _on(self, number, thing, does, *details):
+        return self._does(partial(self._call, number), self._held(number, thing), does, *details)
 
     def type(self, terminal, /, number, text, enter=False):
         thing, x, y = self._thing(terminal, number)
@@ -307,22 +315,32 @@ class Hand:
 
     def look(self, number):
         page = self._page(number)
+        afterwards = partial(self.browser.pages.call, page)   # what was changed is put back also after Stop
+        self._call(number, 'Emulation.setScriptExecutionDisabled', value=True)   # the page stands still, so it cannot show again what was left out
+        try:
+            picture, all_of_it = self._without_others(number, afterwards)
+        finally:
+            afterwards('Emulation.setScriptExecutionDisabled', value=False)
+        left_out = '' if all_of_it else '\nParts of the page that come from another website are left out of the picture.'
+        return {'text': f'{NOT_YOURS}\n{page.address}{left_out}', 'picture': picture}
+
+    def _without_others(self, number, afterwards):
+        """(the picture, whether nothing had to be left out)"""
         inside, closed = self._frames(number)
         if any(self._shows_a_secret(number, **frame) for frame in ({}, *inside)):
             raise Refused('The user filled in something private on this page, which a picture would show. Use browser_read: it leaves that out.')
         hidden = []
         try:
             for thing, frame in closed:
-                before, gone = self._on(number, thing, HIDE, frame=frame)
-                hidden.append((thing, frame, before))
+                held = self._held(number, thing, frame)
+                before, gone = self._does(partial(self._call, number), held, HIDE)
+                hidden.append((held, before))
                 if gone is not True:
                     raise Refused('A part of this page from another website could not be left out, so there is no picture. Use browser_read.')
-            picture = self._photo(number)
+            return self._photo(number), not closed
         finally:
-            for thing, frame, before in hidden:
-                self._on(number, thing, SHOW, before, frame=frame)
-        left_out = '\nParts of the page that come from another website are left out of the picture.' if closed else ''
-        return {'text': f'{NOT_YOURS}\n{page.address}{left_out}', 'picture': picture}
+            for held, before in hidden:
+                self._does(afterwards, held, SHOW, before)
 
     def _frames(self, number):
         """The pages inside the page: ([those that can be looked into], [(one that cannot, because another website shows it; the page in which it stands)])."""

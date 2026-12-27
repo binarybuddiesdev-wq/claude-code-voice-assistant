@@ -286,15 +286,20 @@ class TheBrowser(unittest.TestCase):
             inside, closed = self.hand._frames(ONE)
             self.assertEqual((inside, sorted(closed)), ([{'frameId': 'g'}], [(5, ''), (7, 'g')]))
             done, hides = [], True
-            with mock.patch.object(self.hand, '_on', lambda number, thing, does, *more, frame='': done.append((thing, does is web_hand.HIDE)) or [[], hides]), mock.patch.object(self.hand, '_photo', side_effect=[web_hand.Gone('x'), 'abcd']):
+            with mock.patch.object(self.hand, '_held', lambda number, thing, frame: thing), mock.patch.object(self.hand, '_does', lambda call, thing, does, *more: done.append((thing, does is web_hand.HIDE)) or [[], hides]), mock.patch.object(self.hand, '_photo', side_effect=[web_hand.Gone('x'), 'abcd']):
                 self.assertIn('problem', self.do('look'))
                 self.assertIn('left out', self.do('look')['text'])
             self.assertEqual(sorted(done), sorted([(5, True), (7, True), (5, False), (7, False)] * 2), 'hidden, and shown again also after a fault')
             hides, done = False, []
-            with mock.patch.object(self.hand, '_on', lambda number, thing, does, *more, frame='': done.append((thing, does is web_hand.HIDE)) or [[], hides]), mock.patch.object(self.hand, '_photo') as photo:
+            with mock.patch.object(self.hand, '_held', lambda number, thing, frame: thing), mock.patch.object(self.hand, '_does', lambda call, thing, does, *more: done.append((thing, does is web_hand.HIDE)) or [[], hides]), mock.patch.object(self.hand, '_photo') as photo:
                 self.assertIn('no picture', self.do('look')['problem'])
                 photo.assert_not_called()
             self.assertEqual([hidden for _, hidden in done], [True, False], 'and it is shown again')
+            still = []
+            with mock.patch.object(self.hand, '_photo', lambda number: self.hand.stop(number) or self.hand._call(number, 'x')), mock.patch.object(self.browser.pages, 'call', lambda page, method, **more: still.append(more['value']) or {} if method.startswith('Emulation.') else still.append(more['functionDeclaration'] == web_hand.HIDE) or {'result': {'value': [[], True]}} if method == 'Runtime.callFunctionOn' else real(page, method, **more)):
+                self.assertIn('problem', self.do('look'))
+            self.assertEqual(still, [True, True, True, False, False, False], 'the page stands still, both parts are hidden; after Stop both are shown again and it goes on')
+        self.hand.stopped.clear()
         self.browser.pages.nodes = filled()
         with mock.patch.object(self.hand, '_about', side_effect=web_hand.Gone('x')):
             self.assertNotIn('4111', self.do('read')['text'], 'not known means no')
