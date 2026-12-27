@@ -21,8 +21,10 @@ ALL_OF_IT = 'function(){if(this.select)this.select();else{const r=document.creat
 IN_FRONT = 'function(){let a=document.activeElement;while(a?.shadowRoot?.activeElement)a=a.shadowRoot.activeElement;return a===this||this.contains(a)}'
 # The arrow that shows where Claude is. It runs beside the page's own programs, takes no clicks, a reader of the page does not see it, and it leaves when nothing is done for a while.
 ARROW = '''(()=>{const id='friday-hand';let e=document.getElementById(id);if(!e){e=document.createElement('div');e.id=id;e.setAttribute('aria-hidden','true');e.style.cssText='all:initial;position:fixed;left:50%%;top:50%%;z-index:2147483647;pointer-events:none;width:22px;height:26px;transition:left .22s cubic-bezier(.5,0,.2,1),top .22s cubic-bezier(.5,0,.2,1);filter:drop-shadow(0 3px 5px #0006)';const s=e.attachShadow({mode:'closed'}),v=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');v.setAttribute('viewBox','0 0 20 24');p.setAttribute('d','M2 1.5 17.5 13l-7 .9 4 7.6-3.2 1.6-3.9-7.7L2 20.5z');p.setAttribute('fill','#6d4fe0');p.setAttribute('stroke','#fff');p.setAttribute('stroke-width','1.6');v.append(p);s.append(v);document.documentElement.append(e);e.offsetWidth}e.style.left='%dpx';e.style.top='%dpx';clearTimeout(window.gone);window.gone=setTimeout(()=>e.remove(),9000)})()'''
-# The words of what Enter or the space bar would press: the thing in front, and the button that sends its form. Nothing when it lies in a page inside the page, where this cannot look.
-PRESSED = '(()=>{let a=document.activeElement;while(a?.shadowRoot?.activeElement)a=a.shadowRoot.activeElement;if(!a||/^(IFRAME|FRAME|OBJECT|EMBED)$/i.test(a.tagName))return null;const b=a?.form?.querySelector("button:not([type]),[type=submit],[type=image]");return[a,b].map(e=>e?[e.innerText,e.value,e.getAttribute("aria-label"),e.title].join(" ").slice(0,300):"").join(" ")})()'
+# The words of what Enter or the space bar would press: the thing in front, and the button that sends its form. Nothing when it lies in a page of another website inside the page, where this cannot look.
+PRESSED = '(()=>{let a=document.activeElement,next;while(next=a?.shadowRoot?.activeElement||a?.contentDocument?.activeElement)a=next;if(!a||/^(IFRAME|FRAME|OBJECT|EMBED)$/i.test(a.tagName)&&!a.contentDocument)return null;const b=a.form?.querySelector("button:not([type]),[type=submit],[type=image]");return[a,b].map(e=>e?[e.innerText,e.value,e.getAttribute("aria-label"),e.title].join(" ").slice(0,300):"").join(" ")})()'
+HIDE = 'function(){const s=this.style,o=[s.getPropertyValue("visibility"),s.getPropertyPriority("visibility")];s.setProperty("visibility","hidden","important");return o}'
+SHOW = 'function(value,priority){this.style.setProperty("visibility",value,priority)}'
 SPENDS = 'This could spend money, so the user has to click it. Ask them.'
 
 
@@ -202,7 +204,7 @@ class Hand:
         """What you filled in for yourself is not told: a password, a code, a card. Not known counts as that."""
         for node in browsing.filled(nodes):
             try:
-                secret = browsing.is_secret(*self._about(number, node['backendDOMNodeId']))
+                secret = browsing.is_secret(*self._about(number, node['backendDOMNodeId']), browsing.label(node))
             except (Gone, KeyError):
                 secret = True
             if secret:
@@ -280,10 +282,9 @@ class Hand:
         self._call(number, 'Input.dispatchKeyEvent', type='keyUp', **about)
 
     def _spends_nothing(self, number):
-        if not browsing.is_here(self._page(number).address):
-            words = self._call(number, 'Runtime.evaluate', expression=PRESSED, returnByValue=True).get('result', {}).get('value')
-            if not isinstance(words, str) or browsing.pays(words):
-                raise Refused(SPENDS)
+        words = self._call(number, 'Runtime.evaluate', expression=PRESSED, returnByValue=True).get('result', {}).get('value')
+        if not isinstance(words, str) or not browsing.is_here(self._page(number).address) and browsing.pays(words):   # your own shop has to be tried out, but not one of somebody else inside it
+            raise Refused(SPENDS)
 
     def press(self, number, key):
         if key not in browsing.KEYS:
@@ -302,14 +303,41 @@ class Hand:
 
     def look(self, number):
         page = self._page(number)
-        fields = self._hidden(number, browsing.filled(self._call(number, 'Accessibility.getFullAXTree')['nodes']))
-        if any(node.get('value') == {'value': browsing.HIDDEN} and not self._shows_dots(number, node) for node in fields):
+        inside, closed = self._frames(number)
+        if any(self._shows_a_secret(number, **frame) for frame in ({}, *inside)):
             raise Refused('The user filled in something private on this page, which a picture would show. Use browser_read: it leaves that out.')
+        shown_again = [(thing, self._on(number, thing, HIDE)) for thing in closed]
+        try:
+            picture = self._photo(number)
+        finally:
+            for thing, before in shown_again:
+                self._on(number, thing, SHOW, *before)
+        left_out = '\nParts of the page that come from another website are left out of the picture.' if closed else ''
+        return {'text': f'{NOT_YOURS}\n{page.address}{left_out}', 'picture': picture}
+
+    def _frames(self, number):
+        """The pages inside the page: ([those that can be looked into], [those that cannot, because another website shows them])."""
+        inside, closed, waiting = [], [], [self._call(number, 'DOM.getDocument', depth=-1, pierce=True)['root']]
+        while waiting:
+            node = waiting.pop()
+            if node.get('nodeName', '').upper() in ('IFRAME', 'FRAME', 'OBJECT', 'EMBED'):
+                if node.get('contentDocument') and node.get('frameId'):
+                    inside.append({'frameId': node['frameId']})
+                else:
+                    closed.append(node['backendNodeId'])
+            waiting += [*(node.get('children') or []), *(node.get('shadowRoots') or []), *filter(None, [node.get('contentDocument')])]
+        return inside, closed
+
+    def _shows_a_secret(self, number, **frame):
+        fields = self._hidden(number, browsing.filled(self._call(number, 'Accessibility.getFullAXTree', **frame)['nodes']))
+        return any(node.get('value') == {'value': browsing.HIDDEN} and not self._shows_dots(number, node) for node in fields)
+
+    def _photo(self, number):
         seen = self._call(number, 'Page.getLayoutMetrics')['cssVisualViewport']
         wide, high = seen['clientWidth'], seen['clientHeight']
         found = self._call(number, 'Page.captureScreenshot', format='jpeg', quality=72, clip={'x': seen['pageX'], 'y': seen['pageY'], 'width': wide, 'height': high, 'scale': min(1, WIDEST / max(1, wide))})
         base64.b64decode(found['data'], validate=True)
-        return {'text': f'{NOT_YOURS}\n{page.address}', 'picture': found['data']}
+        return found['data']
 
     def problems(self, number):
         page = self._page(number)

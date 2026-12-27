@@ -103,7 +103,7 @@ class Page:
 class Pages:
     def __init__(self, form, heard, may):
         self.may, self.calls, self.opened, self.leads = may, [], [], {}
-        self.pressed = 'Next'
+        self.pressed, self.document = 'Next', {'nodeName': '#document', 'backendNodeId': 1}
         self.about, self.nodes = {}, [node(1, 'link', 'Out'), node(2, 'textbox', 'Email')]
 
     def add(self, page):
@@ -131,7 +131,7 @@ class Pages:
         if method == 'Input.dispatchMouseEvent' and details['type'] == 'mouseReleased' and 'click' in self.leads:
             self.go(page, self.leads['click'])
         return {'Accessibility.getFullAXTree': {'nodes': self.nodes}, 'Accessibility.getPartialAXTree': {'nodes': self.nodes[:1]}, 'DOM.getContentQuads': {'quads': [[0, 0, 10, 0, 10, 10, 0, 10]]}, 'Page.getFrameTree': {'frameTree': {'frame': {'id': 'f'}}}, 'Page.createIsolatedWorld': {'executionContextId': 1},
-                'DOM.describeNode': {'node': {'nodeName': 'INPUT', 'attributes': [part for pair in self.about.items() for part in pair]}}, 'DOM.resolveNode': {'object': {'objectId': 'o'}}, 'Runtime.callFunctionOn': {'result': {'value': True}}, 'Runtime.evaluate': {'result': {'value': self.pressed}}}.get(method, {})
+                'DOM.describeNode': {'node': {'nodeName': 'INPUT', 'attributes': [part for pair in self.about.items() for part in pair]}}, 'DOM.getDocument': {'root': self.document}, 'DOM.resolveNode': {'object': {'objectId': 'o'}}, 'Runtime.callFunctionOn': {'result': {'value': True}}, 'Runtime.evaluate': {'result': {'value': self.pressed}}}.get(method, {})
 
 
 class TheBrowser(unittest.TestCase):
@@ -278,6 +278,18 @@ class TheBrowser(unittest.TestCase):
             for about, seen in (({'autocomplete': 'cc-number'}, False), ({'type': 'text'}, True), ({'type': 'password'}, True)):   # a password is only dots there
                 self.browser.pages.about, self.browser.pages.nodes = about, filled()
                 self.assertEqual('picture' in self.do('look'), seen, about)
+            self.browser.pages.about, self.browser.pages.nodes = {'type': 'text'}, [node(1, 'textbox', 'Card number', value={'value': '4111'})]
+            self.assertNotIn('picture', self.do('look'), 'only the words beside it say what it is')
+            self.browser.pages.nodes = []
+            frame = lambda number, **more: {'nodeName': 'IFRAME', 'backendNodeId': number, **more}
+            self.browser.pages.document = {'nodeName': '#document', 'children': [frame(5), {'nodeName': 'DIV', 'shadowRoots': [{'nodeName': '#x', 'children': [frame(6, frameId='g', contentDocument={'children': [frame(7)]})]}]}]}
+            inside, closed = self.hand._frames(ONE)
+            self.assertEqual((inside, sorted(closed)), ([{'frameId': 'g'}], [5, 7]))
+            done = []
+            with mock.patch.object(self.hand, '_on', lambda number, thing, does, *more: done.append((thing, does is web_hand.HIDE)) or ['', '']), mock.patch.object(self.hand, '_photo', side_effect=[web_hand.Gone('x'), 'abcd']):
+                self.assertIn('problem', self.do('look'))
+                self.assertIn('left out', self.do('look')['text'])
+            self.assertEqual(sorted(done), sorted([(5, True), (7, True), (5, False), (7, False)] * 2), 'hidden, and shown again also after a fault')
         self.browser.pages.nodes = filled()
         with mock.patch.object(self.hand, '_about', side_effect=web_hand.Gone('x')):
             self.assertNotIn('4111', self.do('read')['text'], 'not known means no')
@@ -302,6 +314,8 @@ class TheBrowser(unittest.TestCase):
         self.do('open', address='localhost:1')
         self.assertIn('Clicked', self.do('click', number=1)['text'], 'your own shop has to be tried out')
         self.assertIn('Pressed', self.do('press', key='Enter')['text'])
+        self.browser.pages.pressed = None
+        self.assertIn('problem', self.do('press', key='Enter'), 'the shop of somebody else inside your page')
 
     def test_what_is_not_possible_is_said(self):
         self.assertIn('No page', self.do('read')['problem'])

@@ -143,6 +143,11 @@ def _one_line(node, number):
     return name if role == 'StaticText' else f'{role} "{name}"'
 
 
+def label(node):
+    """What a field is called for you."""
+    return _value(node, 'name')
+
+
 def filled(nodes):
     """The fields in which something may stand. Whoever reads the page asks for their attributes first, and puts HIDDEN into those that are secret."""
     return [node for node in nodes if _value(node, 'role') in WRITTEN_IN and (_value(node, 'value') or node.get('childIds'))]

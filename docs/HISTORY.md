@@ -156,7 +156,7 @@
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
 - With several tabs or panes in one window, the assistant cannot tell which one is in front. In the terminals of the app it can.
 - A terminal of the app ends when you sign out of Windows, and what stood on its screen is not kept.
-- In the browser of the app Claude reads only the page itself, not what is shown inside it from elsewhere (frames), and it has one tab. The words for paying that it does not press are English.
+- In the browser of the app Claude reads only the page itself, not what is shown inside it from elsewhere (frames; its pictures leave them out, too), and it has one tab. The words for paying that it does not press are English.
 - The app sees that Claude Code works or asks by its title and its marks. A large change there can need a change here.
 - Whether a message is for the project is a judgement, so now and then one goes to the wrong place. Each doubtful message uses a little of your Claude plan and about 1.5 seconds.
 - The memory finds other words for the same thing only in talks for which Claude noted some, so not in typed ones.
