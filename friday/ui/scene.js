@@ -31,6 +31,7 @@ const friday = {
   live(...news) { const before = mood; [mood, level, pitches] = [news[0], news[1] / 255, news[2].map(v => v / 255)]; if (before != mood) { colour(); page.mood(before); } },
   picture(p) { P = p; document.body.classList.toggle('calm', calm()); page.picture(); },
   terminals(...news) { page.terminals?.(...news); },
+  browser(news) { page.browser?.(news); }, browser_key(name) { page.key?.(name); }, browser_says(words) { page.says?.(words); },
   busy(b) { page.busy?.(b); },
   done(...news) { page.done?.(...news); },
 };

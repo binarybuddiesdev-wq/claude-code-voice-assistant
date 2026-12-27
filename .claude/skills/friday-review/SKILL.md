@@ -43,6 +43,7 @@ Answer each with ✅ looked at and good, ❌ with file and line, or ➖ does not
 |---|---|
 | Keys and windows | Can a key land in another window, or in a permission question that opened meanwhile? |
 | Terminals in the app | Can words of the voice reach the shell instead of Claude Code? Does closing or updating the app end one, or a trial leave one behind? Does pasted text run by itself? |
+| Browser of the app | Can Claude get to a website, a password field or a payment without the user's yes, by another way than the one that is checked? Does a website cover a question or a menu of the app? Is anything left when it is closed? |
 | Off and pause | Can anything turn it on, or go on recording, after the user stopped it? Also in the half second while it starts or stops? |
 | Whose voice | Does an error, a missing file or an empty list ever mean "everybody may"? It must mean "nobody", except where the user set it so. A late or damaged result, too, and also without group mode |
 | Two conversations | Can an instruction for the project get lost: answered as talk, dropped by a fault, answered by nobody? Can talk stop the work? Does anything personal come up while somebody else is heard? |

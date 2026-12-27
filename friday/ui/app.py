@@ -11,11 +11,11 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-from friday.logic import desk, terminals
+from friday.logic import browser, desk, terminals
 
 UI = Path(__file__).resolve().parent
 PAGES = {name: (UI / f'{name}.html').as_uri() for name in ('widget', 'window')}
-# No address can be looked up, so nothing on the page could reach the internet, and the browser part sends no reports either.
+# No address can be looked up, so nothing on the page could reach the internet, and the browser part sends no reports either. The websites of the built-in browser have an engine of their own, see outside/web.py.
 BROWSER = ('--host-resolver-rules="MAP * ~NOTFOUND" --disable-background-networking --disable-component-update --disable-sync '
            '--disable-domain-reliability --no-pings --autoplay-policy=no-user-gesture-required')
 WIDGET = 344, 176
@@ -24,7 +24,7 @@ SKY = {'off': '#16181d', 'waiting': '#081b45', 'listening': '#4a0a2c', 'thinking
 user32 = ctypes.windll.user32
 
 
-class Asked(desk.Asked, terminals.Asked):
+class Asked(desk.Asked, terminals.Asked, browser.Asked):
     """Everything that the page can call. These need the windows themselves."""
 
     def backup(self):
@@ -71,7 +71,7 @@ class Asked(desk.Asked, terminals.Asked):
         self._work._remember_place()
 
 
-ALLOWED = {name for part in (desk.Asked, terminals.Asked, Asked) for name in vars(part) if not name.startswith('_')} | {'pywebviewMoveWindow'}   # the last one is for dragging the widget
+ALLOWED = {name for part in (desk.Asked, terminals.Asked, browser.Asked, Asked) for name in vars(part) if not name.startswith('_')} | {'pywebviewMoveWindow'}   # the last one is for dragging the widget
 
 
 def only_allowed(answer):
@@ -111,6 +111,8 @@ class App(desk.Work):
         window.events.before_show += lambda: self.guard(name, window)
         window.events.shown += lambda: self.dress(name, window)
         window.events.closed += lambda: self.closed(name)
+        if name == 'window':
+            window.events.shown += lambda: self.asked._browser.begin(window.native)
         return window
 
     def guard(self, name, window):
@@ -201,6 +203,7 @@ class App(desk.Work):
         self.windows.pop(name, None)
         if name == 'window':
             self.full = False
+            self.asked._browser.end()
             self.asked.terminal_shown('', False)
 
     def tell(self, what, *details):
@@ -228,6 +231,7 @@ class App(desk.Work):
     def watch(self):
         """One failed look must not end it: the window would then show an old picture for ever."""
         threading.Thread(target=self.watch_terminals, daemon=True).start()
+        threading.Thread(target=self.asked._browser.watch, args=(self.tell, lambda: self.windows), daemon=True).start()
         failed, mood = None, ''
         while self.windows:
             try:
@@ -332,6 +336,8 @@ def main():
     except Exception as error:
         desk.note(f'the window stopped because of an error: {error!r}')
         raise
+    finally:
+        app.asked._browser.tidy()   # what websites kept, unless you stay signed in
 
 
 if __name__ == '__main__':

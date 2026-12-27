@@ -132,16 +132,17 @@ These hold, too:
 
 | Doors, in `friday/` | What it does |
 |---|---|
-| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `keeper`, `small_talk`, `box`, `projects`, `notes` and `updating`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
+| `run.py` | The way in: `python -I -X utf8 friday\run.py <part>`, with the parts `command`, `listener`, `app`, `keeper`, `small_talk`, `box`, `projects`, `notes`, `updating` and `web_tools`, and `shim` for the installer. When an update was cut off in the middle, it lets `swap.py` put the old version back first. Only `hook.py` is started directly by Claude Code, also with `-I` |
 | `hook.py` | What Claude Code calls: a prompt, a finished answer, a permission question. The work is in `prompts.py` |
 
 | `ui/` | What it does |
 |---|---|
 | `app.py` | The app window and the optional widget: opens them, passes on what the page asks, colours the title bar |
-| The page: `window.html`, `window.js`, `pages.js`, `jump.js`, `style.css`; the widget: `widget.html`, `widget.js` | The five places: what a press does, the texts and settings of each page, and Ctrl+K, which finds all of them; the small window |
+| The page: `window.html`, `window.js`, `pages.js`, `jump.js`, `style.css`; the widget: `widget.html`, `widget.js` | The six places: what a press does, the texts and settings of each page, and Ctrl+K, which finds all of them; the small window |
 | The Terminal page: `terminal.js`, `terminal.css`; `sidebar.js`, `sidebar.css`; `sheets.js`, `walls.js` | The terminals and what changed; projects, tabs and the list of Claudes, also the one on the first page; the windows for the background, the settings and a new terminal, and the pictures behind them |
 | `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css` | Draws a terminal, with the graphics card; made by others, see below |
 | `letters.js` | How many places a letter takes there, and Indian scripts drawn as whole words |
+| `browser.js`, `browser.css` | The browser: its tabs, address box and menu, large or beside a terminal, and what Claude asks there. The websites are no part of the page: the program draws them over the place that is left free for them |
 | `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is; without it the page works as well |
 | `ring.jpg`, `friday.ico` | A picture of the glass ring, into which `outside/identity.py` draws the first letter of your name for it; the icon without a letter, for the day on which that does not work |
 | `cli.py`, `terminal.py` | The `friday` command: its words and how its answers look; the first setup, and everything that is typed unseen |
@@ -161,6 +162,7 @@ These hold, too:
 | `memory.py`, `notes.py` | What you talked about in every project, what it knows about you, and finding it again; what Claude noted in an answer |
 | `tuning.py`, `heard.py`, `style.py` | Your usual way of talking and calling; words that are often misheard; your slang and how you like your answers |
 | `terminals.py`, `aiming.py` | The terminals of the app, and all that their page can ask; where your words and keys go, a window or a terminal |
+| `browser.py`, `web_hand.py` | The browser of the app: its tabs, where they stand, and all that the page can ask about them; what Claude does there, and when you are asked |
 | `reminders.py`, `diary.py` | What to say aloud at a time; what was finished each day |
 | `report.py` | The report of a problem: names from fixed lists and numbers, never a line of the log |
 | `updating.py` | Looks for a newer version, gets and checks it |
@@ -172,6 +174,7 @@ These hold, too:
 | `private.py`, `words.py` | What must not be spoken or kept: addresses, keys, told secrets, sentences that allow something; short texts cleaned, read without disguises (`bare`) and compared |
 | `conversation.py`, `matching.py`, `sound.py` | From your call to the end of your message; whether two sounds are the same word; how sound is counted |
 | `shells.py` | What is right for a terminal: its folder, name and picture, how a dropped file is written there, which address may be opened, and how Git's answer is read |
+| `browsing.py` | What is an address and what a search, which website it belongs to, where Claude may go by itself, which fields only you fill in, and how a page is told to Claude |
 | `settings.py` | Which settings there are, what each can be, and what follows from them |
 | `languages.py`, `feeling.py`, `spoken.py` | Everything that differs per language, the voices included; how a line should sound; which line is spoken, and what must not be in it |
 | `asked.py`, `manner.py`, `when.py` | Whether you only ask how far it is; what is special about the way you talk just now; when a reminder is due |
@@ -183,6 +186,9 @@ These hold, too:
 | `disk.py`, `programs.py` | Where a path really leads; starts other programs, the assistant's own parts included |
 | `window.py`, `box.py`, `talk_key.py` | Windows and keys; Claude Code's input box: empties it, leaves words there that wait for your Enter, reads whether it is empty; the key that makes it listen |
 | `keeper.py`, `console.py`, `aim.py` | Keeps one terminal alive while the app is closed; a console of Windows; whether Claude Code is in it, and keys for it |
+| `web.py` | The websites: Edge's engine, one page for each tab, and what a website is refused |
+| `web_tools.py`, `web_door.py` | The tools that Claude Code gets for the browser (MCP), and the way from there to the app: a pipe of this computer with a key |
+| `ports.py` | Which programs on this computer show something at an address, for "Running in your terminals" |
 | `changes.py` | What changed in a project since its last commit, from Git, without the project's own Git settings |
 | `microphone.py`, `recording.py`, `live.py` | The microphone; which programs have one open now, from Windows' sound system; the live picture of the sound |
 | `wake.py`, `speaker.py`, `turn.py`, `stt.py` | The models for the wake name and speech, for voices, for the end of a sentence, and speech to text on this computer: private mode, group mode, and a short "turn off" that the voice check was not certain of |
@@ -201,8 +207,16 @@ These hold, too:
 |---|---|
 | `%USERPROFILE%\.friday-voice` | Voice data, settings, log, backups |
 | `%USERPROFILE%\.claude\settings.json` | Hooks. While the assistant is on, also voice input in "tap" mode; your own voice setting comes back when it goes off |
+| `%USERPROFILE%\.claude.json` | Only when you let Claude use the browser of the app: an entry for its tools, written and taken out by Claude Code itself (`claude mcp`) |
 | `%USERPROFILE%\.local\bin` | The `friday` command (`friday.exe`); the folder is added to your PATH. `friday uninstall` takes the folder out again only when nothing else is in it |
 | Start menu, and the start list of your Windows account if you agreed | An entry with the name you gave |
+
+## The browser
+
+- **Two engines.** The app's own page can type into a terminal, so it has no way to the internet. The websites run in a second engine (Edge's WebView2, part of Windows) with a folder of its own, `browser` in your data folder. The switch that takes the internet away is set for the whole program and lifted only in the moment in which the second engine begins, so a mistake leaves something shut, never open.
+- **One browser, two places.** The page tells the program where the website stands, in points of the screen, and which parts stay free for a menu. So a video goes on when you move it from the terminal to the large page.
+- **Claude's way:** Claude Code starts `run.py web_tools`, which offers eight tools, but only in a terminal of the app; elsewhere the list is empty and costs nothing. Each call goes through the pipe to `web_hand.py`. That one finds out for itself in which terminal the caller runs, and it asks you where that is needed.
+- **Its tab** is a private one with cookies of its own. It is worked on through the engine's tools for developers, also while you look at something else.
 
 ## Working on it
 

@@ -2,7 +2,14 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: it learns more surely
+## After 0.9 beta: a browser in the app
+
+**New**
+- **A browser in the app.** Its own page, **Browser**, or beside a terminal with the globe or Alt+B. Type an address or words to look for; a new page shows what runs in your terminals. An address in a terminal opens there with a click.
+- **Claude can use it, if you allow it.** It opens what it built, clicks, writes and looks, while you watch, and **Stop** ends it. Your own pages are free; it asks before each other website and never fills in passwords, codes or payments. Off until you switch it on.
+- **Nothing stays** of what websites saved when the app is closed, unless you switch on "Keep me signed in".
+
+## After 0.9 beta: it learns more surely (`885b356`)
 
 **Better**
 - **Your calls are ignored less often.** The limit for "that is not your voice" went up with every call, because only the calls above it were remembered. In a simulation 11 to 14 % of your own calls were ignored, now 6 to 7 %.

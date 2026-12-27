@@ -20,11 +20,12 @@ const terms = (() => {
       if (t.busy && !news.busy) t.stale = true;
       return Object.assign(t, news, mine ? {ground, name} : {});   // what you change at this moment is newer than the news
     });
-    for (const p of panes.filter(p => !all.includes(p.t))) {
+    for (const p of panes.filter(p => p.kind != 'web' && !all.includes(p.t))) {
       const free = t => all.includes(t) && !panes.some(q => q.t == t), next = p.t.near?.find(free) ?? all.find(free);   // the tab beside it comes first
       if (p.kind == 'diff' || !next || panes.some(q => q != p && q.screen)) drop(p); else put(p, next);
     }
     for (const p of panes) if (p.screen) wakeUp(p);
+    if (panes.length && !panes.some(p => p.screen)) panes.slice().forEach(drop);
     if (!panes.length && all.length && here()) addPane(all[0]);
     for (const t of all) if (t.asks && t.small && !screenIn(t)) glance(t).then(around.show);
   }
@@ -174,12 +175,12 @@ const terms = (() => {
     const at = cells(T, from, to);
     return found.map(([match, change]) => {
       const [x1, y1] = at[match.index], [x2, y2] = at[match.index + match[0].length - 1];
-      return {text: match[0], range: {start: {x: x1 + 1, y: y1 + 1}, end: {x: x2 + 1, y: y2 + 1}}, activate: () => change ? diff(t, change.file) : ask('terminal_link', match[0]).then(good)};
+      return {text: match[0], range: {start: {x: x1 + 1, y: y1 + 1}, end: {x: x2 + 1, y: y2 + 1}}, activate: () => change ? diff(t, change.file) : web.open(match[0])};
     });
   }
   let shownAddress = '';
   function hidden(address) {   // a program can write any word over an address: you see where it leads before it opens
-    if (shownAddress == address) { shownAddress = ''; return void ask('terminal_link', address).then(good); }
+    if (shownAddress == address) { shownAddress = ''; return void web.open(address); }
     shownAddress = address; setTimeout(() => { shownAddress = ''; }, 6000); tell(`It leads to ${address.slice(0, 160)} Click it again to open it.`);
   }
 
@@ -195,7 +196,7 @@ const terms = (() => {
   function drop(p) {
     p.see?.disconnect(); if (p.screen) { sleep(p.screen); p.screen.el.remove(); }
     p.el.remove(); panes.splice(panes.indexOf(p), 1); focus = Math.max(0, Math.min(focus, panes.length - 1));
-    if (panes[focus]?.kind == 'diff') focus = Math.max(0, panes.findIndex(q => q.screen));
+    if (panes[focus] && !panes[focus].screen) focus = Math.max(0, panes.findIndex(q => q.screen));
   }
   function diff(t, file) {
     const old = panes.find(p => p.kind == 'diff');
@@ -209,21 +210,31 @@ const terms = (() => {
   }
   function split() {
     if (panes.filter(p => p.screen).length > 1) { drop(panes[1 - focus]); return settle(); }
-    const changes = panes.find(p => p.kind == 'diff'), next = all.find(t => t.asks && t != now()) ?? all.find(t => t != now());
+    const changes = panes.find(p => !p.screen), next = all.find(t => t.asks && t != now()) ?? all.find(t => t != now());
     if (changes) drop(changes);
     if (!next) return choose(true);
     addPane(next); settle(); keyboard();
+  }
+  /** The browser takes the right side, or leaves it. Returns whether there is a terminal to stand beside. */
+  function besideWeb(el) {
+    const old = panes.find(p => p.kind == 'web');
+    if (!el) { if (old) { drop(old); settle(); keyboard(); } return true; }
+    if (old || !panes.length) return !!old;
+    while (panes.length > 1) drop(panes.find((p, i) => i != focus));
+    $('#panes').append(el); panes.push({kind: 'web', t: now(), el}); settle();
+    return true;
   }
   const folded = new Set();   // files whose lines you do not want to see
   function heads() {
     panes.forEach((p, i) => {
       p.el.classList.toggle('on', i == focus && panes.length > 1);
       const {t} = p, n = t.changes.length, top = $('.top', p.el);
+      if (p.kind == 'web') return void (p.t = now());
       if (p.kind == 'diff') return changed(p);
       if (around.held || around.naming && $('.name', top)) return;
       const at = $('.strip', top)?.scrollLeft ?? 0;
       around.used(t);
-      if (!fill(top, `${around.strip(t)}<span class="tools">${n ? `<button class="pill" data-act="diff" title="What changed (Alt+C)">${files(n)} changed</button>` : ''}${panes.length > 1 ? ic('close', 'Close this side. The terminal goes on') : ic('split', 'Two side by side (Alt+S)')}</span>`)) return;
+      if (!fill(top, `${around.strip(t)}<span class="tools">${n ? `<button class="pill" data-act="diff" title="What changed (Alt+C)">${files(n)} changed</button>` : ''}<button class="ic" data-act="web" aria-pressed="${web.beside}" aria-label="Browser beside it" title="Browser beside it (Alt+B)"><svg viewBox="0 0 20 20">${web.GLOBE}</svg></button>${panes.filter(q => q.screen).length > 1 ? ic('close', 'Close this side. The terminal goes on') : ic('split', 'Two side by side (Alt+S)')}</span>`)) return;
       $('.strip', top).scrollLeft = at;
       if (p.shown != t) { p.shown = t; $('.here', top)?.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
     });
@@ -279,6 +290,8 @@ const terms = (() => {
     const t = now(), name = esc(t?.name), called = esc(P.wake_phrase);
     if (mood == 'listening') { const to = all.find(each => each.id == aimed); return ['Listening to you…', to ? `It goes into ${esc(to.name)}` : 'It goes into another window', button('send', 'Send now', 'main') + button('cancel', 'Cancel')]; }
     if (mood == 'speaking') return [esc(said || MOODS.speaking[1]()), 'Here’s your answer', button('hush', 'Stop')];
+    const {asks} = web;
+    if (asks) return [`Claude wants to open ${esc(asks.site)}`, `In ${esc(asks.name)}. You have not allowed this website yet`, button('weballow', 'Allow', 'main') + button('webalways', 'Always') + button('webno', 'No')];
     if (!t) return ['No terminal is open', 'Choose a project, or press New terminal', ''];
     if (t.asks) {
       const asked = question(t), voice = P.voice_answers && P.knows_answers && mood != 'off' ? ', or answer by voice after the two tones' : '';
@@ -286,6 +299,7 @@ const terms = (() => {
     }
     if (around.named) return ['Your message is there', `It went into ${esc(around.by(around.named)?.name ?? 'another project')}, because you named it`, ''];
     if (t.state == 'closed') return ['This terminal is closed', 'It opens in the folder where you were last', ''];
+    if (t.busy && web.uses(t)) return ['Claude is using the browser', `In ${name}. You can watch, or stop it`, button('webstop', 'Stop')];
     if (t.busy) return ['Claude is working', `In ${name}. You can close this window, it goes on`, button('stop', 'Stop')];
     if (mood == 'off') return ['I’m off', 'You can type here. Turn me on to talk', button('on', 'Turn on')];
     if (mood == 'paused') return ['I’m paused', 'The microphone is closed until you resume', button('resume', 'Resume')];
@@ -294,7 +308,7 @@ const terms = (() => {
   }
   function bar() { const [large, small, buttons] = line(); fill($('#bar'), `${mood == 'listening' ? `<div id="wave">${'<i></i>'.repeat(14)}</div>` : ''}<span>${large}<small>${small}</small></span>${buttons}`); }
   /** The state whose colours this page has: that of the assistant, or while it only waits that of the terminal you see. */
-  const shines = () => mood != 'waiting' || !now() ? mood : now().asks ? 'asking' : now().busy ? 'thinking' : 'waiting';
+  const shines = () => mood != 'waiting' || !now() ? mood : now().asks || web.asks?.terminal == now().id ? 'asking' : now().busy ? 'thinking' : 'waiting';
   function wave() {
     const loud = $('#wave') && loudness();
     if (loud !== null) $$('#wave i').forEach((one, i) => { one.style.transform = `scaleY(${Math.min(1, .2 + (.25 + loud * 1.6) * (.45 + .55 * Math.abs(Math.sin(i * 1.9 + performance.now() / 170))))})`; });
@@ -327,7 +341,7 @@ const terms = (() => {
     for (const {t} of panes) if (t.fresh && document.hasFocus()) { t.fresh = false; ask('terminal_seen', t.id); }
     const style = JSON.stringify(looks()), seen = `${now()?.id ?? ''} ${here()}`;
     if (style != styled && !sheets.sizing) { styled = style; restyle(); }
-    $('#panes').classList.toggle('two', panes.length > 1); paper(); heads(); around.show(); bar(); sheets.sync();
+    $('#panes').classList.toggle('two', panes.length > 1); paper(); heads(); around.show(); bar(); sheets.sync(); web.sync();
     if (seen != told) { told = seen; ask('terminal_shown', now()?.id ?? '', true); }
     if (shines() != felt) { felt = shines(); colour(); }
     wake();
@@ -466,6 +480,7 @@ const terms = (() => {
     copysel: (b, p) => { if (p.screen.T.hasSelection()) { copy(p.screen.T.getSelection()); tell('Copied'); } else tell('Select some text first'); keyboard(); },
     paste: (b, p) => navigator.clipboard.readText().then(text => { paste(p.t, text); keyboard(); }, () => tell('Press Ctrl+V to paste')),
     yes: () => answer(true), no: () => answer(false), stop: () => { type_(now(), '\x1b'); keyboard(); }, send: () => ask('terminal_button', 'send'), cancel: () => ask('terminal_button', 'cancel'), hush: () => ask('hush'), resume: () => ask('pause'), on: () => turn(true),
+    web: () => web.toggle(), weballow: () => web.reply(web.asks?.id, 'once'), webalways: () => web.reply(web.asks?.id, 'always'), webno: () => web.reply(web.asks?.id, 'no'), webstop: () => now() && web.stop(now().id),
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -480,7 +495,7 @@ const terms = (() => {
 
   // Keys of the page itself. Everything else goes into the terminal
   const alt = on => body.classList.toggle('alt', on);
-  const WITH_ALT = {t: () => now() ? newTab(now()) : ACTS.more(), n: () => ACTS.more(), s: () => now() && split(), c: () => now() && diff(now())};
+  const WITH_ALT = {t: () => now() ? newTab(now()) : ACTS.more(), n: () => ACTS.more(), s: () => now() && split(), c: () => now() && diff(now()), b: () => web.toggle()};
   const WITH_CTRL = {',': () => ACTS.set(), f: () => search(panes[focus]), '+': () => bigger(1), '=': () => bigger(1), '-': () => bigger(-1), 0: () => bigger(0)};
   function mine(e) {   // what a key does here, or nothing
     const key = e.key.toLowerCase(), p = panes[focus];
@@ -497,6 +512,7 @@ const terms = (() => {
   addEventListener('keydown', e => {
     if (!here() || sheets.open || $('#jump').open) return;
     if (e.key == 'Alt') { alt(true); e.preventDefault(); return; }
+    if (e.target.closest?.('.web') && !e.altKey && e.key != 'F11') return;   // the address box is no terminal, see browser.js
     const does = mine(e);
     if (does) { e.preventDefault(); e.stopPropagation(); if (!e.repeat || e.ctrlKey) does(); }
     else if (e.ctrlKey && !e.altKey && e.key.toLowerCase() == 'v') e.stopPropagation();   // the browser pastes, see `paste`
@@ -533,7 +549,7 @@ const terms = (() => {
 
   whole_();
   return {
-    project, visit, full, projects: () => around.projects().map(t => ({t, name: t.name, hint: around.status(t)})), openTo, badge: around.badge, away: around.away,
+    project, visit, full, beside: besideWeb, get front() { return now(); }, projects: () => around.projects().map(t => ({t, name: t.name, hint: around.status(t)})), openTo, badge: around.badge, away: around.away,
     ring, wave, shines, settled: settle, load, acts: ACTS, paste, question,
     begin() { styled = ''; }, news(list_, to, went = '') { aimed = to; around.aim(to, went); if (loaded) { merge(list_); settle(); } },
     async shown() {

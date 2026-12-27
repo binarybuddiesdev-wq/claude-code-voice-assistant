@@ -14,8 +14,9 @@ from friday.logic import desk
 
 # What the page writes into itself is caught, and what it asks the program for is answered here.
 STAGE = BROWSER.replace('set: () => true', "set: (_, name, value) => { if (name == 'innerHTML') drawnHere.push(String(value)); return true; }") + '''
-const drawnHere = [], askedHere = [], localStorage = {getItem: () => null, setItem() {}}, Terminal = any, FitAddon = any, WebglAddon = any, CanvasRenderingContext2D = any, ResizeObserver = any, chrome = any, innerWidth = 1280, innerHeight = 800;
-const said_ = {terminals: () => ({list: LIST, usual: {kind: 'app', dark: 66}, walls: [{id: BAD, name: BAD, light: .5}], shells: [['powershell', 'Windows PowerShell'], [BAD, BAD]], last: ''}), terminal_icons: () => ({cmd: BAD}), terminal_folders: () => [[BAD, BAD, BAD]], terminal_changes: () => ({files: [{file: BAD, new: true, lines: [[BAD, BAD, BAD], ['+', 2, BAD]], more: true}], why: BAD}), wall: () => ({data: BAD})};
+const drawnHere = [], askedHere = [], localStorage = {getItem: () => null, setItem() {}}, Terminal = any, FitAddon = any, WebglAddon = any, CanvasRenderingContext2D = any, ResizeObserver = any, chrome = any, innerWidth = 1280, innerHeight = 800, devicePixelRatio = 1;
+const said_ = {terminals: () => ({list: LIST, usual: {kind: 'app', dark: 66}, walls: [{id: BAD, name: BAD, light: .5}], shells: [['powershell', 'Windows PowerShell'], [BAD, BAD]], last: ''}), terminal_icons: () => ({cmd: BAD}), terminal_folders: () => [[BAD, BAD, BAD]], terminal_changes: () => ({files: [{file: BAD, new: true, lines: [[BAD, BAD, BAD], ['+', 2, BAD]], more: true}], why: BAD}), wall: () => ({data: BAD}), browser: () => WEB, browser_start: () => ({running: [[BAD, BAD]], last: [[BAD, BAD]]})};
+const PAGE_ = {id: BAD, title: BAD, words: BAD, sign: BAD, site: BAD, address: BAD, busy: true, back: true, on: false, dead: false, by: LIST[0].id, name: BAD}, WEB = {tabs: [PAGE_, {...PAGE_, id: 'mine', by: '', name: ''}], here: BAD, whole: false, using: [{id: LIST[0].id, name: BAD}], asks: {id: BAD, site: BAD, terminal: LIST[0].id, name: BAD}};
 pywebview.api = new Proxy({}, {get: (_, what) => async (...details) => { askedHere.push([what, ...details]); return said_[what]?.(...details) ?? null; }});
 '''
 STAGE = STAGE.replace('const document = any', '''const standIn = own => new Proxy(function () {}, {get: (_, name) => name in own ? own[name] : any[name], set: (_, name, value) => { own[name] = value; if (name == 'innerHTML') drawnHere.push(String(value)); return true; }});
@@ -31,6 +32,7 @@ SHOW = '''
   folded.yes = true; terms.news(LIST, LIST[0].id); folded.yes = false; terms.news(LIST, '');   // the narrow sidebar, too
   jump.results(); terms.away();
   terms.acts.shells(null, terms.panes[0]); terms.acts.split(); terms.acts.bg(); terms.acts.set(); for (const i of [0, 1]) terms.acts.tab({dataset: {i}});
+  for (const at of ['browser', 'terminal']) { tab = at; web.shown(); for (const news of [WEB, {...WEB, asks: null}, {...WEB, tabs: [{...PAGE_, address: '', by: ''}]}, {...WEB, tabs: [{...PAGE_, dead: true}]}]) { web.news(news); await new Promise(done => setTimeout(done, 5)); web.paint(); } web.menu(true); }
   await terms.acts.more(); await new Promise(done => setTimeout(done, 20));
   console.log(JSON.stringify(drawnHere)); process.exit(0);
 })();
@@ -55,7 +57,7 @@ console.log(JSON.stringify([
 class TheTerminalPage(unittest.TestCase):
     def run_there(self, script, change=lambda text: text):
         """`const` names must be there before the page's files, and the settings before it draws."""
-        page = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'walls.js', 'pages.js', 'window.js', 'sheets.js', 'letters.js', 'sidebar.js', 'terminal.js', 'jump.js')))
+        page = change('\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'walls.js', 'pages.js', 'window.js', 'sheets.js', 'letters.js', 'sidebar.js', 'terminal.js', 'browser.js', 'jump.js')))
         ready = f'const BAD = {json.dumps(BAD)}, LIST = {json.dumps([ONE, {**ONE, "id": "bbbbbbbbbbbb", "ground": {"kind": "app", "dark": 66}}])};\n'
         stage = STAGE.replace('const any =', 'const drawnHere = [];\nconst any =', 1).replace('const drawnHere = [], askedHere', 'const askedHere')
         with tempfile.TemporaryDirectory() as folder:
@@ -72,11 +74,11 @@ class TheTerminalPage(unittest.TestCase):
     def test_nothing_foreign_becomes_a_part_of_it(self):
         made = self.run_there(SHOW)
         self.assertEqual(self.planted(made), [])
-        for part in ('What changed in', 'asks you something', 'It goes into', 'Terminal settings', 'Where should it open?', 'data-dir=', 'data-line=', 'class="tile"', 'Double-click to rename', 'class="leaf', 'class="who"', 'role="option"', 'class="usual_"', 'data-act="shell" data-v="&lt;b id=planted&gt;', 'class="hears"', 'aria-current="true" aria-label="&lt;b id=planted&gt;'):
+        for part in ('What changed in', 'asks you something', 'It goes into', 'Terminal settings', 'Where should it open?', 'data-dir=', 'data-line=', 'class="tile"', 'Double-click to rename', 'class="leaf', 'class="who"', 'role="option"', 'class="usual_"', 'data-act="shell" data-v="&lt;b id=planted&gt;', 'class="hears"', 'aria-current="true" aria-label="&lt;b id=planted&gt;', 'Claude wants to open', 'Claude is using the browser', 'Running in your terminals', 'data-tab_=', 'data-go_=', 'This page stopped', 'Keep me signed in'):
             self.assertTrue([text for text in made if part in text], f'{part}: not even drawn')
 
     def test_this_test_would_notice_it(self):
-        for good, bad in (('<b>${esc(t.name)}</b>', '<b>${t.name}</b>'), ('<span>${esc(text)}</span>', '<span>${text}</span>'), ('data-dir="${esc(folder)}"', 'data-dir="${folder}"'), ('data-line="${esc(file)}', 'data-line="${file}'), ('<em>${esc(said_)}</em>', '<em>${said_}</em>'), ('title="${esc(label(each))}', 'title="${label(each)}'), ('<b>${esc(name)}</b>', '<b>${name}</b>'), ('>${esc(name)}</span></span><kbd>', '>${name}</span></span><kbd>'), ('[shell, esc(name), shellMark', '[shell, name, shellMark')):
+        for good, bad in (('<b>${esc(t.name)}</b>', '<b>${t.name}</b>'), ('<span>${esc(text)}</span>', '<span>${text}</span>'), ('data-dir="${esc(folder)}"', 'data-dir="${folder}"'), ('data-line="${esc(file)}', 'data-line="${file}'), ('<em>${esc(said_)}</em>', '<em>${said_}</em>'), ('title="${esc(label(each))}', 'title="${label(each)}'), ('<b>${esc(name)}</b>', '<b>${name}</b>'), ('>${esc(name)}</span></span><kbd>', '>${name}</span></span><kbd>'), ('[shell, esc(name), shellMark', '[shell, name, shellMark'), ('<b>Claude wants to open ${esc(asks.site)}', '<b>Claude wants to open ${asks.site}'), ('<span>${esc(t.title)}</span>', '<span>${t.title}</span>'), ('<b>${esc(title)}</b>', '<b>${title}</b>')):
             def broken(text, good=good, bad=bad):
                 self.assertIn(good, text)
                 return text.replace(good, bad)
@@ -84,10 +86,10 @@ class TheTerminalPage(unittest.TestCase):
 
     def test_no_foreign_word_stands_in_a_line_of_the_page_as_it_is(self):
         """A line with a < in it goes into the page."""
-        for file in ('sidebar.js', 'terminal.js', 'jump.js', 'pages.js'):
+        for file in ('sidebar.js', 'terminal.js', 'browser.js', 'jump.js', 'pages.js'):
             lines = [line for line in (UI / file).read_text(encoding='utf-8').splitlines() if re.search(r'</?\w', line)]
             self.assertTrue(lines)
-            self.assertEqual([line for line in lines if re.search(r'\$\{(?:t|each|one|asked|all\[0\])\.(?:name|task|result|title|what|folder|tab|home)\b', line)], [], file)
+            self.assertEqual([line for line in lines if re.search(r'\$\{(?:t|each|one|asked|asks|at|all\[0\])\.(?:name|site|address|task|result|title|what|folder|tab|home)\b', line)], [], file)
 
     def test_the_library_still_has_what_we_put_right(self):
         library = (UI / 'xterm-webgl.js').read_text(encoding='utf-8')

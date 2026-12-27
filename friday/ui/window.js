@@ -1,8 +1,8 @@
 // The large window: every setting, connected to the real ones. A change here is saved at once; a change by voice shows up here.
 let tab = 'home', filter = 'all', log = [], busy = null, teaching = null, waiting = false;
-const NAV = {home: 'Now', terminal: 'Terminal', today: 'Today', people: 'People', memory: 'Memory', listening: 'Listening', speaking: 'Speaking', safety: 'Safety', app: 'App', help: 'Help'};
+const NAV = {home: 'Now', terminal: 'Terminal', browser: 'Browser', today: 'Today', people: 'People', memory: 'Memory', listening: 'Listening', speaking: 'Speaking', safety: 'Safety', app: 'App', help: 'Help'};
 // The places of the engine, and which pages are in each
-const PLACES = {now: ['home'], terminal: ['terminal'], today: ['today'], people: ['people', 'memory'], settings: ['listening', 'speaking', 'safety', 'app'], help: ['help']};
+const PLACES = {now: ['home'], terminal: ['terminal'], browser: ['browser'], today: ['today'], people: ['people', 'memory'], settings: ['listening', 'speaking', 'safety', 'app'], help: ['help']};
 const CALLED = {people: 'People & memory'};   // the others are called as they are
 const placeOf = page => Object.keys(PLACES).find(place => PLACES[place].includes(page));
 const LISTEN = {me: 'Only me', friends: 'Me and friends', everyone: 'Everyone'};
@@ -111,7 +111,7 @@ function draw(fresh) {
   $$('header [data-place]').forEach(e => e.dataset.place == placeOf(tab) ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
   $('#nav [data-place=settings]').textContent = P.update.news ? 'Settings •' : 'Settings';   // a newer version is ready
   unsure();
-  $('#panel').inert = !PAGES[tab]; $('#home').inert = tab != 'home'; $('#terminals').inert = tab != 'terminal';
+  $('#panel').inert = !PAGES[tab]; $('#home').inert = tab != 'home'; $('#terminals').inert = tab != 'terminal'; $('#browse').inert = tab != 'browser';
   p.style.zoom = $('#home').style.zoom = $('#list').style.zoom = $('#crew').style.zoom = $('#flock').style.zoom = $('#bar').style.zoom = {normal: 1, large: 1.12, largest: 1.25}[P.text_size];
   if (!calm()) for (const k of $$('.keys')) { const e = $('[aria-pressed=true]', k), x = old.get(k.ariaLabel); if (e && x != null && x != e.offsetLeft) e.animate([{translate: `${x - e.offsetLeft}px 0`}, {translate: '0 0'}], {duration: 420, easing: EASE}); }
   terms.settled(); wake();
@@ -138,7 +138,7 @@ function strain(ms) {
 }
 function rests(on) { strained = on; document.body.classList.toggle('calm', calm()); wake(); }
 // Where the ring stands beside the words of each place: across, down, and how high, of the window. In a narrow window it goes back to its usual place.
-const USUAL = [.64, .52, .79], STAND = {now: [.735, .54, .63], today: [.83, .56, .71], people: [.755, .52, .7], settings: [.79, .52, .68], help: [.79, .52, .68]};
+const USUAL = [.64, .52, .79], STAND = {now: [.735, .54, .63], browser: [.5, .52, .6], today: [.83, .56, .71], people: [.755, .52, .7], settings: [.79, .52, .68], help: [.79, .52, .68]};
 function stands() {
   if (tab == 'terminal') return terms.ring();
   const wide = Math.min(1, Math.max(0, (innerWidth - 760) / 400)), [x, y, high] = USUAL.map((one, i) => (one + (STAND[placeOf(tab)][i] - one) * wide) * [innerWidth, innerHeight, innerHeight][i]);
@@ -152,7 +152,7 @@ function loop(ms) {
   strain(ms);
   if (document.hidden) { sky.running = false; return; }
   engine.calm = calm(); engine.level = sound ? Math.min(1, sound.reduce((sum, one) => sum + one, 0) / sound.length * 2.2) : loudness();
-  engine.show(sound ? 'speaking' : shining()); engine.go(tab == 'help' ? 'settings' : placeOf(tab)); engine.stand(stands()); engine.size(innerWidth, innerHeight); terms.wave();
+  engine.show(sound ? 'speaking' : shining()); engine.go({help: 'settings', browser: 'terminal'}[tab] ?? placeOf(tab)); engine.stand(stands()); engine.size(innerWidth, innerHeight); terms.wave();
   sky.running = engine.frame(ms) || !!sound;
   if (sky.running) requestAnimationFrame(loop);
 }
@@ -217,7 +217,7 @@ async function check() {
   page_.checking = false; page_.check = Array.isArray(found) ? found : [['The check', false, 'It did not finish.']];
   if (tab == 'help') draw();
 }
-function go(to) { if (to == tab || !NAV[to]) return; hush(); teaching = null; choosing = false; tab = to; seen = ''; colour(); read(); draw(1); arrive(); terms.shown(); }
+function go(to) { if (to == tab || !NAV[to]) return; hush(); teaching = null; choosing = false; tab = to; seen = ''; colour(); read(); draw(1); arrive(); terms.shown(); web.shown(); }
 async function turn(on) {
   if (busy) return say('One moment, I am still busy.');
   busy = [on ? 'on' : 'off', '']; draw();
@@ -234,13 +234,13 @@ const ACT = {
   go, play, hush: () => ask('hush'), pause: () => ask('pause'), repeat: () => ask('repeat'), on: () => turn(true), off: () => turn(false),
   names: () => { page_.naming = !page_.naming; if (!page_.naming) teaching = null; draw(); }, name: v => { page_.naming = false; teach('name', v); }, also: v => teach('also', v), not: v => ask('forget', 'not', v).then(say), 'name-again': v => teach('name', v, true), 'also-again': v => teach('also', v, true),
   'new-name': () => { teaching = {form: 1}; draw(); $('[name=n]').focus(); }, voice: v => change('voice', v), me: () => teach('me'), answers: () => teach('answers'),
-  forget: v => ask('forget', 'forget', v).then(say), 'forget-key': () => ask('forget_key').then(say), 'forget-note': v => ask('forget_note', v).then(say), 'forget-fact': v => ask('forget_fact', v).then(say), 'forget-reminder': v => told('forget_reminder', ...JSON.parse(v)), 'forget-word': v => ask('forget_word', v).then(say),
+  forget: v => ask('forget', 'forget', v).then(say), 'forget-site': v => ask('browser_site', v).then(answer => say(answer?.problem ?? 'Claude asks again before it.')), 'forget-key': () => ask('forget_key').then(say), 'forget-note': v => ask('forget_note', v).then(say), 'forget-fact': v => ask('forget_fact', v).then(say), 'forget-reminder': v => told('forget_reminder', ...JSON.parse(v)), 'forget-word': v => ask('forget_word', v).then(say),
   'new-key': () => { choosing = true; draw(); }, 'keep-key': () => { choosing = false; draw(); }, 'use-key': takeKey, 'forget-command': v => ask('forget_command', v).then(say),
   report: async () => { page_.report = String(await ask('report')); draw(); $('#report')?.focus(); },
   'copy-report': () => { const text = $('#report'); if (!text) return; page_.report = text.value; text.select(); say(document.execCommand('copy') ? 'Copied. Paste it where you want.' : 'Press Ctrl+C now.'); },
   snooze: () => told('snooze'), 'was-me': v => told('was_me', +v), 'not-me': v => { page_.others.add(+v); for (const kind of ['missed', 'refused']) page_[kind] = page_[kind].filter(([when]) => when != v); draw(); }, check, easier: () => { P.sensitivity = 'easy'; draw(); change('sensitivity', 'easy'); }, backup: () => told('backup'), 'look-update': () => told('look_for_update'), update: () => ask('update').then(say),
 };
-const TERMINALS = '#terminals,#sheet,#chooser,#flock,#asks,#rowmenu,#jump';
+const TERMINALS = '#terminals,#browse,#sheet,#chooser,#flock,#asks,#rowmenu,#jump';
 const RECORDS = ['name', 'also', 'me', 'answers', 'friend'];
 document.addEventListener('click', e => {
   const t = e.target.closest('button');
@@ -301,7 +301,7 @@ const page = {
   begin() { terms.begin(); draw(1); terms.load().then(terms.away); },
   mood(before) { said = ''; if (mood == 'speaking' && before != 'speaking') ask('said').then(words => { if (typeof words == 'string') { said = words; now(); terms.settled(); } }); draw(); },
   picture: () => draw(),
-  terminals: (...news) => terms.news(...news),
+  terminals: (...news) => terms.news(...news), browser: news => web.news(news), key: name => web.key(name), says: words => say(words),
   shines: () => tab == 'terminal' ? terms.shines() : mood,   // see scene.js
   coloured: now => ask('colour', now),
   busy(b) { busy = b; if (b) b.at = performance.now(); draw(); },

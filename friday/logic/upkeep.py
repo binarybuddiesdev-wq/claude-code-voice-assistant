@@ -193,6 +193,8 @@ def uninstall():
         tell(str(problem))
     startup.disable()
     connected = False
+    if state.load_config()['browser_claude']:
+        claude_settings.browser_tools(False)
     try:
         claude_settings.uninstall()
     except (OSError, ValueError, AttributeError, KeyError, TypeError) as error:

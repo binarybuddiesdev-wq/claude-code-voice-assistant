@@ -499,7 +499,7 @@ class DamagedFiles(unittest.TestCase):
         self.assertEqual((state.load_config(), state.mend_config()), (settings.DEFAULTS, False))   # somebody new
 
     def test_the_careful_choice_wins_when_it_is_not_clear(self):
-        mine = {'private': False, 'local_voice': False, 'voice_answers': True}
+        mine = {'private': False, 'local_voice': False, 'voice_answers': True, 'browser_keep': True, 'browser_claude': True}
         for setting, careful in settings.CAREFUL.items():
             state.save_config(**mine)
             for bad in (f'{{"{setting}": {json.dumps(careful)}, ', f'{{"{setting}": ', f'{{"{setting}": "x", '):   # changed just now, and then damaged

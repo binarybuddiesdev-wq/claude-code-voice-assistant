@@ -72,6 +72,11 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | No Yes and No buttons, although Claude asks | The question has other answers. Choose in the terminal itself |
 | Only **Open** beside a Claude that needs you | You can answer from the list only what you could also allow by voice, and only when the whole question fits on the screen of its terminal. Everything else you read and answer there |
 | "The question has changed. Read it once more." | Another question came in the same moment. Nothing was answered |
+| Claude says it has no browser, or does not use the one of the app | Is "Claude may use it" on (Safety page)? Start Claude Code anew in a terminal of the app: it reads its tools only at the beginning, and in other windows it gets none. Did you move the program's folder? Switch it off and on |
+| "Claude Code could not be told about the browser" | Type `claude mcp list` in a terminal: does Claude Code answer? Then switch it on again |
+| A website wants the microphone or the camera, or says that you are not signed in | Three dots, **Open in your own browser**. This one gives no website a microphone, and it does not know the sign-ins of your own browser |
+| `the browser did not start` | Is Microsoft Edge WebView2 there (Windows settings, Apps)? Close the app and open it again |
+| `what websites kept could not be taken away` | A program still held the files. It is tried again when the app opens a page the next time |
 | A Claude is missing in the list of agents | It shows those that run in the terminals of the app, not in other windows, and not the helpers that a Claude starts itself |
 | The ring stands still for a while | The computer was slow for a while. The ring moves again by itself after some minutes |
 | The ring makes the text hard to read | Background: make it darker, or choose Plain |

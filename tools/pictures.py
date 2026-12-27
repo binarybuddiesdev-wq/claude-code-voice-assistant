@@ -23,7 +23,7 @@ from friday.outside.window import system_program  # noqa: E402
 from friday.ui import app  # noqa: E402
 
 MOODS = {'home': 'waiting', **{mood: mood for mood in ('listening', 'thinking', 'speaking', 'asking', 'off')}}   # the pictures of the first page
-TERMINALS = {'terminal': '', 'changes': 'terms.acts.diff(null, terms.panes[0])', 'background': 'terms.acts.bg()'}   # and what is clicked there
+TERMINALS = {'terminal': '', 'changes': 'terms.acts.diff(null, terms.panes[0])', 'background': 'terms.acts.bg()', 'browser': 'web.put(); document.querySelector(".hold_").innerHTML = SHOP'}   # and what is clicked there
 TABS = {'names': 'listening', 'voice': 'speaking', **{page: page for page in ('today', 'people', 'memory', 'safety', 'help')}}   # the first two are called differently, because `listening` is a mood, too
 PAGES = *MOODS, *TERMINALS, *TABS
 CHOSEN = [word for word in sys.argv[1:] if word in PAGES]
@@ -38,6 +38,7 @@ $how.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.En
 $picture.Save($env:OUT, $jpg, $how)
 $picture.Dispose()'''
 SAMPLE = '''const DATA = %s;
+const SHOP = `<div style="position:absolute;inset:0;background:#fdf6ea;color:#1c2230;text-shadow:none;font:17px Segoe UI"><div style="padding:18px 28px;background:#fffaf2;border-bottom:1px solid #e6dfd3;color:#8a4a1c;font-weight:600;font-size:21px">My shop</div><div style="width:320px;margin:56px auto;padding:30px;background:#fff;border-radius:18px;box-shadow:0 16px 50px -20px #5a3a1a55;display:grid;gap:16px"><b style="font-size:32px">Sign in</b><span>Email<i style="display:block;margin-top:4px;padding:9px 12px;border:1.5px solid #c9bfb0;border-radius:10px;font-style:normal">nova@shop.example</i></span><i style="padding:12px;border-radius:10px;background:#a4531b;color:#fff;text-align:center;font-style:normal">Sign in</i></div></div>`;   // stands where the program draws the website
 const live = () => [DATA.mood, DATA.mood == 'listening' ? 110 : 0, DATA.mood == 'speaking' ? Array(48).fill(60) : []];
 window.pywebview = {api: new Proxy({}, {get: (_, what) => async (...asked) => what == 'terminal_read' ? asked[1] && asked[2] ? new Promise(() => {}) : {...DATA.answers[what], pieces: asked[1] ? [] : DATA.answers[what].pieces[asked[0][0]] ?? []} : what == 'start' ? {picture: DATA.picture, live: live(), busy: null} : DATA.answers[what] ?? null})};
 Element.prototype.animate = () => ({});   // a picture without a window is taken after a few frames only: nothing on the way, and the seven seconds of the engine at once
@@ -63,7 +64,9 @@ def terminals():
     changed = [{'file': 'src/basket.js', 'new': False, 'more': False, 'lines': [[' ', 41, 'export function total(items, coupon) {'], [' ', 42, '  const sum = items.reduce((all, item) => all + item.price, 0)'], ['-', 43, '  return (sum - coupon) * TAX'], ['+', 43, '  const taxed = sum * TAX'],
                 ['+', 44, '  // the coupon comes off last'], ['+', 45, '  return Math.max(0, taxed - coupon)'], [' ', 46, '}']]},
                {'file': 'test/basket.test.js', 'new': True, 'more': False, 'lines': [['+', 1, "import {total} from '../src/basket.js'"], ['+', 2, ''], ['+', 3, "test('a coupon comes off after the tax', () => {"], ['+', 4, '  expect(total([{price: 100}], 10)).toBe(109)'], ['+', 5, '})']]}]
-    return {'terminals': {'list': [one(1, 'shop', busy=True, task='Fix the total in the basket'), {**one(4, 'shop', state='shell'), 'tab': 'Website'}, {**one(5, 'shop', state='shell'), 'tab': 'Tests'}, one(2, 'notes', done='14:02', fresh=True, task='Search Telugu words', result='The search now finds Telugu words, too'),
+    tab = {'id': 'a', 'title': 'My shop', 'words': 'localhost:5173', 'sign': 'home', 'site': 'localhost', 'address': 'http://localhost:5173/', 'busy': False, 'back': True, 'on': False, 'dead': False, 'by': '1' * 12, 'name': 'shop'}
+    return {'browser': {'tabs': [tab, {**tab, 'id': 'b', 'title': 'Forms in HTML', 'by': '', 'name': '', 'site': 'example.com'}], 'here': 'a', 'whole': False, 'using': [{'id': '1' * 12, 'name': 'shop'}], 'asks': None},
+            'terminals': {'list': [one(1, 'shop', busy=True, task='Fix the total in the basket'), {**one(4, 'shop', state='shell'), 'tab': 'Website'}, {**one(5, 'shop', state='shell'), 'tab': 'Tests'}, one(2, 'notes', done='14:02', fresh=True, task='Search Telugu words', result='The search now finds Telugu words, too'),
             one(3, 'website', asks=True, small=True, task='Put the new timetable on the page'), one(6, 'recipes', task='Add a photo to every recipe')], 'usual': {'kind': 'app', 'dark': 66}, 'shells': [['powershell', 'Windows PowerShell'], ['cmd', 'Command Prompt'], ['bash', 'Git Bash']], 'walls': [], 'last': '1' * 12}, 'terminal_changes': {'files': changed, 'branch': 'main'}, 'terminal_folders': [['shop', 'C:\\projects\\shop', 'Today'], ['notes', 'C:\\projects\\notes', 'Yesterday'], ['blog', 'C:\\projects\\blog', 'Last week']],
             'terminal_read': {'at': 1, 'pieces': {'1': drawn(screen), '3': drawn(asks)}, 'gone': False, 'over': False}}
 

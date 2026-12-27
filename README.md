@@ -28,7 +28,7 @@ A ring of 168 glass blades moves with the real sound, and the sky has another co
 | **It answers** | **Claude needs a yes or no** |
 | ![A green sky with the answer in large words, and a Stop button](docs/images/speaking.jpg) | ![A golden sky, and the words Yes, or no?](docs/images/asking.jpg) |
 
-It has five places: **Now** (above), **Terminal**, **Today**, **People & memory** and **Settings**. The glass takes another shape in each, and every change works at once.
+It has six places: **Now** (above), **Terminal**, **Browser**, **Today**, **People & memory** and **Settings**. The glass takes another shape in each, and every change works at once.
 
 **Your terminals are in the app, too.** They are real ones (PowerShell, the Command Prompt, Git Bash, and those of Visual Studio): type `claude`, and Claude Code opens there with the sign-in that you have. Talk to it, see what changed in the project, and close the window: the work goes on.
 
@@ -37,6 +37,10 @@ It has five places: **Now** (above), **Terminal**, **Today**, **People & memory*
 | Two side by side, or beside one what changed in its project | A picture of your own behind each terminal |
 |---|---|
 | ![A terminal, and beside it the changed lines of two files in green and red](docs/images/changes.jpg) | ![The window for the background, with the ring, three pictures and a place for your own](docs/images/background.jpg) |
+
+**A browser is in the app, too.** Look something up, or see what your project shows, on its own page or beside the terminal. If you allow it, Claude tries out there what it built while you watch, and asks before each website that is not yours.
+
+![The browser beside a terminal: Claude tries out the sign-in of a small shop, with a violet edge around the page and a button Stop](docs/images/browser.jpg)
 
 | See what was finished, and add reminders | Whose voice counts, and what it knows about you |
 |---|---|
@@ -56,6 +60,7 @@ It has five places: **Now** (above), **Terminal**, **Today**, **People & memory*
   stop talking. After its answer it listens again for 12 seconds, so you need not say the name again.
 - **No name, if you like:** switch on a key of your choice on the Listening page, and press it instead. The name goes on working.
 - **Work in the app, if you like:** the Terminal page holds your terminals, as tabs for each project, and lists every Claude that needs you, has finished or works. Closing the window ends none of them; the × does.
+- **Browse in the app:** the Browser page, or Alt+B beside a terminal. Claude may use it only when you allow that, and never for passwords or payments.
 - **Go anywhere:** Ctrl+K in the app, then a few letters of a project, a page or a setting.
 - **Talk while Claude is working:** you need not wait. The assistant asks Claude to read your message at once, and says so when an answer takes long.
 - **"How far are you?"** is answered at once, and the work goes on. **"Tell the shop project to run the tests"** goes to the window of that project. **"Good morning"** sums up where you stopped.

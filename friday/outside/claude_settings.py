@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from friday.outside.state import HOME, ROOT, write_atomic
+from friday.outside.state import HOME, python, ROOT, write_atomic
 
 
 def _place():
@@ -21,6 +21,7 @@ def _place():
 SETTINGS = _place()
 PREVIOUS = HOME / 'previous-voice.json'
 SCRIPT = ROOT / 'friday' / 'hook.py'
+BROWSER = 'friday-browser'   # the name of the tools for the browser of the app, see web_tools.py
 COPIES = 20   # of the settings, beside the very first
 EVENTS = {   # event: (what hook.py is told, which kinds of the event)
     'UserPromptSubmit': ('prompt', None), 'Stop': ('stop', None), 'StopFailure': ('failed', None),
@@ -102,6 +103,20 @@ def program():
     """Claude Code itself, or None. Only from where its installers put it: in the PATH a project can have a program of that name, too."""
     places = (Path.home() / '.local' / 'bin' / 'claude.exe', Path(os.environ.get('APPDATA', '')) / 'npm' / 'claude.cmd', Path(os.environ.get('LOCALAPPDATA', '')) / 'Microsoft' / 'WinGet' / 'Links' / 'claude.exe')
     return next((place for place in places if place.is_absolute() and place.is_file()), None)
+
+
+def browser_tools(on):
+    """Tells Claude Code of the tools for the browser of the app, for all projects, or takes them out. Claude Code writes that down itself: its file changes all the time while it runs. Returns whether it did."""
+    claude = program()
+    if not claude:
+        return False
+    where = {**os.environ, 'CLAUDE_CONFIG_DIR': str(HOME)} if os.environ.get('FRIDAY_HOME') else None   # a copy for trying something out
+    ask = lambda *words: subprocess.run([claude, 'mcp', *words], capture_output=True, timeout=30, check=False, cwd=ROOT, env=where, stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW).returncode == 0
+    try:
+        gone = ask('remove', '--scope', 'user', BROWSER)   # also before adding: the assistant may have been moved
+        return ask('add', '--scope', 'user', BROWSER, '--', *python('web_tools')) if on else gone
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def sign_in():

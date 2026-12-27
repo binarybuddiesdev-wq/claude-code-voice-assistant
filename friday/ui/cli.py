@@ -268,7 +268,7 @@ def run(options):
     else:
         {'not': teaching.not_called, 'language': language, 'voice': set_voice, 'replies': lambda mode: choices.pick('speak_replies', mode, 'Speaks replies'), 'say': teaching.say, 'export': upkeep.export,
          'restore': terminal.restore_backup, 'silence': silence, 'follow-up': follow_up, 'quiet': quiet, 'sensitivity': partial(choices.pick, 'sensitivity'), 'material': choices.material, 'friend': teaching.friend, 'forget': teaching.forget,
-         'listen': teaching.listen, 'speed': speed, 'startup': on_or_off(upkeep.start_with_windows), 'private': on_or_off(choices.private), 'group': on_or_off(choices.group),
+         'listen': teaching.listen, 'speed': speed, 'startup': on_or_off(upkeep.start_with_windows), 'private': on_or_off(choices.private), 'group': on_or_off(choices.group), 'browser-claude': on_or_off(choices.browser_claude),
          **{setting.replace('_', '-'): partial(choices.pick, setting) for setting in choices.LOOKS},
-         **{setting.replace('_', '-'): on_or_off(partial(choices.switch, setting)) for setting in choices.SWITCHES if setting not in ('startup', 'private', 'group')}
+         **{setting.replace('_', '-'): on_or_off(partial(choices.switch, setting)) for setting in choices.SWITCHES if setting not in ('startup', 'private', 'group', 'browser_claude')}
          }[options.command](next(value for key, value in vars(options).items() if key != 'command'))

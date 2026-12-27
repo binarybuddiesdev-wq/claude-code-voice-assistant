@@ -39,7 +39,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 
 - **Widget (off unless you switch it on: `friday widget on`):** a small window in the corner that shows what the assistant is doing. Drag it anywhere. Its microphone button switches the
   microphone off and on; while the assistant speaks there is a stop button. Click its picture to open the large window.
-- **Its five places:** *Now* says what is going on, with the answer in large words while it is spoken, and lists your Claudes: which one needs you, which has finished, which works. *Terminal* holds your terminals, see [below](#terminals-in-the-app). *Today* has finished work (click a line to open its project), and reminders. *People & memory* has the voices it knows and, beside them, what it remembers. *Settings* has Listening (with its names), Speaking, Safety (what a yes may do, and privacy) and App. **Help** is behind the **?** at the top right, with a check of everything, the keys and the history.
+- **Its six places:** *Now* says what is going on, with the answer in large words while it is spoken, and lists your Claudes: which one needs you, which has finished, which works. *Terminal* holds your terminals, see [below](#terminals-in-the-app), and *Browser* shows websites, see [there](#the-browser-in-the-app). *Today* has finished work (click a line to open its project), and reminders. *People & memory* has the voices it knows and, beside them, what it remembers. *Settings* has Listening (with its names), Speaking, Safety (what a yes may do, and privacy) and App. **Help** is behind the **?** at the top right, with a check of everything, the keys and the history.
 - **Was that you?** When it almost heard its name, or did not send a message because it was not certain of the voice, a yellow number stands beside *Today* for ten minutes. **Me** teaches it how you sounded; **Not me** only takes the line away and teaches nothing.
 - **Go anywhere:** Ctrl+K, or the glass at the top right. Type a few letters of a project, a page or a setting, then Enter.
 - **More to read:** the **?** beside a setting explains it. What you rarely need stands under **More** at the end of a page.
@@ -69,9 +69,25 @@ The Terminal page. **New terminal** asks for the folder: one of your projects, o
 - **Terminal settings** (beside it, or Ctrl+,): *Look* has text size, font, space between lines (usually as in Windows) and cursor; *Behaviour* what a new terminal starts and where, copy what you select, ask before ending one that works, and let the ring rest while you type.
 - **Paste** (Ctrl+V, or a right click): several lines are written and nothing runs before you press Enter. The Command Prompt and programs that cannot do that would run each line, so you have to paste them twice.
 - **Pull a file** onto a terminal, and its name with the folder is written there.
-- **Addresses** open in your browser with a click. When a program shows other words for an address, you see first where it leads.
-- **Keys** (all of them stand on the Help page, too): Alt+N new, Alt+T a new tab in this project, Ctrl+Shift+1 to 5 a new tab with another shell, Alt+1 to 9 the projects in the list, Ctrl+K go anywhere, Alt+S two side by side, Alt+C what changed, Ctrl+F search, F2 another name, F11 full screen, Ctrl+Plus and Ctrl+Minus the text size, Shift+Enter a new line. Ctrl+C copies when something is selected, otherwise it stops the program, as always. Hold Alt to see the numbers.
+- **Addresses** open in the browser beside the terminal with a click. When a program shows other words for an address, you see first where it leads.
+- **Keys** (all of them stand on the Help page, too): Alt+N new, Alt+T a new tab in this project, Ctrl+Shift+1 to 5 a new tab with another shell, Alt+1 to 9 the projects in the list, Ctrl+K go anywhere, Alt+S two side by side, Alt+C what changed, Alt+B the browser beside it, Ctrl+F search, F2 another name, F11 full screen, Ctrl+Plus and Ctrl+Minus the text size, Shift+Enter a new line. Ctrl+C copies when something is selected, otherwise it stops the program, as always. Hold Alt to see the numbers.
 - Up to 30 at a time. Pictures and terminals are not in a backup.
+
+## The browser in the app
+
+Look something up, or see what your project shows, without leaving the app. It is Edge's engine, so websites look and work as you know them.
+
+- **Two places, one browser.** The **Browser** page has all of the window. The globe above a terminal, or Alt+B, puts the same pages beside it; the project list folds away meanwhile. The four corners make it large again, the × closes only that side. In a small window it always opens large.
+- **Type an address or words** in the box at the top (Ctrl+L). Words are looked up with Google; Settings, App has Bing and DuckDuckGo.
+- **A new page** (**+** or Ctrl+T) shows what runs in your terminals, such as `localhost:5173`, and your last pages. Ctrl+W closes a page, Ctrl+Tab goes to the next one, F5 loads it again.
+- **The three dots:** find words on the page (Ctrl+F), open the page in your own browser (for websites where you are signed in there), downloads, stay signed in, and clear what websites saved. Without "Keep me signed in" everything is forgotten when you close the app.
+- **A website gets no microphone and no camera here.** For a video call use your own browser.
+
+**Let Claude use it:** press **Allow it** on a new page, or switch it on under the three dots or on the Safety page. Then say, for example, "open the page and try the sign-in". Claude Code that runs already has to be started anew once. It works only in the terminals of the app.
+
+- **You see what it does:** its page stands beside the terminal with a violet edge, and an arrow shows where it clicks. **Stop** ends it at once. Claude Code itself may ask you, too, the first time it uses one of these tools.
+- **Your own pages** (`localhost`) open at once. For each other website you are asked: **Allow** is for this project until the app is closed, **Always** for every project, **No** also when you do not answer within five minutes. The Safety page lists the websites that it may always open; **Ask again** takes one out.
+- **Passwords, codes and payments** are for you. Claude stops there and asks you to fill them in. It has a tab and cookies of its own, so it does not have your sign-ins.
 
 ## Turning it off
 
@@ -164,6 +180,9 @@ In any new terminal, or ask Claude to do it for you.
 | `friday group on` / `off` | Several people talk to it together, and Claude is told who said what (downloads 290 MB once, for the words of each) |
 | `friday language telugu` | Also english, hindi, tamil, kannada |
 | `friday voice ava` / `friday speed slower` | Another voice, another speed. The English voices `luna` and `leo` laugh and sigh, and speak on this computer (downloads 123 MB once) |
+| `friday browser-claude on` / `off` | Whether Claude Code may use the browser of the app. It asks you before each website that is not on this computer |
+| `friday browser-search google` | With whom the browser of the app looks for words: `google`, `bing` or `duckduckgo` |
+| `friday browser-keep on` / `off` | Whether websites in the browser of the app know you again after it was closed |
 | `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
 | `friday local-voice on` / `off` | Speak only with a voice on this computer (luna or leo in English once you have chosen one of them, otherwise a plainer one); nothing the assistant says goes online. Only Telugu, English and Hindi: in Tamil and Kannada the assistant then stays silent, with two low tones |
 | `friday movement calm` / `text-size large` / `corner left` | How the window and the widget look. The three looks of before (`friday material`) are gone: the colour now shows what the assistant does |

@@ -22,9 +22,11 @@ SWITCHES = {
     'update_check': 'look once a day whether there is a newer version',
     'private': 'turn speech into text on this computer',
     'group': 'several people talk to me together',
+    'browser_keep': 'websites in the browser of the app know you again after it was closed',
+    'browser_claude': 'Claude Code may use the browser of the app',
 }
 TERMINAL = tuple(setting for setting in settings.DEFAULTS if setting.startswith('terminal_'))   # `friday terminal`, and the settings on that page
-JUST_SWITCHED = {*SWITCHES, *(setting for setting in TERMINAL if isinstance(settings.DEFAULTS[setting], bool)), 'by_key', 'quiet'} - {'startup', 'private', 'group'}   # nothing else has to happen with them
+JUST_SWITCHED = {*SWITCHES, *(setting for setting in TERMINAL if isinstance(settings.DEFAULTS[setting], bool)), 'by_key', 'quiet'} - {'startup', 'private', 'group', 'browser_claude'}   # nothing else has to happen with them
 
 
 def switch(setting, on):
@@ -56,6 +58,21 @@ def listen_to(who):
 
 def start_with_windows(on):
     startup.enable() if on else startup.disable()
+
+
+def browser_claude(on):
+    """Off counts at once, also when Claude Code cannot be told: the app then answers none of its tools."""
+    if not on:
+        switch('browser_claude', False)
+    if not claude_settings.browser_tools(on) and on:
+        raise Refused('Claude Code could not be told about the browser. Is it installed?')
+    if on:
+        switch('browser_claude', True)
+
+
+def forget_site(site):
+    """Claude has to ask for this website again."""
+    state.save_config(browser_sites=[one for one in state.load_config()['browser_sites'] if one != site])
 
 
 def number(setting, value):
@@ -91,6 +108,8 @@ def change(setting, value):
     if isinstance(value, bool):
         if setting == 'startup':
             start_with_windows(value)
+        elif setting == 'browser_claude':
+            browser_claude(value)
         elif setting in JUST_SWITCHED:
             switch(setting, value)
         else:

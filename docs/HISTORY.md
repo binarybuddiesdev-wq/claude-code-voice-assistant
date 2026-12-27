@@ -126,6 +126,10 @@
     when your message follows within ten seconds. *Learning the wrong thing:* what comes close on the way to waking up is the same call without its end, and looking for the name in your message left traces of that message. *Losing what is known:* "cannot be read just now" was taken for "nothing there yet", and two lessons
     at the same moment wrote over each other. Looked at and left as it is: another voice inside your message. The check that it is one person already refuses most of these, and leaving out the parts in a clearly different voice changed nothing (6 speakers, 2 to 9 seconds in 12).
 
+45. **A browser in the app.** For trying out what Claude built, one had to leave the app, and Claude could not see the page at all. Looked at: driving the user's own Chrome (it holds all sign-ins, and stands outside of the app), a browser of its own to download (some 150 MB, and to be kept up to date by us), and showing websites inside the app's page (many refuse that, and that page may never get to the internet). Taken: Edge's engine, which Windows has and renews, as a second view in the window.
+    The one hard part was the internet: the app's page must have none, the websites need it. A switch for only one of the two views did not work, so it is set for all and lifted for the moment in which the second engine begins; both command lines were read to see it. Claude gets no login, asks for each new website, and a mistake means no.
+    The review before the first commit found, among others: an error while it was decided whether Claude may go somewhere would have let it go; "clear" missed the user's sign-ins when only Claude's page was open; a link in a terminal that is no address became a search and so went to Google.
+
 ## Tried and dropped
 
 | Idea | Why it was dropped |
@@ -152,6 +156,7 @@
 - A very similar voice, or a good recording of yours, can pass the voice check. It is a convenience, not a lock.
 - With several tabs or panes in one window, the assistant cannot tell which one is in front. In the terminals of the app it can.
 - A terminal of the app ends when you sign out of Windows, and what stood on its screen is not kept.
+- In the browser of the app Claude reads only the page itself, not what is shown inside it from elsewhere (frames), and it has one tab. The words for paying that it does not press are English.
 - The app sees that Claude Code works or asks by its title and its marks. A large change there can need a change here.
 - Whether a message is for the project is a judgement, so now and then one goes to the wrong place. Each doubtful message uses a little of your Claude plan and about 1.5 seconds.
 - The memory finds other words for the same thing only in talks for which Claude noted some, so not in typed ones.

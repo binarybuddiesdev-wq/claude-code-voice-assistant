@@ -116,7 +116,7 @@ friday restore "D:\friday-....backup"    # on the new one, then: friday on
 ```
 
 The file is locked. Without the password nobody can open it, not even you. Restoring first copies what was there to `before-restore` in the assistant's own folder, and names
-taught on the new computer stay in the list. Not in the file: the Sarvam key (enter it again), the log, the terminals of the app and their background pictures, reminders, the notes of what was finished, and files that are damaged; `friday backup` names those.
+taught on the new computer stay in the list. Not in the file: the Sarvam key (enter it again), the log, the terminals of the app and their background pictures, what websites saved in its browser, reminders, the notes of what was finished, and files that are damaged; `friday backup` names those.
 Even locked, do not put the file in Git or a chat.
 
 ## Update
@@ -133,7 +133,7 @@ friday on
 ```
 
 **You moved the folder?** Double-click `install.cmd` in the new place, because the
-connection, the Start menu entry and the start with Windows point to the old one.
+connection, the Start menu entry and the start with Windows point to the old one. If Claude may use the browser of the app, switch that off and on again (Safety page), for the same reason.
 
 **Go back to a version that worked:** `git tag -n` lists the saved ones. Then `friday off`, `git switch --detach v0.9-beta`, `friday on`.
 `git switch main` returns to the newest.
