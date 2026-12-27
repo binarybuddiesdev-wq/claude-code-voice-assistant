@@ -105,7 +105,7 @@ WRITTEN_IN = {'textbox', 'searchbox', 'combobox', 'spinbutton'}
 HIDDEN = 'filled in by the user'   # in place of a password, a code or the number of a card
 ACTIVE = {'button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'slider', 'spinbutton', 'listbox', 'treeitem'}
 _SAYS_NOTHING = {'generic', 'none', 'presentation', 'InlineTextBox', 'LineBreak', 'RootWebArea', 'ListMarker', 'paragraph', 'Section'}
-_SECRET_FIELD = re.compile(r'(?i)pass ?(word|wd|code|phrase)|one.?time.?(code|password)|\bcc[ -](number|csc|exp|name|type|given|family)|\bcard ?(number|holder|no)\b|\bcv[vc]\d?\b|\biban\b|security ?code|\b(otp|pin|csc)\b')
+_SECRET_FIELD = re.compile(r'(?i)pass ?(word|wd|code|phrase)|one.?time.?(code|password)|\bcc[ _-]|card[ _-]?(number|holder)|\bcard ?no\b|cvv|cvc|iban|security[ _-]?code|\b(otp|pin|csc)\b')   # only the short ones need to stand alone: cardcvv, ibannumber
 _TEXT_FIELDS = {'text', 'search', 'email', 'url', 'tel', 'number', 'date', 'time', 'month', 'week', 'datetime-local', ''}
 
 

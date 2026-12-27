@@ -132,7 +132,7 @@ with at least five other ways to the same end; only the old example failing now 
 - **What is learned:** a friend who sounds like you, while only you may talk; somebody who becomes a friend after they were learned; the file in use, damaged, or written twice in the same moment.
 - **Leaks:** put a word such as `SECRETWORD` into every input, and as the name of a friend, then look for it in `friday.log`, printed text, what goes to a voice service, and every file of `FRIDAY_HOME` where it does not belong.
 
-A rule in `permission.py` or `private.py` is tried from both sides: ten things that must be refused, ten harmless ones that must pass. After rewriting one without wanting to change it, send some ten thousand questions through the old and
+A rule in `permission.py`, `private.py` or `browsing.py` is tried from both sides: ten things that must be refused, ten harmless ones that must pass. After rewriting one without wanting to change it, send some ten thousand questions through the old and
 the new program: not one answer may differ.
 
 ## 5. What counts as a finding

@@ -75,6 +75,11 @@ class Disguises(unittest.TestCase):
         came_through = [(guard, name, text) for guard, check in GUARDS.items() for name, disguise in DISGUISES.items() for text in ALLOWS if check(disguise(text))]
         self.assertEqual(came_through, [])
 
+    def test_a_field_is_known_by_a_name_without_gaps(self):
+        for name in ('creditcardnumber', 'cardholdername', 'cardcvv', 'cvvcode', 'cvc2', 'ibannumber', 'cc_num', 'cc-additional-name', 'ccNumber', 'my_cc_exp', 'userpassword', 'loginpasswd', 'cardsecuritycode', 'x_otp', 'pin'):
+            for where in ('name', 'id', 'autocomplete', 'placeholder', 'aria-label'):
+                self.assertTrue(browsing.is_secret('input', {'type': 'text', where: name}), (where, name))
+
     def test_a_website_cannot_disguise_a_field_or_a_button(self):
         self.maxDiff = None
         for guard, (refused, bad, good) in ON_PAGES.items():
