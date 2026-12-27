@@ -67,10 +67,11 @@ def say(said, reply, who='me', window='one', delay=0.0, looked=''):
     if who is not None:
         state.write_atomic(state.VOICE_TURN, who)
     out = io.StringIO()
-    with mock.patch.object(small_claude, 'ask', ask), mock.patch('subprocess.Popen', start), contextlib.redirect_stdout(out):
-        prompts.on_prompt({'prompt': said, 'session_id': window, 'cwd': 'C:/x/shop'})
-    for one in running:
-        one.join(10)
+    with mock.patch.object(small_claude, 'ask', ask), mock.patch('subprocess.Popen', start):
+        with contextlib.redirect_stdout(out):
+            prompts.on_prompt({'prompt': said, 'session_id': window, 'cwd': 'C:/x/shop'})
+        for one in running:   # it goes on after the hook has answered, and must not find the real Claude then
+            one.join(10)
     say.asked = asked
     return out.getvalue()
 

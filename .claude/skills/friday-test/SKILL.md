@@ -51,6 +51,8 @@ as we think. It does not show that a key arrives, that a sound is heard, or what
 7. Put back what you changed: `addCleanup`. Deleting a file is a change, too: `forget` in `tests/test_faults.py` puts back what was there. GitHub has fewer processors, so other tests run together there: `tools\run_tests.py --groups 4` tries that here, before a push that adds or moves tests. A test that starts the hook leaves files in `busy`, `turns` and `talks`, and another class then sees Claude at work. A temporary folder that stands for a project gets its real name, `Path(tempfile.mkdtemp()).resolve()`: on GitHub it is a short one (`RUNNER~1`), and the assistant refuses those. `tools\run_tests.py` gives the tests such a name here, too, but `python -m unittest` alone does not.
    A window that a test opens comes from `text_window` in `tests/test_friday.py`, which waits until it is ready, never for a fixed second, and `patient` gives the program's own short limits more time: GitHub's computers are several times slower.
    A test red only there: make it fail here with the same message first, by a tighter limit or in its short folder, and measure each step. A repair of a guessed cause cost one more red run.
+   A stand-in stays until everything that uses it has ended, threads as well: `join` inside the `with`. Else the slow half finds the real thing, and only on a slow computer.
+   Something red now and then: run all of it on two processor cores (`SetProcessAffinityMask`, then `tools\run_tests.py --groups 4`, a minute and a half). It showed in one go what had cost a push each.
 8. Proof that a test guards something: break the program in a copy, and see the test fail.
 
 ## When only the form changes
