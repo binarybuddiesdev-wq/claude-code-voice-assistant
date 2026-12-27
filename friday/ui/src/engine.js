@@ -2,10 +2,10 @@
 // It knows nothing of the page. The page tells it a state, a place, how loud it is, and when to draw.
 import * as T from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {Pass, FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // For each state the top of the sky and its horizon, two lamps, the glow, and how fast the rings turn
@@ -40,8 +40,52 @@ const DUST_POINT = `attribute vec4 s;uniform float t,e,px,f;varying float v;
 vec3 n(vec3 p){return vec3(sin(p.y*1.7+t*.31)+cos(p.z*2.3-t*.23),sin(p.z*1.9-t*.27)+cos(p.x*2.1+t*.19),sin(p.x*1.6+t*.21)+cos(p.y*2.7-t*.33));}
 void main(){float a=s.x*6.2832+t*(.05+.16*s.z),r=mix(1.1,4.8,pow(s.y,1.7));vec3 p=vec3(cos(a)*r,sin(a)*r,(s.w-.5)*(1.+r*.8));p+=n(p*.8)*.3*(1.+e*1.6);p+=n(p*2.1+4.)*.09;p*=1.+(1.-f)*1.4;
 vec4 q=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;v=(.25+.75*s.z)*(.35+e*.9)*smoothstep(5.4,1.6,r);gl_PointSize=px*(8.+26.*pow(s.w,6.))/-q.z;}`;
-const LENS = `uniform sampler2D tDiffuse;uniform float k,t;varying vec2 u;
-void main(){vec2 d=u-.5;float r=dot(d,d);vec2 o=d*r*(.012+k*.04);vec3 c=vec3(texture2D(tDiffuse,u-o).r,texture2D(tDiffuse,u).g,texture2D(tDiffuse,u+o).b);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+mod(t*60.,64.)*5.588,vec2(.06711056,.00583715))));c+=(n-.5)*.022;c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.16);c*=1.-r*.5;gl_FragColor=vec4(c,1.);}`;
+const PANES = 12;   // as many pieces of frosted glass can lie over the picture
+const LENS = `uniform sampler2D tDiffuse,soft;uniform float k,t;uniform vec2 size;uniform vec4 panes[${PANES}],looks[${PANES}];varying vec2 u;
+void main(){vec2 d=u-.5;float r=dot(d,d);vec2 o=d*r*(.012+k*.04);vec3 c=vec3(texture2D(tDiffuse,u-o).r,texture2D(tDiffuse,u).g,texture2D(tDiffuse,u+o).b);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+mod(t*60.,64.)*5.588,vec2(.06711056,.00583715))));c+=(n-.5)*.022;c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.16);
+vec2 at=vec2(u.x,1.-u.y)*size;for(int i=0;i<${PANES};i++){vec4 b=panes[i],l=looks[i];if(l.w<=0.)continue;vec2 q=abs(at-b.xy-b.zw*.5)-b.zw*.5+l.x;float far=length(max(q,0.))+min(max(q.x,q.y),0.)-l.x;if(far<.5){vec3 f=texture2D(soft,u).rgb;f=mix(vec3(dot(f,vec3(.2126,.7152,.0722))),f,1.16*l.y)*l.z+(n-.5)*.008;c=mix(c,f,l.w*clamp(.5-far,0.,1.));}}
+c*=1.-r*.5;gl_FragColor=vec4(c,1.);}`;
+// The blur of the frosted glass, in an eighth of the size. The page's own (backdrop-filter) looks the same, but for one small button the browser copies the whole window for each picture: over 100 MB.
+const FLAT = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', EIGHTH = 8, SOFT = 26;
+const FEWER = 'uniform sampler2D from;uniform vec2 step;varying vec2 u;void main(){vec3 c=vec3(0.);for(int x=0;x<4;x++)for(int y=0;y<4;y++)c+=texture2D(from,u+(vec2(x,y)*2.-3.)*step).rgb;gl_FragColor=vec4(c/16.,1.);}';
+const BLUR = 'uniform sampler2D from;uniform vec2 step;uniform float wide;varying vec2 u;void main(){vec3 c=vec3(0.);float all=0.;for(int i=-12;i<=12;i++){float w=exp(-float(i*i)/(2.*wide*wide));c+=texture2D(from,clamp(u+float(i)*step,0.,1.)).rgb*w;all+=w;}gl_FragColor=vec4(c/all,1.);}';
+
+/** Draws the scene with smooth edges. That needs room for each point four times, over 100 MB for a large window, so it is done in strips, one after the other in the same small room. The picture is the same to the last point. */
+const STRIPS = 4;
+class Smooth extends Pass {
+  constructor(scene, camera) {
+    super(); this.needsSwap = false; Object.assign(this, {scene, camera});
+    this.strip = new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: 4, minFilter: T.NearestFilter, magFilter: T.NearestFilter});
+    this.quad = new FullScreenQuad(new T.ShaderMaterial({uniforms: {from: {value: this.strip.texture}}, vertexShader: FLAT, fragmentShader: 'uniform sampler2D from;varying vec2 u;void main(){gl_FragColor=texture2D(from,u);}', depthTest: false, depthWrite: false}));
+  }
+  setSize(wide, high) { this.wide = Math.floor(wide); this.high = Math.floor(high); this.strip.setSize(Math.ceil(this.wide / STRIPS), this.high); }
+  render(renderer, _, whole) {
+    const {strip, wide, high} = this, each = strip.width, own = renderer.autoClear;
+    for (let left = 0; left < wide; left += each) {
+      strip.viewport.set(-left, 0, wide, high); renderer.autoClear = true; renderer.setRenderTarget(strip); renderer.render(this.scene, this.camera);
+      whole.viewport.set(left, 0, each, high); renderer.autoClear = false; renderer.setRenderTarget(whole); this.quad.render(renderer);
+    }
+    whole.viewport.set(0, 0, wide, high); renderer.autoClear = own;
+  }
+}
+
+/** Makes the soft picture out of the finished one, and leaves the finished one as it is. Without frosted glass it does nothing. */
+class Frost extends Pass {
+  constructor() {
+    super(); this.needsSwap = false;
+    const paint = fragmentShader => new T.ShaderMaterial({uniforms: {from: {value: null}, step: {value: new T.Vector2}, wide: {value: 1}}, vertexShader: FLAT, fragmentShader, depthTest: false, depthWrite: false});
+    [this.one, this.two] = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, depthBuffer: false}));
+    this.fewer = paint(FEWER); this.blur = paint(BLUR); this.quad = new FullScreenQuad(this.fewer);
+  }
+  setSize(wide, high) { this.wide = wide; this.high = high; for (const one of [this.one, this.two]) one.setSize(Math.max(1, Math.round(wide / EIGHTH)), Math.max(1, Math.round(high / EIGHTH))); }
+  pass(renderer, material, from, to, x, y) { material.uniforms.from.value = from.texture; material.uniforms.step.value.set(x, y); this.quad.material = material; renderer.setRenderTarget(to); this.quad.render(renderer); }
+  render(renderer, _, finished) {
+    const {one, two} = this;
+    this.blur.uniforms.wide.value = Math.max(.5, this.sigma / EIGHTH);
+    this.pass(renderer, this.fewer, finished, one, 1 / this.wide, 1 / this.high);
+    this.pass(renderer, this.blur, one, two, 1 / one.width, 0); this.pass(renderer, this.blur, two, one, 0, 1 / one.height);
+  }
+}
 
 function blade() {   // twisted like that of a turbine
   const outline = new T.Shape, w = .3, h = .03;
@@ -91,11 +135,11 @@ const slot = () => ({at: vector(), up: vector(), face: vector(), long: 1, wide: 
 
 class Engine {
   constructor(canvas, {count = 168, dust = 6000, small = false, sharpest = 1.6} = {}) {
-    Object.assign(this, {count, small, sharpest, state: 'off', place: 'now', before: 'now', flip: 1, born: 0, time: 0, level: 0, energy: 0, soft: 0, since: 0, turned: [0, 0], heard: new Float32Array(PAST), head: 0, rest: 0, calm: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, lit: .12, still: 0, typing: false, stands: null, wanted: null, moved: 0, onDrawn: null});
+    Object.assign(this, {count, small, sharpest, state: 'off', place: 'now', before: 'now', flip: 1, born: 0, time: 0, level: 0, energy: 0, soft: 0, since: 0, turned: [0, 0], heard: new Float32Array(PAST), head: 0, rest: 0, calm: false, covered: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, lit: .12, still: 0, typing: false, stands: null, wanted: null, moved: 0, onDrawn: null});
     this.lean = vector(); this.leaning = vector();
     const [air, lamps, glow] = STATES.off;
     this.mix = {a: color(air[0]), b: color(air[1]), l1: color(lamps[0]), l2: color(lamps[1]), g: color(glow)};
-    this.renderer = new T.WebGLRenderer({canvas, antialias: false, powerPreference: small ? 'low-power' : 'high-performance'});
+    this.renderer = new T.WebGLRenderer({canvas, antialias: false, depth: false, stencil: false, powerPreference: small ? 'low-power' : 'high-performance'});
     this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
     this.scene = new T.Scene; this.camera = new T.PerspectiveCamera(30, 1, .1, 80);
     this.eye = (this.small ? EYES.small : EYES.now)[0].clone(); this.aim = (this.small ? EYES.small : EYES.now)[1].clone();
@@ -120,10 +164,12 @@ class Engine {
     this.rig = new T.Group; this.rig.add(this.blades, this.cores, this.dust); this.scene.add(this.rig);
   }
   lenses() {
-    this.picture = new EffectComposer(this.renderer, new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: 4}));
-    this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), .3, .7, .95);
-    this.lens = new ShaderPass({uniforms: {tDiffuse: {value: null}, k: {value: 0}, t: {value: 0}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: LENS});
-    for (const pass of [new RenderPass(this.scene, this.camera), this.bloom, new OutputPass, this.lens]) this.picture.addPass(pass);
+    this.picture = new EffectComposer(this.renderer, new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, depthBuffer: false}));
+    this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), .3, .7, .95); this.frost = new Frost;
+    const empty = () => Array.from({length: PANES}, () => new T.Vector4);
+    this.lens = new ShaderPass(new T.ShaderMaterial({uniforms: {tDiffuse: {value: null}, soft: {value: this.frost.one.texture}, k: {value: 0}, t: {value: 0}, size: {value: new T.Vector2(1, 1)}, panes: {value: empty()}, looks: {value: empty()}}, vertexShader: FLAT, fragmentShader: LENS}));
+    for (const pass of [new Smooth(this.scene, this.camera), this.bloom, new OutputPass, this.frost, this.lens]) this.picture.addPass(pass);
+    this.frosted([]);
   }
 
   // What the page tells it
@@ -137,12 +183,26 @@ class Engine {
   stand(at) { if (at && this.wanted?.every((one, i) => Math.abs(one - at[i]) < 1) || !at && !this.wanted) return; this.wanted = at; this.rest = 0; }
   /** You are typing: less movement, and less work for the battery. */
   hush(on) { this.typing = on; }
-  look(x, y) { this.leaning.set(x, y, 0); this.rest = 0; }
+  /** The pieces of frosted glass that lie over the picture: [left, top, width, height, how round, colour, brightness, how much of it is seen], in the measure of the page. */
+  frosted(all) {
+    const key = all.join(), {panes, looks} = this.lens.uniforms;
+    if (key == this.panes) return;
+    this.panes = key; this.rest = 0; this.frost.enabled = all.length > 0;
+    for (let i = 0; i < PANES; i++) { const [x, y, w, h, ...look] = all[i] ?? [0, 0, 0, 0, 0, 1, 1, 0]; panes.value[i].set(x, y, w, h); looks.value[i].set(...look); }
+  }
+  /** Gives the memory of its pictures back while nothing moves. What is on the screen stays there, and the next picture takes it again. */
+  release() { if (this.wide && !this.released) { this.released = true; this.room(1, 1, 1); } }
+  room(wide, high, ratio) { this.picture.setPixelRatio(ratio); this.picture.setSize(wide, high); this.bloom.setSize(wide * ratio / 2, high * ratio / 2); }
+  look(x, y) { if (this.covered) return; this.leaning.set(x, y, 0); this.rest = 0; }
+  /** For a computer with little memory: as many points as the page has, not more. The ring, its glass and its movement stay the same. */
+  spare() { this.sharpest = 1; this.shape = -1; this.rest = 0; }
+  /** Something lies over the ring, or it is seen again. */
+  cover(on) { if (on != this.covered) { this.covered = on; this.rest = 0; } }
   size(wide, high) {
     if (wide == this.wide && high == this.high && this.shape == this.slower) return;
     [this.wide, this.high, this.shape, this.rest] = [wide, high, this.slower, 0];
     const ratio = Math.min(devicePixelRatio || 1, this.sharpest) * [1, .8, .64, .5][this.slower];
-    this.renderer.setPixelRatio(ratio); this.renderer.setSize(wide, high, false); this.picture.setPixelRatio(ratio); this.picture.setSize(wide, high); this.bloom.setSize(wide * ratio / 2, high * ratio / 2);
+    this.renderer.setPixelRatio(ratio); this.renderer.setSize(wide, high, false); this.ratio = ratio; this.released = false; this.room(wide, high, ratio); this.frost.sigma = SOFT * ratio; this.lens.uniforms.size.value.set(wide, high);
     this.bloom.enabled = this.slower < 3; this.points.setDrawRange(0, this.slower < 3 ? Infinity : 2500);
     this.camera.aspect = wide / high; this.camera.fov = this.small ? 28 : wide < high ? 44 : 30; this.camera.updateProjectionMatrix();
     this.dust.material.uniforms.px.value = ratio * high / 760;
@@ -155,6 +215,7 @@ class Engine {
   }
   /** Is something going on that you should see smoothly, or can it draw less often, or not at all? */
   get pace() {
+    if (this.covered) return this.rest > 1.5 ? 0 : 60;   // a website lies over the ring
     if (this.flip < 1 || this.born < 1 || this.since < 3 || this.level > .02 || ['listening', 'speaking'].includes(this.state)) return 60;
     if (RESTING.includes(this.state) || this.calm) return this.rest > 1.5 ? 0 : 60;
     if (this.still > .6) return 20;
@@ -207,6 +268,7 @@ class Engine {
     camera.setViewOffset(wide, high, x - (x + (at[0] - x) * f) / size, y - (y + (at[1] - y) * f) / size, wide / size, high / size);
   }
   draw() {
+    if (this.released) { this.released = false; this.room(this.wide, this.high, this.ratio); }
     const dust = this.dust.material.uniforms, {camera, lean} = this;
     this.arrange();
     this.glass.uniforms.on.value = this.lit; this.air.t.value = dust.t.value = this.lens.uniforms.t.value = this.time; this.air.e.value = dust.e.value = this.energy;

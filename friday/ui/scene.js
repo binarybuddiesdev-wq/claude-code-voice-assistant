@@ -30,6 +30,7 @@ function colour() { const now = shining(); root.style.setProperty('--deep', MOOD
 const friday = {
   live(...news) { const before = mood; [mood, level, pitches] = [news[0], news[1] / 255, news[2].map(v => v / 255)]; if (before != mood) { colour(); page.mood(before); } },
   picture(p) { P = p; document.body.classList.toggle('calm', calm()); page.picture(); },
+  small(on) { page.small?.(on); },
   terminals(...news) { page.terminals?.(...news); },
   browser(news) { page.browser?.(news); }, browser_key(name) { page.key?.(name); }, browser_says(words) { page.says?.(words); },
   busy(b) { page.busy?.(b); },
@@ -38,6 +39,7 @@ const friday = {
 async function begin() {
   const start = await pywebview.api.start();
   await Promise.all([document.fonts.load('300 20px "Funnel Display"'), document.fonts.load('300 20px "Anek Telugu"', 'జ')]);
+  if (start.little_memory) engine?.spare();
   friday.picture(start.picture); colour(); friday.live(...start.live); friday.busy(start.busy);
   page.begin();
 }

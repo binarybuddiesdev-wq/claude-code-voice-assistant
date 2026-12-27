@@ -19,6 +19,16 @@ TYPING_KEYS = (*SENDING_KEYS, *WRITING_KEYS)
 NOT_TYPING = set()   # the key that makes the assistant listen, see talk_key.py: who presses it writes nothing
 
 
+class _Memory(ctypes.Structure):
+    _fields_ = [('size', wintypes.DWORD), ('load', wintypes.DWORD), *((name, ctypes.c_uint64) for name in ('all', 'free', 'all_pages', 'free_pages', 'all_virtual', 'free_virtual', 'more'))]
+
+
+def memory():
+    """(how much memory the computer has, how much of it is free) in gigabytes, or None when Windows does not say."""
+    found = _Memory(size=ctypes.sizeof(_Memory))
+    return (found.all / 2 ** 30, found.free / 2 ** 30) if kernel32.GlobalMemoryStatusEx(ctypes.byref(found)) else None
+
+
 class _Process(ctypes.Structure):
     _fields_ = [('size', wintypes.DWORD), ('usage', wintypes.DWORD), ('pid', wintypes.DWORD),
                 ('heap', ctypes.c_size_t), ('module', wintypes.DWORD), ('threads', wintypes.DWORD),

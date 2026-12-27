@@ -49,6 +49,10 @@ class Browser:
         except OSError as error:
             state.log(f'Claude Code cannot reach the browser: {type(error).__name__}')
 
+    def save_memory(self, own, on):
+        """`own`: what draws the page of the app itself."""
+        web.save_memory(self.form, [own, *(page.view for page in (self.pages.open if self.pages else []))], on)
+
     def end(self):
         """The window is closed, and all pages with it."""
         self.door.close()

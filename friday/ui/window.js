@@ -122,7 +122,25 @@ const say = words => { if (!words) return; const t = $('#toast'); t.textContent 
 
 // The engine
 const engine = start(), sky = {running: false};
-function wake() { if (engine && !sky.running && !document.hidden) { sky.running = true; requestAnimationFrame(loop); } }
+// Frosted glass is drawn by the engine, see Frost in src/engine.js: which parts of the page are made of it, how much colour and how much light comes through.
+const FROSTED = [['header nav, header > .ic', 1.3, 1], ['#acts .b:not(.key)', 1, .8], ['#flock', 1.25, 1], ['.glass:not(.app, .pic, .plain, .web)', 1, 1]];
+function frosted() {
+  const found = [];
+  for (const [which, colour, light] of FROSTED) for (const one of $$(which)) {
+    const r = one.getBoundingClientRect();
+    if (r.width < 2 || !one.checkVisibility({visibilityProperty: true})) continue;
+    let seen = 1;
+    for (let up = one; up != document.body; up = up.parentElement) seen *= getComputedStyle(up).opacity;
+    if (seen > .01) found.push([r.x, r.y, r.width, r.height].map(n => Math.round(n * 4) / 4).concat(parseFloat(getComputedStyle(one).borderTopLeftRadius) || 0, colour, light, Math.round(seen * 100) / 100));
+  }
+  engine.frosted(found);
+}
+setInterval(() => { if (engine && !sky.running && !unseen()) { const was = engine.panes; frosted(); if (engine.panes != was) wake(); } }, 120);   // a part of the page moved while the ring rests
+let away = false;   // the window is minimised
+const unseen = () => document.hidden || away;
+const RESTS = 6000;   // thousandths of a second without movement, then the engine gives its memory back
+function pause() { sky.running = false; clearTimeout(sky.later); sky.later = setTimeout(() => { if (!sky.running) engine.release(); }, unseen() ? 500 : RESTS); }
+function wake() { if (engine && !sky.running && !unseen()) { sky.running = true; requestAnimationFrame(loop); } }
 // A computer that is slow for a while gets a ring that rests, so that everything else stays quick. Later it is tried again, each time after a longer while.
 const TOO_SLOW = 45, LOOKS = 4000, PATIENCE = 3;   // thousandths of a second for one picture, how long one look takes, and how many slow looks follow one another
 const pressed = {last: 0, sum: 0, count: 0, slow: 0, minutes: 2};
@@ -138,7 +156,7 @@ function strain(ms) {
 }
 function rests(on) { strained = on; document.body.classList.toggle('calm', calm()); wake(); }
 // Where the ring stands beside the words of each place: across, down, and how high, of the window. In a narrow window it goes back to its usual place.
-const USUAL = [.64, .52, .79], STAND = {now: [.735, .54, .63], browser: [.5, .52, .6], today: [.83, .56, .71], people: [.755, .52, .7], settings: [.79, .52, .68], help: [.79, .52, .68]};
+const USUAL = [.64, .52, .79], STAND = {now: [.735, .54, .63], browser: [.755, .6, .56], today: [.83, .56, .71], people: [.755, .52, .7], settings: [.79, .52, .68], help: [.79, .52, .68]};
 function stands() {
   if (tab == 'terminal') return terms.ring();
   const wide = Math.min(1, Math.max(0, (innerWidth - 760) / 400)), [x, y, high] = USUAL.map((one, i) => (one + (STAND[placeOf(tab)][i] - one) * wide) * [innerWidth, innerHeight, innerHeight][i]);
@@ -150,14 +168,14 @@ function stands() {
 function loop(ms) {
   const sound = audible();
   strain(ms);
-  if (document.hidden) { sky.running = false; return; }
-  engine.calm = calm(); engine.level = sound ? Math.min(1, sound.reduce((sum, one) => sum + one, 0) / sound.length * 2.2) : loudness();
-  engine.show(sound ? 'speaking' : shining()); engine.go({help: 'settings', browser: 'terminal'}[tab] ?? placeOf(tab)); engine.stand(stands()); engine.size(innerWidth, innerHeight); terms.wave();
+  if (unseen()) return pause();
+  engine.cover(web.covers); engine.calm = calm(); engine.level = sound ? Math.min(1, sound.reduce((sum, one) => sum + one, 0) / sound.length * 2.2) : loudness();
+  engine.show(sound ? 'speaking' : shining()); engine.go({help: 'settings', browser: 'terminal'}[tab] ?? placeOf(tab)); engine.stand(stands()); engine.size(innerWidth, innerHeight); frosted(); terms.wave();
   sky.running = engine.frame(ms) || !!sound;
-  if (sky.running) requestAnimationFrame(loop);
+  if (sky.running) requestAnimationFrame(loop); else pause();
 }
 document.addEventListener('pointermove', e => { engine?.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); wake(); });
-document.addEventListener('visibilitychange', wake);
+document.addEventListener('visibilitychange', () => unseen() && engine ? pause() : wake());
 
 // Examples of the voices
 let audio, playing = null, sound, meter, bins, mark;
@@ -301,6 +319,7 @@ const page = {
   begin() { terms.begin(); draw(1); terms.load().then(terms.away); },
   mood(before) { said = ''; if (mood == 'speaking' && before != 'speaking') ask('said').then(words => { if (typeof words == 'string') { said = words; now(); terms.settled(); } }); draw(); },
   picture: () => draw(),
+  small: on => { away = on; if (engine) on ? pause() : wake(); },
   terminals: (...news) => terms.news(...news), browser: news => web.news(news), key: name => web.key(name), says: words => say(words),
   shines: () => tab == 'terminal' ? terms.shines() : mood,   // see scene.js
   coloured: now => ask('colour', now),

@@ -90,7 +90,7 @@ class App(desk.Work):
     def __init__(self):
         super().__init__()
         self.windows, self.asked, self.shown, self.full = {}, Asked(self), None, False
-        self.opening, self.told, self.looked_at = threading.Lock(), None, 0.0
+        self.opening, self.told, self.looked_at, self.small = threading.Lock(), None, 0.0, (None, False)
 
     def create(self, name):
         import webview
@@ -256,9 +256,11 @@ class App(desk.Work):
         elif wish == 'close':
             for window in list(self.windows.values()):
                 window.destroy()
+            return now[0]
         if time.monotonic() - self.looked_at > 0.5 or self.looks is None:
             self.looked_at = time.monotonic()
             self.follow_settings(now[0])
+            self.save_memory()
         return now[0]
 
     def step_aside(self):
@@ -271,6 +273,17 @@ class App(desk.Work):
             if widget.events.loaded.is_set() and self.told != (widget, seen):
                 self.told = widget, seen
                 widget.run_js(f'page.rest({json.dumps(not seen)})')
+
+    def save_memory(self):
+        """While the window is minimised, nothing is drawn and little is kept ready."""
+        window = self.windows.get('window')
+        if not window or not window.events.loaded.is_set():
+            return
+        small = window, bool(user32.IsIconic(wintypes.HWND(_handle(window))))
+        if small != self.small and (small[1] or self.small[0] is window):
+            self.tell('small', small[1])
+            self.asked._browser.save_memory(window.native.browser.webview, small[1])
+        self.small = small
 
     def follow_settings(self, mood):
         looks, changed, before = self.looked()

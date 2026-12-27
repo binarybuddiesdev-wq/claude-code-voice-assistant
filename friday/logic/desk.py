@@ -9,7 +9,7 @@ import time
 
 from friday.logic import choices, extras, history, missed, reminders, updating
 from friday.logic.channel import Refused
-from friday.outside import live, programs, state, talk_key
+from friday.outside import live, programs, state, talk_key, window
 from friday.outside.identity import app_name, icon, taskbar_id, tell_taskbar
 from friday.rules import settings
 from friday.rules.languages import about_voice, LANGUAGES
@@ -52,6 +52,15 @@ LEARNED = {   # see missed.that_was_me
 VOICE_LEARNED = {**LEARNED, 'learned': 'Thank you. I know that way of talking now. Say your message once more.', 'too_different': 'It was too different from your voice. Teach me your voice again on the People page.'}
 
 
+LITTLE, HARDLY_ANY = 8.5, 1.5   # gigabytes: a computer with 8 of them, and one that has only so much left just now
+
+
+def little_memory():
+    """Whether the window should draw its ring with fewer points. Nobody has to choose that."""
+    found = window.memory()
+    return bool(found) and (found[0] <= LITTLE or found[1] < HARDLY_ANY)
+
+
 # What the page may ask for
 
 class Asked:
@@ -61,7 +70,7 @@ class Asked:
         self._work = work
 
     def start(self):
-        return {'picture': picture(), 'live': self._work._live(), 'busy': self._work._busy}
+        return {'picture': picture(), 'live': self._work._live(), 'busy': self._work._busy, 'little_memory': little_memory()}
 
     def change(self, setting, value):
         """Changes one setting. Returns the words to show when that was not possible."""

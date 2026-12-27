@@ -17,7 +17,7 @@ header{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:10px
 header{text-shadow:0 0 14px var(--deep)}
 header b{font:500 1.3125rem 'Funnel Display','Anek Telugu',sans-serif;letter-spacing:-.02em}header b:lang(te){letter-spacing:0}header>span{color:var(--soft);font-size:.9375rem;margin-inline-start:10px}
 /* a bar of glass: the place you are in is a lit piece of it */
-header nav,header>.ic{background:var(--glass),color-mix(in srgb,var(--deep),transparent 45%);backdrop-filter:blur(26px) saturate(1.3);box-shadow:var(--edge),0 14px 40px -18px #000a}
+header nav,header>.ic{background:var(--glass),color-mix(in srgb,var(--deep),transparent 45%);box-shadow:var(--edge),0 14px 40px -18px #000a}
 header nav{display:flex;gap:2px;margin-inline-start:auto;padding:4px;border-radius:16px}
 nav button{position:relative;height:36px;padding:0 15px;border-radius:12px;color:var(--soft);font-size:.9688rem;white-space:nowrap;transition:color .25s,background .25s}nav button:hover{color:#fff;background:#ffffff17}
 header nav [aria-current]{background:#fff;color:var(--deep);font-weight:550;text-shadow:none;box-shadow:0 0 26px -6px var(--glow),0 4px 14px -4px #0008}
@@ -33,7 +33,7 @@ h1 span{display:inline-block;white-space:pre;animation:up .8s var(--ease) backwa
 .acts{display:flex;gap:10px;flex-wrap:wrap}#acts{margin-top:24px}
 .b{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:38px;padding:0 16px;border-radius:11px;background:var(--glass);box-shadow:var(--edge);font-weight:500;white-space:nowrap;transition:background .25s,scale .4s var(--ease)}.b:hover{background:var(--more)}.b:active{scale:.96}
 .b.key,.b.main{background:linear-gradient(#fff,#e6edfb);color:var(--deep);box-shadow:inset 0 1px 0 #fff,0 8px 30px -10px var(--glow)}.b.key:hover,.b.main:hover{background:#fff}.b.ico{padding:0;width:38px}.b.warn{color:var(--alert)}
-#acts .b{min-height:50px;padding:0 24px;border-radius:16px}#acts .b:not(.key){backdrop-filter:blur(18px) brightness(.8);text-shadow:0 0 12px var(--deep)}
+#acts .b{min-height:50px;padding:0 24px;border-radius:16px}#acts .b:not(.key){text-shadow:0 0 12px var(--deep)}
 /* the other places */
 #panel{position:absolute;z-index:2;inset:92px auto 0 24px;width:min(612px,calc(100vw - 48px));padding:0 16px 48px;overflow:auto;outline:0;mask:linear-gradient(transparent,#000 14px calc(100% - 60px),transparent)}[data-tab=home] #panel{display:none}
 #panel h1{font-size:clamp(3.25rem,5.4vw,4.75rem);line-height:1;margin:8px 0 20px;letter-spacing:-.045em}
@@ -58,7 +58,7 @@ select,input[type=text],input[type=password],input[type=time]{background:#000000
 .takes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.takes i{height:6px;border-radius:3px;background:var(--fill);transition:background .3s}.takes .done{background:#fff}.takes .live{background:#ffffff99}
 .load{height:6px;border-radius:3px;margin-top:14px;background:linear-gradient(90deg,#fff var(--p),var(--fill) var(--p))}
 /* what waits for a word of yours, the name in use, the keys */
-.ask_{margin:0 0 8px;padding:16px 18px 6px;border-radius:20px;background:var(--glass),color-mix(in srgb,var(--deep),transparent 55%);backdrop-filter:blur(26px);box-shadow:var(--edge),0 24px 60px -30px #000c}#panel .ask_ h2{display:flex;align-items:center;margin:0 0 2px}#panel .ask_ p{margin:0 0 10px}.ask_ .item{gap:10px}.ask_ .item>.w{font-weight:450;line-height:1.35}
+.ask_{margin:0 0 8px;padding:16px 18px 6px;border-radius:20px;background:var(--glass),color-mix(in srgb,var(--deep),transparent 55%);box-shadow:var(--edge),0 24px 60px -30px #000c}#panel .ask_ h2{display:flex;align-items:center;margin:0 0 2px}#panel .ask_ p{margin:0 0 10px}.ask_ .item{gap:10px}.ask_ .item>.w{font-weight:450;line-height:1.35}
 .name_ b{display:block;font:400 2.125rem/1.1 'Funnel Display','Anek Telugu',sans-serif;letter-spacing:-.03em;overflow-wrap:anywhere}.name_ b:lang(te){letter-spacing:0}.name_ .h{margin-top:4px}
 .saved_{margin:0 0 8px;padding:0 16px 16px;border-radius:16px;background:#0000002b}.saved_>.item:first-child{border:0}.saved_>.acts{margin-top:14px}.saved_ .box{margin:8px 0 0;padding:12px 0 0;background:none}
 .keys_{margin:0 0 12px}.keys_>div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 0;border-top:1px solid #ffffff17}.keys_ dd{display:flex;gap:5px}.keys_ kbd{min-width:28px;padding:4px 8px;border-radius:8px;background:var(--glass);box-shadow:var(--edge);color:#fff;font:500 13px/1.2 'Funnel Sans',sans-serif;text-align:center;white-space:nowrap}

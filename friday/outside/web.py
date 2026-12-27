@@ -56,6 +56,18 @@ class Page:
         self.troubles = [*self.troubles, ' '.join(str(words).split())[:LONGEST_TROUBLE]][-MOST_TROUBLES:]
 
 
+def save_memory(form, views, on):
+    """The window is minimised, or back again: Windows may put away what these pages do not need meanwhile. They go on all the same."""
+    from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as Level
+    from System import Action
+
+    def tell():
+        for view in views:
+            if view and view.CoreWebView2:
+                view.CoreWebView2.MemoryUsageTargetLevel = Level.Low if on else Level.Normal
+    form.Invoke(Action(tell))
+
+
 class Pages:
     """All of them in one window. `heard(what, page, more)` is told what happens: moved, named, whole, key, wants (a new tab), refused. `may(page, address)`: whether a page of Claude's may go there."""
 

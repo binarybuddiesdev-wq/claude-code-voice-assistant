@@ -208,5 +208,44 @@ class TheWindowTellsTheTruth(unittest.TestCase):
         self.assertIsNone(one.looks)
 
 
+
+class TheRingIsSeen(unittest.TestCase):
+    def test_nothing_solid_lies_over_it_on_a_new_page_of_the_browser(self):
+        """It once stood in the middle, behind a panel that let nothing through. Whether it is really seen, only a picture of the window shows."""
+        style, script = (Path(UI, name).read_text(encoding='utf-8') for name in ('browser.css', 'browser.js'))
+        self.assertIn("E.classList.toggle('clear_', !box.hidden)", script)
+        for part in ('.web.clear_{background:none}', '.clear_ .sites{background:none}'):
+            self.assertIn('[data-tab=browser] ' + part, style)
+        across = float(re.search(r'STAND = .*?browser: \[([\d.]+)', Path(UI, 'window.js').read_text(encoding='utf-8'))[1])
+        self.assertGreater(across, .7, 'beside the words, not behind them')
+
+
+
+class LittleMemory(unittest.TestCase):
+    def test_the_window_draws_with_fewer_points_only_where_memory_is_short(self):
+        for found, little in (((7.8, 3), True), ((8, 5), True), ((15.7, 9), False), ((31.6, 1.2), True), (None, False)):
+            with mock.patch.object(desk.window, 'memory', return_value=found):
+                self.assertEqual(desk.little_memory(), little, found)
+        whole, free = desk.window.memory()
+        self.assertTrue(0 < free < whole)
+
+    def test_no_blur_that_is_always_there(self):
+        """For one blurred button the browser copies the whole window for each picture, over 100 MB. The engine draws frosted glass, see Frost; only what opens for a moment may use the browser's own."""
+        for file in ('style', 'terminal', 'sidebar', 'browser'):
+            for rule in re.findall(r'([^{}]*)\{[^{}]*backdrop-filter:(?!none)', Path(UI, f'{file}.css').read_text(encoding='utf-8')):
+                self.assertRegex(rule.strip().splitlines()[-1], '^#(jump|sheet|chooser)$', file)
+        self.assertIn("'header nav, header > .ic'", Path(UI, 'window.js').read_text(encoding='utf-8'))
+
+    def test_a_minimised_window_keeps_little_ready(self):
+        one, window = app.App.__new__(app.App), mock.Mock()
+        one.windows, one.small, one.asked, one.tell = {'window': window}, (None, False), mock.Mock(), mock.Mock()
+        with mock.patch.object(app, '_handle', return_value=5), mock.patch.object(app.user32, 'IsIconic') as small:
+            for is_small in (False, True, True, False):
+                small.return_value = is_small
+                one.save_memory()
+        self.assertEqual([call.args for call in one.tell.call_args_list], [('small', True), ('small', False)])
+        self.assertEqual([call.args[1] for call in one.asked._browser.save_memory.call_args_list], [True, False])
+
+
 if __name__ == '__main__':
     unittest.main()

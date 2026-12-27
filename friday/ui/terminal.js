@@ -97,7 +97,14 @@ const terms = (() => {
     if (closed) { s.on = s.caught = false; if (s.at) { s.at = 0; s.T.reset(); } if (here() && !t.tried) { t.tried = true; again(t); } }
     else { s.on = here(); s.brief = false; if (s.on) onCard(s); if (s.on && !s.running) follow(t, s); fitted(p); }
   }
-  const sleep = s => { s.on = false; offCard(s); };   // a browser has room for 16 pictures of the graphics card, and there can be 30 terminals
+  // The text of a long terminal takes about seven megabytes here. Its keeper has all of it, too, so what you have not looked at for long is let go, and read again when you come back.
+  const WARM = 6, COOL = 600000, SAVED = 60000;   // so many stay as they are; thousandths of a second until one of the others goes; how often that is looked at
+  function letGo() {
+    const cold = all.filter(t => t.screen && !t.screen.on && !t.screen.running && !panes.some(p => p.t == t)).sort((a, b) => b.screen.left - a.screen.left);
+    for (const t of cold.slice(Math.max(0, WARM - panes.length))) if (performance.now() - t.screen.left > COOL) { t.screen.T.dispose(); t.screen = null; }
+  }
+  setInterval(letGo, SAVED);
+  const sleep = s => { s.on = false; s.left = performance.now(); offCard(s); };   // a browser has room for 16 pictures of the graphics card, and there can be 30 terminals
   async function follow(t, s) {
     s.running = true;
     while (s.on) {

@@ -41,7 +41,7 @@ const web = (() => {
   const line = ([title, where]) => `<button type="button" data-go_="${esc(where)}">${terms.badge(title)}<span><b>${esc(title)}</b><small>${esc(where.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</small></span></button>`;
   function first(t) {   // a new page is ours, so it has the look of the app
     const box = q('.start'), empty = !t.address, broken = t.dead;
-    box.hidden = !empty && !broken; q('.hold_').hidden = !box.hidden;
+    box.hidden = !empty && !broken; q('.hold_').hidden = !box.hidden; E.classList.toggle('clear_', !box.hidden);
     if (broken) return fill(box, '<h2>This page stopped</h2><p>It can be loaded again.</p><button type="button" class="b main" data-web="again">Load it again</button>');
     if (!empty) return;
     const {running, last} = starts, typed = $('input', box)?.value ?? '', had = box.contains(document.activeElement);
@@ -163,5 +163,5 @@ const web = (() => {
     const work = name == 'alt+b' && tab == 'browser' ? toggle : KEYS[name];
     if (work) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) work(); }
   }, true);
-  return {GLOBE, news, key, shown, sync, open, toggle, put, reply, stop, paint, menu, get now() { return now; }, get asks() { return now.asks; }, uses: t => now.using.some(({id}) => id == t?.id), get beside() { return !!pane(); }};
+  return {GLOBE, get covers() { return tab == 'browser' && !!cur()?.address && !cur().dead; }, news, key, shown, sync, open, toggle, put, reply, stop, paint, menu, get now() { return now; }, get asks() { return now.asks; }, uses: t => now.using.some(({id}) => id == t?.id), get beside() { return !!pane(); }};
 })();

@@ -6,7 +6,7 @@ body:not([data-tab=terminal]) #terminals{opacity:0;transform:translateX(60px);vi
 #terminals aside{grid-row:1/3;display:flex;flex-direction:column;text-shadow:0 0 14px var(--deep)}
 #terminals aside h3{font:500 17px 'Funnel Display','Anek Telugu';margin:0 0 8px}
 #terminals aside p{color:var(--soft);font-size:14px;line-height:1.4}
-.glass{background:color-mix(in srgb,color-mix(in srgb,var(--deep),#000 42%),transparent 14%);backdrop-filter:blur(26px);border-radius:18px;box-shadow:inset 0 0 0 1px #ffffff2e,0 30px 80px -30px #000a;padding:16px 8px 12px 18px;overflow:hidden;transition:box-shadow .3s}
+.glass{background:color-mix(in srgb,color-mix(in srgb,var(--deep),#000 42%),transparent 14%);border-radius:18px;box-shadow:inset 0 0 0 1px #ffffff2e,0 30px 80px -30px #000a;padding:16px 8px 12px 18px;overflow:hidden;transition:box-shadow .3s}
 .glass:focus-within,.glass.on{box-shadow:inset 0 0 0 1.5px #ffffff8c,0 30px 80px -30px #000a}
 @font-face{font-family:Indian;src:local('Nirmala UI');size-adjust:86%;unicode-range:U+900-DFF}
 @font-face{font-family:Indian;font-weight:700;src:local('Nirmala UI Bold');size-adjust:86%;unicode-range:U+900-DFF}
@@ -98,7 +98,7 @@ summary small{margin-inline-start:9px;padding:2px 7px;border-radius:6px;backgrou
 #grip::after,#grip:hover::after{inset:6px 42%}
 }
 .wall{position:absolute;inset:0;z-index:-1;border-radius:inherit}
-.glass.pic,.glass.plain{backdrop-filter:none;background:#0b0d12}
+.glass.pic,.glass.plain{background:#0b0d12}
 .pic .xterm{text-shadow:0 1px 3px #000c}
 .pic .top b{color:#fff}
 .menu{max-height:calc(100% - 56px);overflow:auto;scrollbar-width:none}
@@ -124,7 +124,7 @@ summary small{margin-inline-start:9px;padding:2px 7px;border-radius:6px;backgrou
 .menu dt{color:var(--soft)}
 .menu.wide>[data-act=usual]{margin-top:14px;background:#ffffff1f;justify-content:center}
 /* the terminal that shows the app: a clear pane before the large ring, darker on the left, where the text is */
-.glass.app{backdrop-filter:none;background:linear-gradient(90deg,color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(80% - var(--dim,66%))),color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(100% - var(--dim,66%))) 75%)}
+.glass.app{background:linear-gradient(90deg,color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(80% - var(--dim,66%))),color-mix(in srgb,color-mix(in srgb,var(--deep),#000 55%),transparent calc(100% - var(--dim,66%))) 75%)}
 .app .xterm{text-shadow:0 0 5px #000a,0 1px 2px #000c}
 .menu{left:12px;right:auto;top:12px;max-height:calc(100% - 24px)}
 #terminals aside .top h3{flex:1}

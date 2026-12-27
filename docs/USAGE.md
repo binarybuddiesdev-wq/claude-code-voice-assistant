@@ -44,7 +44,7 @@ that clearly ended, and waits up to 3.9 seconds when you seem to be thinking. If
 - **Go anywhere:** Ctrl+K, or the glass at the top right. Type a few letters of a project, a page or a setting, then Enter.
 - **More to read:** the **?** beside a setting explains it. What you rarely need stands under **More** at the end of a page.
 - **Its colour says what it does:** blue waits for your name, orange listens, violet means that Claude works, green speaks, gold needs a yes or no from you, grey is paused, nearly black is off. The same words stand beside the name at the top.
-- **Little battery:** the glass moves only while there is something to see, and stands still when the assistant is off or paused. "Always calm" (App page, under More) lets it stand still while it waits, too. A slower computer gets a softer picture by itself, and when it is slow for a while, the ring rests for some minutes.
+- **Little battery:** the glass moves only while there is something to see, and stands still when the assistant is off or paused. "Always calm" (App page, under More) lets it stand still while it waits, too. A computer with 8 GB of memory gets a ring of fewer points by itself. A slower computer gets a softer picture, and when it is slow for a while, the ring rests for some minutes.
 - **Window:** on and off, every setting, the history, and your names, voices and friends. Press the Windows key and type the name you gave it, click the
   widget, say "open settings" after the wake word, or run `friday settings`. Closing it does not stop the assistant.
 - **It goes by the name you give it.** The title, the icon (the glass ring with its first letter), the task bar, the Start menu entry and the messages follow the first
