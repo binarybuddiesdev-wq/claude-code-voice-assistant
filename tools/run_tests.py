@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-GROUPS = max(4, min(8, (os.cpu_count() or 4) // 2))
+GROUPS = int(sys.argv[2]) if sys.argv[1:2] == ['--groups'] else max(4, min(8, (os.cpu_count() or 4) // 2))   # GitHub's computers have 4: `--groups 4` puts the same tests together here
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER, PROGRAM = ROOT / 'tests', ROOT / 'friday'
 # The least per cent of its lines that the tests must run: for the whole program, and for the parts that decide who may do what, or keep what is yours.
@@ -46,6 +46,14 @@ class Result(unittest.TextTestResult):
             for mark in (state.VOICE_LOST, state.VOICE_TURN, state.WHO_SAID, state.SEND_NOW):
                 state.remove(mark)
         super().startTest(test)
+
+    def stopTest(self, test):
+        """The made-up name that every listener in the tests wakes up to. One that a test took away failed others, and only where the tests were grouped in another way."""
+        shared = sys.modules.get('test_friday')
+        if shared and not shared.wake.TEMPLATES.exists():
+            self.addError(test, (AssertionError, AssertionError('this test took away the name that all tests share'), None))
+            shared.wake.save_templates([shared.wake.make_template(shared.word(200, 900, 400))])
+        super().stopTest(test)
 
 
 def short(folder):

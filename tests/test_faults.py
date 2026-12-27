@@ -33,9 +33,11 @@ from friday.rules import whose
 
 
 def forget(test, *files):
+    """The test begins without them, and afterwards each is as it was: all tests of a group share the made-up name of `test_friday`."""
     for file in files:
+        before = file.read_bytes() if file.exists() else None
         file.unlink(missing_ok=True)
-        test.addCleanup(file.unlink, missing_ok=True)
+        test.addCleanup(file.unlink, missing_ok=True) if before is None else test.addCleanup(file.write_bytes, before)
 
 
 def at_once(work, times=12):
