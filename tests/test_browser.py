@@ -284,12 +284,17 @@ class TheBrowser(unittest.TestCase):
             frame = lambda number, **more: {'nodeName': 'IFRAME', 'backendNodeId': number, **more}
             self.browser.pages.document = {'nodeName': '#document', 'children': [frame(5), {'nodeName': 'DIV', 'shadowRoots': [{'nodeName': '#x', 'children': [frame(6, frameId='g', contentDocument={'children': [frame(7)]})]}]}]}
             inside, closed = self.hand._frames(ONE)
-            self.assertEqual((inside, sorted(closed)), ([{'frameId': 'g'}], [5, 7]))
-            done = []
-            with mock.patch.object(self.hand, '_on', lambda number, thing, does, *more: done.append((thing, does is web_hand.HIDE)) or ['', '']), mock.patch.object(self.hand, '_photo', side_effect=[web_hand.Gone('x'), 'abcd']):
+            self.assertEqual((inside, sorted(closed)), ([{'frameId': 'g'}], [(5, ''), (7, 'g')]))
+            done, hides = [], True
+            with mock.patch.object(self.hand, '_on', lambda number, thing, does, *more, frame='': done.append((thing, does is web_hand.HIDE)) or [[], hides]), mock.patch.object(self.hand, '_photo', side_effect=[web_hand.Gone('x'), 'abcd']):
                 self.assertIn('problem', self.do('look'))
                 self.assertIn('left out', self.do('look')['text'])
             self.assertEqual(sorted(done), sorted([(5, True), (7, True), (5, False), (7, False)] * 2), 'hidden, and shown again also after a fault')
+            hides, done = False, []
+            with mock.patch.object(self.hand, '_on', lambda number, thing, does, *more, frame='': done.append((thing, does is web_hand.HIDE)) or [[], hides]), mock.patch.object(self.hand, '_photo') as photo:
+                self.assertIn('no picture', self.do('look')['problem'])
+                photo.assert_not_called()
+            self.assertEqual([hidden for _, hidden in done], [True, False], 'and it is shown again')
         self.browser.pages.nodes = filled()
         with mock.patch.object(self.hand, '_about', side_effect=web_hand.Gone('x')):
             self.assertNotIn('4111', self.do('read')['text'], 'not known means no')

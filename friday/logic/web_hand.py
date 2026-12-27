@@ -23,8 +23,9 @@ IN_FRONT = 'function(){let a=document.activeElement;while(a?.shadowRoot?.activeE
 ARROW = '''(()=>{const id='friday-hand';let e=document.getElementById(id);if(!e){e=document.createElement('div');e.id=id;e.setAttribute('aria-hidden','true');e.style.cssText='all:initial;position:fixed;left:50%%;top:50%%;z-index:2147483647;pointer-events:none;width:22px;height:26px;transition:left .22s cubic-bezier(.5,0,.2,1),top .22s cubic-bezier(.5,0,.2,1);filter:drop-shadow(0 3px 5px #0006)';const s=e.attachShadow({mode:'closed'}),v=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');v.setAttribute('viewBox','0 0 20 24');p.setAttribute('d','M2 1.5 17.5 13l-7 .9 4 7.6-3.2 1.6-3.9-7.7L2 20.5z');p.setAttribute('fill','#6d4fe0');p.setAttribute('stroke','#fff');p.setAttribute('stroke-width','1.6');v.append(p);s.append(v);document.documentElement.append(e);e.offsetWidth}e.style.left='%dpx';e.style.top='%dpx';clearTimeout(window.gone);window.gone=setTimeout(()=>e.remove(),9000)})()'''
 # The words of what Enter or the space bar would press: the thing in front, and the button that sends its form. Nothing when it lies in a page of another website inside the page, where this cannot look.
 PRESSED = '(()=>{let a=document.activeElement,next;while(next=a?.shadowRoot?.activeElement||a?.contentDocument?.activeElement)a=next;if(!a||/^(IFRAME|FRAME|OBJECT|EMBED)$/i.test(a.tagName)&&!a.contentDocument)return null;const b=a.form?.querySelector("button:not([type]),[type=submit],[type=image]");return[a,b].map(e=>e?[e.innerText,e.value,e.getAttribute("aria-label"),e.title].join(" ").slice(0,300):"").join(" ")})()'
-HIDE = 'function(){const s=this.style,o=[s.getPropertyValue("visibility"),s.getPropertyPriority("visibility")];s.setProperty("visibility","hidden","important");return o}'
-SHOW = 'function(value,priority){this.style.setProperty("visibility",value,priority)}'
+# Hides a part of the page at once, whatever the page says about it, and tells whether it is really hidden: [how it was before, whether].
+HIDE = 'function(){const s=this.style,o=[["transition","none"],["animation","none"],["visibility","hidden"]].map(([n,v])=>{const was=[n,s.getPropertyValue(n),s.getPropertyPriority(n)];s.setProperty(n,v,"important");return was});return[o,getComputedStyle(this).visibility=="hidden"]}'
+SHOW = 'function(before){for(const[n,v,p]of before.reverse())this.style.setProperty(n,v,p)}'
 SPENDS = 'This could spend money, so the user has to click it. Ask them.'
 
 
@@ -223,9 +224,12 @@ class Hand:
             raise Refused('That is not on the page any more. Read it again.') from None
         return thing, sum(edges[::2]) / 4, sum(edges[1::2]) / 4
 
+    def _beside(self, number, frame=''):
+        """A place beside the page's own programs, where they cannot change what is run."""
+        return self._call(number, 'Page.createIsolatedWorld', frameId=frame or self._call(number, 'Page.getFrameTree')['frameTree']['frame']['id'], worldName='friday')['executionContextId']
+
     def _arrow(self, number, x, y):
-        world = self._call(number, 'Page.createIsolatedWorld', frameId=self._call(number, 'Page.getFrameTree')['frameTree']['frame']['id'], worldName='friday')
-        self._call(number, 'Runtime.evaluate', expression=ARROW % (x, y), contextId=world['executionContextId'])
+        self._call(number, 'Runtime.evaluate', expression=ARROW % (x, y), contextId=self._beside(number))
         time.sleep(0.24)   # so that you see where it goes
 
     def _about(self, number, thing):
@@ -246,8 +250,8 @@ class Hand:
         nodes = self._call(number, 'Accessibility.getPartialAXTree', backendNodeId=thing, fetchRelatives=False)['nodes']
         return ' '.join(str((node.get('name') or {}).get('value', '')) for node in nodes)
 
-    def _on(self, number, thing, does, *details):
-        there = self._call(number, 'DOM.resolveNode', backendNodeId=thing)['object']['objectId']
+    def _on(self, number, thing, does, *details, frame=''):
+        there = self._call(number, 'DOM.resolveNode', backendNodeId=thing, executionContextId=self._beside(number, frame))['object']['objectId']
         return self._call(number, 'Runtime.callFunctionOn', objectId=there, functionDeclaration=does, arguments=[{'value': one} for one in details], returnByValue=True).get('result', {}).get('value')
 
     def type(self, terminal, /, number, text, enter=False):
@@ -306,26 +310,33 @@ class Hand:
         inside, closed = self._frames(number)
         if any(self._shows_a_secret(number, **frame) for frame in ({}, *inside)):
             raise Refused('The user filled in something private on this page, which a picture would show. Use browser_read: it leaves that out.')
-        shown_again = [(thing, self._on(number, thing, HIDE)) for thing in closed]
+        hidden = []
         try:
+            for thing, frame in closed:
+                before, gone = self._on(number, thing, HIDE, frame=frame)
+                hidden.append((thing, frame, before))
+                if gone is not True:
+                    raise Refused('A part of this page from another website could not be left out, so there is no picture. Use browser_read.')
             picture = self._photo(number)
         finally:
-            for thing, before in shown_again:
-                self._on(number, thing, SHOW, *before)
+            for thing, frame, before in hidden:
+                self._on(number, thing, SHOW, before, frame=frame)
         left_out = '\nParts of the page that come from another website are left out of the picture.' if closed else ''
         return {'text': f'{NOT_YOURS}\n{page.address}{left_out}', 'picture': picture}
 
     def _frames(self, number):
-        """The pages inside the page: ([those that can be looked into], [those that cannot, because another website shows them])."""
-        inside, closed, waiting = [], [], [self._call(number, 'DOM.getDocument', depth=-1, pierce=True)['root']]
+        """The pages inside the page: ([those that can be looked into], [(one that cannot, because another website shows it; the page in which it stands)])."""
+        inside, closed, waiting = [], [], [(self._call(number, 'DOM.getDocument', depth=-1, pierce=True)['root'], '')]
         while waiting:
-            node = waiting.pop()
+            node, frame = waiting.pop()
             if node.get('nodeName', '').upper() in ('IFRAME', 'FRAME', 'OBJECT', 'EMBED'):
                 if node.get('contentDocument') and node.get('frameId'):
                     inside.append({'frameId': node['frameId']})
                 else:
-                    closed.append(node['backendNodeId'])
-            waiting += [*(node.get('children') or []), *(node.get('shadowRoots') or []), *filter(None, [node.get('contentDocument')])]
+                    closed.append((node['backendNodeId'], frame))
+            waiting += [(one, frame) for one in (*(node.get('children') or []), *(node.get('shadowRoots') or []))]
+            if node.get('contentDocument'):
+                waiting.append((node['contentDocument'], node.get('frameId', '')))
         return inside, closed
 
     def _shows_a_secret(self, number, **frame):
