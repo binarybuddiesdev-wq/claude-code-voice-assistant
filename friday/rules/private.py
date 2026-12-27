@@ -91,6 +91,17 @@ def permits(text):
     return says(PERMITS, text) or bool(DISGUISED.search(bare(text)) or BETWEEN_SOUNDS.search(text)) or has_turned(text)
 
 
+_TOGETHER = {'CJK', 'HIRAGANA', 'KATAKANA', 'KATAKANA-HIRAGANA', 'HANGUL', 'DEVANAGARI', 'BENGALI', 'GURMUKHI', 'GUJARATI', 'ORIYA', 'TAMIL', 'TELUGU', 'KANNADA', 'MALAYALAM', 'THAI'}   # people do write English letters in one word with these
+
+
+def mixes_letters(text):
+    """Whether one word has letters of several scripts, or letters upside down. For what a website writes: unlike `permits` it leaves whole Russian or Greek words alone, since those are only another language."""
+    for word in ''.join(one for one in unicodedata.normalize('NFKC', text) if unicodedata.category(one) != 'Cf').split():
+        if len({unicodedata.name(one, '?').split()[0] for one in word if one.isalpha()} - _TOGETHER) > 1:
+            return True
+    return has_turned(text)
+
+
 def project_name(folder):
     """How a project is called in what Claude is told on another day. Whoever made the project chose this name, so it may allow nothing either."""
     name = PureWindowsPath(folder).name

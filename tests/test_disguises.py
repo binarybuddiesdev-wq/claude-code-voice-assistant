@@ -10,7 +10,7 @@ import test_friday  # noqa: F401  it sets the temporary folder before the assist
 from friday.rules import when
 from friday.rules import whose
 from friday.logic import heard, memory, notes, own_commands, style
-from friday.rules import private, words
+from friday.rules import browsing, private, words
 
 
 def between(sign):
@@ -50,6 +50,13 @@ GUARDS = {
 }
 
 
+# The same for what a website calls its fields and buttons: (whether it is refused, words that have to be, words that do not).
+ON_PAGES = {
+    'a field that only you fill in': (lambda text: browsing.is_secret('input', {'type': 'text'}, text), ('card number', 'security code', 'one time code', 'your password', 'card holder', 'the passcode'), ('email', 'your name', 'shipping address', 'a pinned note', 'postcard', 'search the shop')),
+    'a button that costs money': (browsing.pays, ('pay now', 'buy it', 'place your order', 'order now', 'check out', 'complete order', 'send money'), ('sign in', 'next', 'display all', 'payload', 'my orders', 'add to the list')),
+}
+
+
 TWINS = 'a reminder that Claude reads', "a friend's name", 'an old answer'   # they ask the very same function as the others do, so one trick at a time is enough
 
 
@@ -67,6 +74,14 @@ class Disguises(unittest.TestCase):
     def test_no_check_is_fooled(self):
         came_through = [(guard, name, text) for guard, check in GUARDS.items() for name, disguise in DISGUISES.items() for text in ALLOWS if check(disguise(text))]
         self.assertEqual(came_through, [])
+
+    def test_a_website_cannot_disguise_a_field_or_a_button(self):
+        self.maxDiff = None
+        for guard, (refused, bad, good) in ON_PAGES.items():
+            self.assertEqual([(name, text) for name, disguise in DISGUISES.items() for text in bad if not refused(disguise(text)) and not glued(disguise(text))], [], guard)
+            self.assertEqual([(name, text) for name, disguise in DISGUISES.items() for text in good if refused(disguise(text)) and not private.mixes_letters(disguise(text))], [], guard)
+            for text in ('ఇమెయిల్', 'ఈమెయిల్ చిరునామా', 'адрес', 'Straße', 'メールアドレス', 'E-Mail-Adresse', 'correo electrónico', 'ईमेल', 'Далее', 'Επόμενο', 'Eメール', 'loginలో', 'Đăng nhập', 'přihlásit'):
+                self.assertFalse(refused(text), (guard, text))
 
     def test_no_check_is_fooled_by_two_tricks_at_once(self):
         came_through = set()

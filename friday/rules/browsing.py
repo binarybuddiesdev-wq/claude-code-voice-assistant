@@ -1,8 +1,8 @@
 """What is right in the browser of the app: what an address is, which website it belongs to, where Claude may go by itself, and how a page is told to Claude. Websites choose most of these words."""
 import re
 
-from friday.rules import shells
-from friday.rules.words import bare, clean
+from friday.rules import private, shells
+from friday.rules.words import clean
 
 ENGINES = {'google': 'https://www.google.com/search?q=', 'bing': 'https://www.bing.com/search?q=', 'duckduckgo': 'https://duckduckgo.com/?q='}
 LONGEST, LONGEST_TITLE, LONGEST_READ, LONGEST_LINE = 1900, 80, 16_000, 400   # letters: of an address, a title, one look at a page, and one line of it
@@ -105,12 +105,12 @@ WRITTEN_IN = {'textbox', 'searchbox', 'combobox', 'spinbutton'}
 HIDDEN = 'filled in by the user'   # in place of a password, a code or the number of a card
 ACTIVE = {'button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'slider', 'spinbutton', 'listbox', 'treeitem'}
 _SAYS_NOTHING = {'generic', 'none', 'presentation', 'InlineTextBox', 'LineBreak', 'RootWebArea', 'ListMarker', 'paragraph', 'Section'}
-_SECRET_FIELD = re.compile(r'password|passwd|passcode|one-time-code|\bcc-|card-?(number|holder)|cvv|cvc|iban|security-?code|\botp\b|\bpin\b')
+_SECRET_FIELD = re.compile(r'(?i)pass ?(word|wd|code|phrase)|one.?time.?(code|password)|\bcc[ -](number|csc|exp|name|type|given|family)|\bcard ?(number|holder|no)\b|\bcv[vc]\d?\b|\biban\b|security ?code|\b(otp|pin|csc)\b')
 _TEXT_FIELDS = {'text', 'search', 'email', 'url', 'tel', 'number', 'date', 'time', 'month', 'week', 'datetime-local', ''}
 
 
 def _names_a_secret(words):
-    return any(_SECRET_FIELD.search(re.sub(r'[_\s]+', '-', form)) for form in (str(words).lower(), bare(str(words))))
+    return private.says(_SECRET_FIELD, str(words)) or private.mixes_letters(str(words))
 
 
 def is_secret(tag, about, label=''):
@@ -191,9 +191,9 @@ def outline(nodes):
     return '\n'.join(lines), things, True
 
 
-_PAYS = re.compile(r'\b(pay|buy|purchase|donate|place (your |the )?order|order now|checkout|check out|complete order|transfer|send money|subscribe)\b', re.I)
+_PAYS = re.compile(r'\b(pay|buy|purchase|donate|place (your |the )?order|order now|checkout|check out|complete (your |the )?order|transfer|send money|subscribe)\b', re.I)
 
 
 def pays(name):
     """Whether a click there could spend your money. A second net behind your own look at the page; it knows English words only."""
-    return bool(_PAYS.search(bare(str(name)).replace('-', ' ')))
+    return private.says(_PAYS, str(name)) or private.mixes_letters(str(name))
