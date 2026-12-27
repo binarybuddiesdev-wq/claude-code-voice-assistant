@@ -272,6 +272,12 @@ class TheBrowser(unittest.TestCase):
         for about, told in (({'autocomplete': 'cc-number'}, False), ({'type': 'text'}, True)):
             self.browser.pages.about, self.browser.pages.nodes = about, filled()
             self.assertEqual('4111' in self.do('read')['text'], told, about)
+        editor = lambda words: [node(1, 'generic', '', 2, value={'value': words}, properties=[{'name': 'editable', 'value': {'value': 'richtext'}}]), node(2, 'StaticText', words, parentId='1')]
+        self.browser.pages.about = {}
+        for nodes, told in ((lambda: editor('4111 1111 1111 1111'), False), (lambda: editor('plain 4111'), True), (lambda: [node(1, 'textbox', 'Thing', value={'value': '4111111111111111'})], False)):
+            self.browser.pages.nodes = nodes()
+            read = self.do('read')['text']
+            self.assertEqual(('4111' in read, browsing.HIDDEN in read), (told, not told), 'known by the number itself')
         shown = {'cssVisualViewport': {'clientWidth': 9, 'clientHeight': 9, 'pageX': 0, 'pageY': 0}, 'data': 'abcd'}
         real = self.browser.pages.call
         with mock.patch.object(self.browser.pages, 'call', lambda page, method, **more: shown if method.startswith('Page.') else real(page, method, **more)):
@@ -280,6 +286,8 @@ class TheBrowser(unittest.TestCase):
                 self.assertEqual('picture' in self.do('look'), seen, about)
             self.browser.pages.about, self.browser.pages.nodes = {'type': 'text'}, [node(1, 'textbox', 'Card number', value={'value': '4111'})]
             self.assertNotIn('picture', self.do('look'), 'only the words beside it say what it is')
+            self.browser.pages.nodes = editor('4111 1111 1111 1111')
+            self.assertNotIn('picture', self.do('look'), 'nor is a card in an editor')
             self.browser.pages.nodes = []
             frame = lambda number, **more: {'nodeName': 'IFRAME', 'backendNodeId': number, **more}
             self.browser.pages.document = {'nodeName': '#document', 'children': [frame(5), {'nodeName': 'DIV', 'shadowRoots': [{'nodeName': '#x', 'children': [frame(6, frameId='g', contentDocument={'children': [frame(7)]})]}]}]}

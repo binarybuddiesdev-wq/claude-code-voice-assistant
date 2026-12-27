@@ -52,7 +52,7 @@ GUARDS = {
 
 # The same for what a website calls its fields and buttons: (whether it is refused, words that have to be, words that do not).
 ON_PAGES = {
-    'a field that only you fill in': (lambda text: browsing.is_secret('input', {'type': 'text'}, text), ('card number', 'security code', 'one time code', 'your password', 'card holder', 'the passcode'), ('email', 'your name', 'shipping address', 'a pinned note', 'postcard', 'search the shop')),
+    'a field that only you fill in': (lambda text: browsing.is_secret('input', {'type': 'text'}, text), ('card number', 'security code', 'one time code', 'your password', 'card holder', 'the passcode'), ('email', 'your name', 'shipping address', 'a pinned note', 'postcard', 'search the shop', 'hotpink', 'shopping list', 'account', 'accept', 'laptop', 'opinion')),
     'a button that costs money': (browsing.pays, ('pay now', 'buy it', 'place your order', 'order now', 'check out', 'complete order', 'send money'), ('sign in', 'next', 'display all', 'payload', 'my orders', 'add to the list')),
 }
 
@@ -76,9 +76,16 @@ class Disguises(unittest.TestCase):
         self.assertEqual(came_through, [])
 
     def test_a_field_is_known_by_a_name_without_gaps(self):
-        for name in ('creditcardnumber', 'cardholdername', 'cardcvv', 'cvvcode', 'cvc2', 'ibannumber', 'cc_num', 'cc-additional-name', 'ccNumber', 'my_cc_exp', 'userpassword', 'loginpasswd', 'cardsecuritycode', 'x_otp', 'pin'):
+        for name in ('creditcardnumber', 'cardholdername', 'cardcvv', 'cvvcode', 'cvc2', 'ibannumber', 'cc_num', 'cc-additional-name', 'ccNumber', 'my_cc_exp', 'userpassword', 'loginpasswd', 'cardsecuritycode', 'x_otp', 'pin', 'ccnumber', 'ccnum', 'ccexp', 'cardnum', 'card_num', 'creditcardno', 'cardexpiry', 'otpcode', 'otpInput', 'smsotp', 'userpin', 'atm_pin', 'verificationCode', '2fa'):
             for where in ('name', 'id', 'autocomplete', 'placeholder', 'aria-label'):
                 self.assertTrue(browsing.is_secret('input', {'type': 'text', where: name}), (where, name))
+
+    def test_a_card_is_known_by_its_number(self):
+        """Whatever its field is called. The numbers are those that every payment service gives out for trials."""
+        for text in ('4111111111111111', '4111 1111 1111 1111', '5555-5555-5555-4444', '3782 822463 10005', 'my card: 4111.1111.1111.1111, thanks', '4111 1111 1111 1111 12/27 123', '12 4111111111111111', '４１１１１１１１１１１１１１１１', '4111\u200b1111\u200b1111\u200b1111', 'x' * 5000 + '4111111111111111'):
+            self.assertTrue(browsing.holds_a_card(text), text[-40:])
+        for text in ('', '4111 1111 1111 1112', '1766822400000', '+91 98765 43210', '2026-12-27 14:31:05', '192.168.100.200', '41111111', '9' * 40, 'order 12345'):
+            self.assertFalse(browsing.holds_a_card(text), text)
 
     def test_a_website_cannot_disguise_a_field_or_a_button(self):
         self.maxDiff = None

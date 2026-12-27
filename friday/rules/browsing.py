@@ -105,7 +105,10 @@ WRITTEN_IN = {'textbox', 'searchbox', 'combobox', 'spinbutton'}
 HIDDEN = 'filled in by the user'   # in place of a password, a code or the number of a card
 ACTIVE = {'button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'slider', 'spinbutton', 'listbox', 'treeitem'}
 _SAYS_NOTHING = {'generic', 'none', 'presentation', 'InlineTextBox', 'LineBreak', 'RootWebArea', 'ListMarker', 'paragraph', 'Section'}
-_SECRET_FIELD = re.compile(r'(?i)pass ?(word|wd|code|phrase)|one.?time.?(code|password)|\bcc[ _-]|card[ _-]?(number|holder)|\bcard ?no\b|cvv|cvc|iban|security[ _-]?code|\b(otp|pin|csc)\b')   # only the short ones need to stand alone: cardcvv, ibannumber
+# Only the short words need to stand alone: cardcvv, ibannumber. No such list is ever complete, so `holds_a_card` looks at what stands in a field, too.
+_SECRET_FIELD = re.compile(r'(?i)pass ?(word|wd|code|phrase)|one.?time.?(code|password)|cvv|cvc|iban|(security|verification|authenti\w*)[ _-]?code|\b(otp|totp|2fa|mfa|pin|csc)\b'
+                           r'|\bcc([ _-]|num|no\b|nr\b|exp|name|type|cs[cv]|month|year)|card[ _-]?(num|holder|exp|pin|code|n[or]\b)'
+                           r'|otp[ _-]?(code|value|input|field|num)|(sms|e?mail|login|user|phone|mobile)[ _-]?otp\b|\bpin[ _-]?(code|num|no\b)|(user|card|atm|login|bank|new|old|my)[ _-]?pin\b')
 _TEXT_FIELDS = {'text', 'search', 'email', 'url', 'tel', 'number', 'date', 'time', 'month', 'week', 'datetime-local', ''}
 
 
@@ -118,6 +121,26 @@ def is_secret(tag, about, label=''):
     if str(tag).lower() == 'input' and str(about.get('type', '')).lower() not in _TEXT_FIELDS:
         return True   # a password, a file, and whatever kind comes later
     return any(map(_names_a_secret, (label, *(about.get(part, '') for part in ('autocomplete', 'name', 'id', 'placeholder', 'aria-label')))))
+
+
+def _adds_up(digits):
+    """The check that every card number passes (Luhn)."""
+    return sum(sum(divmod(int(one) * (1 + at % 2), 10)) for at, one in enumerate(reversed(digits))) % 10 == 0
+
+
+def holds_a_card(text):
+    """Whether the number of a card stands in it, in whatever groups, also with something before or behind it."""
+    for run in re.findall(r'\d+(?:[\W_]{1,3}\d+)*', str(text)):
+        groups = re.findall(r'\d+', run)
+        for first in range(len(groups)):
+            number = ''
+            for group in groups[first:]:
+                number += group
+                if len(number) > 19:
+                    break
+                if len(number) >= 13 and 2 <= int(number[0]) <= 6 and _adds_up(number):
+                    return True
+    return False
 
 
 def _value(node, part):
@@ -134,12 +157,12 @@ def _state(node):
 def _one_line(node, number):
     """How one thing on the page is told, or '' when it says nothing."""
     role, name, value = _value(node, 'role'), _value(node, 'name'), _value(node, 'value')
-    if value and _names_a_secret(name):
+    if value and (_names_a_secret(name) or holds_a_card(value)):
         value = HIDDEN
     if number:
         return f'[{number}] {role} "{name}"' + (f' = "{value}"' if value and value != name else '') + _state(node)
     if node.get('ignored') or role in _SAYS_NOTHING or not name:
-        return ''
+        return value if value == HIDDEN else ''
     return name if role == 'StaticText' else f'{role} "{name}"'
 
 
@@ -148,15 +171,26 @@ def label(node):
     return _value(node, 'name')
 
 
+def holds(node):
+    """All that stands in a field, not cut to a line."""
+    return str((node.get('value') or {}).get('value', ''))
+
+
 def filled(nodes):
     """The fields in which something may stand. Whoever reads the page asks for their attributes first, and puts HIDDEN into those that are secret."""
-    return [node for node in nodes if _value(node, 'role') in WRITTEN_IN and (_value(node, 'value') or node.get('childIds'))]
+    return [node for node in nodes if (_value(node, 'value') or node.get('childIds')) if _value(node, 'role') in WRITTEN_IN or _value(node, 'value') and _is_an_editor(node)]
+
+
+def _is_an_editor(node):
+    """A part of the page in which you can write, although it does not call itself a field."""
+    return any(one.get('name') == 'editable' for one in node.get('properties') or [])
 
 
 def _without_what_is_in_fields(nodes):
     """The words in a field are told once, on its own line, where they may be hidden. They stand below it a second time."""
     known, gone = {node['nodeId']: node for node in nodes}, set()
-    waiting = [child for node in filled(nodes) if _value(node, 'value') or _names_a_secret(_value(node, 'name')) for child in node.get('childIds') or []]
+    fields = [node for node in filled(nodes) if _value(node, 'role') in WRITTEN_IN or _value(node, 'value') == HIDDEN]   # an editor is read by the words in it
+    waiting = [child for node in fields if _value(node, 'value') or _names_a_secret(_value(node, 'name')) for child in node.get('childIds') or []]
     while waiting:
         node = known.get(waiting.pop())
         if node and node['nodeId'] not in gone and _value(node, 'role') not in ('listbox', 'option'):   # what can be chosen is no secret

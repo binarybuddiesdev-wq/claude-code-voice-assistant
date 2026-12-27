@@ -206,7 +206,7 @@ class Hand:
         """What you filled in for yourself is not told: a password, a code, a card. Not known counts as that."""
         for node in browsing.filled(nodes):
             try:
-                secret = browsing.is_secret(*self._about(number, node['backendDOMNodeId']), browsing.label(node))
+                secret = browsing.holds_a_card(browsing.holds(node)) or browsing.is_secret(*self._about(number, node['backendDOMNodeId']), browsing.label(node))
             except (Gone, KeyError):
                 secret = True
             if secret:
