@@ -45,6 +45,7 @@ def _windows():
     kernel.InitializeProcThreadAttributeList.argtypes = pointer, number, number, pointer
     kernel.UpdateProcThreadAttribute.argtypes = pointer, number, ctypes.c_size_t, pointer, ctypes.c_size_t, pointer, pointer
     kernel.CreateProcessW.argtypes = wintypes.LPCWSTR, wintypes.LPWSTR, pointer, pointer, wintypes.BOOL, number, pointer, wintypes.LPCWSTR, pointer, pointer
+    kernel.SetConsoleCtrlHandler.argtypes = pointer, wintypes.BOOL
     kernel.ReadFile.argtypes = kernel.WriteFile.argtypes = wintypes.HANDLE, pointer, number, pointer, pointer
     kernel.WaitForSingleObject.argtypes = wintypes.HANDLE, number
     kernel.GetExitCodeProcess.argtypes = wintypes.HANDLE, pointer
@@ -130,6 +131,7 @@ class Console:
         start, program = _Start(size=ctypes.sizeof(_Start), flags=OWN_HANDLES, attributes=ctypes.addressof(self.attributes)), _Program()
         block = ctypes.create_unicode_buffer('\0'.join(f'{name}={value}' for name, value in sorted(environment.items(), key=lambda pair: pair[0].upper())) + '\0')
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline(command))
+        _sure(self.kernel.SetConsoleCtrlHandler(None, False))   # we were begun alone (programs.ALONE), and Windows hands "take no notice of Ctrl+C" on to all that is started from there
         _sure(self.kernel.CreateProcessW(command[0], line, None, None, False, MORE_DETAILS | UNICODE_ENVIRONMENT, block, str(folder), ctypes.byref(start), ctypes.byref(program)))
         self.kernel.CloseHandle(program.thread)
         return program

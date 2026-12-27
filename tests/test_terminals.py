@@ -964,5 +964,28 @@ class Settings(unittest.TestCase):
         self.assertEqual(state.load_config()['terminal_font'], settings.DEFAULTS['terminal_font'])
 
 
+class StoppedWithCtrlC(unittest.TestCase):
+    """In the real console of Windows, and begun as the app begins it: alone, for which Windows tells a program and all that it starts to take no notice of Ctrl+C."""
+    KEEPER = """
+import ctypes, os, sys, threading
+sys.path.insert(0, sys.argv[1])
+from friday.outside import console
+one = console.Console([sys.executable, '-I', '-c', 'import time; print("runs", flush=True); time.sleep(40)'], sys.argv[1], dict(os.environ))
+seen = b''
+while b'runs' not in seen:
+    seen += one.read() or sys.exit('it ended by itself')
+threading.Thread(target=lambda: all(iter(one.read, b'')), daemon=True).start()
+one.write(b'\x03')
+ended = one.kernel.WaitForSingleObject(one.program.process, 8000) == 0
+one.close()
+open(sys.argv[2], 'w').write('stopped' if ended else 'goes on')
+"""
+
+    def test_a_running_program_stops(self):
+        with tempfile.TemporaryDirectory() as folder:
+            told = Path(folder, 'told.txt')
+            subprocess.run([sys.executable, '-I', '-c', self.KEEPER, str(state.ROOT), str(told)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40, check=True, creationflags=programs.ALONE)
+            self.assertEqual(told.read_text(), 'stopped')
+
 if __name__ == '__main__':
     unittest.main()
