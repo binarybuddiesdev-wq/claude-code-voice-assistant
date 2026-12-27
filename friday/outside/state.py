@@ -214,7 +214,7 @@ def mark_speaking():
 def another_part_speaks(within):
     """A command such as `friday name` speaks by itself; the listener must not take that for you."""
     try:
-        return time.time() - SPEAKING.stat().st_mtime < within and SPEAKING.read_text() != str(os.getpid())
+        return time.time() - SPEAKING.stat().st_mtime < within and patiently(SPEAKING.read_text) != str(os.getpid())
     except OSError:
         return False
 

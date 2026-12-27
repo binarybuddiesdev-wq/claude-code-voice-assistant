@@ -1018,7 +1018,7 @@ class DamagedOrInUse(unittest.TestCase):
     def test_what_another_part_has_just_written_is_read_a_moment_later(self):
         from friday.logic import missed, speaking
         line, mark, mine = state.QUEUE / '5-0-0.json', state.ASKING / 'held', state.MINE
-        forget(self, line, mark, mine)
+        forget(self, line, mark, mine, state.SPEAKING)
         state.write_atomic(line, '{"phrase": "okay"}')
         with self.held(line):
             self.assertTrue(speaking.Speaking.from_queue(mock.Mock(config=state.load_config()), line))
@@ -1027,6 +1027,9 @@ class DamagedOrInUse(unittest.TestCase):
         for ask, expected in ((state.question_kind, 'shown'), (state.question_owner, 7), (state.is_small, True), (lambda mark: mark in state.open_questions(), True)):
             with self.held(mark):
                 self.assertEqual(ask(mark), expected)   # else a key could be pressed while a question is open
+        state.SPEAKING.write_text('1')
+        with self.held(state.SPEAKING):
+            self.assertTrue(state.another_part_speaks(5))   # else it takes the voice of a command for yours
         state.write_atomic(mine, '12')
         calls, learn = missed.JustMissed(), mock.Mock(return_value='learned')
         calls.calls = [(12, 'sound')]

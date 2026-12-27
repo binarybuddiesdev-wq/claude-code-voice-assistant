@@ -10,7 +10,7 @@ The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](do
 - **Nothing stays** of what websites saved when the app is closed, unless you switch on "Keep me signed in".
 
 **Better**
-- **Nothing is lost when Windows holds a file for a moment.** What it should say, your spoken yes or no and the sign that a question is open are read again until they can be read.
+- **Nothing is lost when Windows holds a file for a moment.** What it should say, your spoken yes or no, the sign that a question is open and the one that a command is speaking are read again until they can be read.
 
 ## After 0.9 beta: it learns more surely (`885b356`)
 

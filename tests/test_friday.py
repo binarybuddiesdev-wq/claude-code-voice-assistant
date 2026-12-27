@@ -348,7 +348,10 @@ class OwnVoice(unittest.TestCase):
         listener.conversation.feed = fed.append
         code = ("import threading, numpy as np; from friday.outside import voice; from unittest import mock\n"
                 "with mock.patch.object(voice.sounddevice, 'OutputStream'): voice.play([np.zeros(2400)], threading.Event())")
+        began = time.time()
         subprocess.run([sys.executable, '-c', code], cwd=state.ROOT, check=True)
+        self.assertGreaterEqual(state.SPEAKING.stat().st_mtime, began - 0.1)   # it made its mark by itself
+        os.utime(state.SPEAKING)   # a slow computer needs longer to end that program than the echo lasts
         listener.hear(BLOCK)
         self.assertEqual(fed, [])
         time.sleep(0.7)
