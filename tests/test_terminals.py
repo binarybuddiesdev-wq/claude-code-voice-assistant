@@ -582,13 +582,15 @@ class ARealTerminal(unittest.TestCase):
         about = lambda: next(one for one in self.all.terminals()['list'] if one['id'] == made)
         self.assertEqual(about()['state'], 'closed')
         self.assertIn('problem', self.all.terminal_read(made, 0, 0))
-        self.all.terminal_again(made)
+        with mock.patch.object(keeper, 'ask', wraps=keeper.ask) as asked:
+            self.all.terminal_again(made)
+        self.assertEqual([call.kwargs for call in asked.call_args_list if call.args[1] == 'type'], [{'text': 'claude --continue'}], 'written, and you press Enter')
         self.assertEqual(about()['state'], 'shell')
         at, seen, end = 0, b'', time.monotonic() + 10
         while b'claude --continue' not in seen and time.monotonic() < end:
             read = keeper.ask(made, 'read', at=at, wait=1)
             at, seen = read['at'], seen + b''.join(base64.b64decode(some) for *_, some in read['pieces'])
-        self.assertTrue(seen.endswith(b'claude --continue') or b'claude --continue\x1b' in seen, 'written, and you press Enter')
+        self.assertIn(b'claude --continue', seen)   # what comes after it depends on where the line ends, which the length of the folder decides
         self.all.terminal_end(made)
 
 
