@@ -1,6 +1,6 @@
 # What was built, and why
 
-23 to 27 December 2026. Every step is also in `git log`; `git tag -n` lists the versions to go back to.
+23 to 28 December 2026. Every step is also in `git log`; `git tag -n` lists the versions to go back to.
 
 1. **First version.** Goal: talk to Claude Code hands-free, in Telugu mixed with English, for free, and hear short natural answers. Wake word,
    voice check, Claude Code's own voice input for speech to text, Microsoft's voices for speaking. (tag `before-ten`)
@@ -134,6 +134,7 @@
     Dropped: a smaller helper for each terminal (13 MB, 8 of them Python itself; the rest would have meant writing its locked connection anew), and Electron, which brings a whole browser along.
 47. **A setup file.** To use the assistant one had to install Python and let `install.cmd` load the libraries. Now one file brings all of it. Installed over itself with a terminal open, the first try stopped half way and left a broken copy: one file of Python has no number, so it was to be replaced while it ran. So the old version is moved aside as a whole and comes back after a fault.
     It would also have failed on a new Windows, which lacks a runtime of Microsoft that is on every computer of a programmer; found by reading what each library asks for, not by a trial here. Not taken: one single `.exe` that unpacks itself at each start (slow, and virus scanners dislike it), and an MSI, which nobody here needs.
+48. **Voices without a ban on commercial use, and the way to a signature.** SignPath Foundation signs open source for free. The Hindi voice without internet forbade commercial use, so it was taken out. GitHub can now build the setup file, so that anyone can see where it comes from.
 
 ## Tried and dropped
 
@@ -169,7 +170,7 @@
 - "What is still open" on a good morning is Claude's judgement from short notes.
 - Sometimes a second voice is reported and it is not certain that there was one. Then nothing of that message is remembered.
 - The makers of the lively voice may have ended their support for it; that is not confirmed. A copy that you have goes on working, its fingerprint is fixed, and without it the assistant speaks with the other voices.
-- `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over.
+- `edge-tts` is an unofficial way to Microsoft's voices and can stop working. The voice on this computer then takes over, in Telugu and English; in Hindi, Tamil and Kannada the assistant stays silent, with two low tones.
 - When the power goes between the two moves of the folder with the libraries, or before the new version has been tried, an update does not put itself right: then unzip the program again. Names, voices and settings are elsewhere and stay.
 - In the second in which an update exchanges the files, a prompt in Claude Code may show an error of the hook; the prompt itself is not lost.
 - The assistant depends on Claude Code's voice input and hooks, so a large change there can need a change here.

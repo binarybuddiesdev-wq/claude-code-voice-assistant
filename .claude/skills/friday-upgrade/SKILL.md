@@ -33,8 +33,8 @@ A pull request of Dependabot is a suggestion: the same steps, and the user decid
 
 ## GitHub's own tools
 
-`actions/checkout` and `actions/setup-python` in `.github/workflows/tests.yml` run only on GitHub, never on the user's computer, so there is nothing to try by hand. Instead:
+The actions in `.github/workflows` (`tests.yml`, and `build-installer.yml`, which also fixes Inno Setup and Python by their fingerprints) run only on GitHub, never on the user's computer, so there is nothing to try by hand. Instead:
 
 1. The fingerprint must be the one of the official release: `git ls-remote --tags https://github.com/actions/checkout`. The version stands behind it only as a comment, which anybody can write.
-2. Read the releases in between for what was removed or is no longer allowed, and compare it with what `tests.yml` uses.
-3. Nothing but these lines may be different: `git diff main...<branch>`. "tests" has to be green on the pull request, and once more on `main` afterwards.
+2. Read the releases in between for what was removed or is no longer allowed, and compare it with what the workflows use.
+3. Nothing but these lines may be different: `git diff main...<branch>`. "tests" has to be green on the pull request, and once more on `main` afterwards. "build installer" does not run on a pull request: after a change there, start it by hand.

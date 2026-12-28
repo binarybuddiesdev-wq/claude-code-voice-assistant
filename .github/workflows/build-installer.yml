@@ -1,0 +1,41 @@
+# Builds the setup file from what is committed, so that anyone can see where it comes from. It publishes and signs nothing, and gets no keys.
+name: build installer
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: '3.14.7'   # the one that goes into the setup file, see tools/installer.py
+      - run: python -m pip install --require-hashes --disable-pip-version-check -r requirements.txt
+      - name: Get Inno Setup and the small package of Python
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile "$env:RUNNER_TEMP\inno.exe"
+          if ((Get-FileHash "$env:RUNNER_TEMP\inno.exe").Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') { throw 'Not the expected Inno Setup' }
+          $setup = Start-Process "$env:RUNNER_TEMP\inno.exe" -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$env:LOCALAPPDATA\Programs\Inno Setup 7`""
+          if ($setup.ExitCode -ne 0) { throw "Inno Setup ended with $($setup.ExitCode)" }
+          Invoke-WebRequest https://www.python.org/ftp/python/3.14.7/python-3.14.7-embed-amd64.zip -OutFile "$env:RUNNER_TEMP\python-embed.zip"   # installer.py checks its fingerprint
+      - name: Build the setup file
+        shell: pwsh
+        run: |
+          $env:USERPROFILE = "$env:RUNNER_TEMP\home"   # the libraries name GitHub's own account, which installer.py would take for the builder
+          New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          python tools/installer.py "$env:RUNNER_TEMP\python-embed.zip"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: voice-assistant-setup
+          path: releases/voice-assistant-setup.exe
+          if-no-files-found: error

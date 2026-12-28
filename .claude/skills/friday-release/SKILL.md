@@ -42,7 +42,7 @@ A push to `main` reaches nobody who uses "Check for updates". They get only what
 2. `venv\Scripts\python tools\try_update.py` has to be good, then commit, review and push as above.
 3. **Only the user**, in their own terminal, because a password is typed: `tools\release.py key` once and for all (then commit `update.pub`, the public half), and `tools\release.py make` for each version. Never ask for that password, never open or copy the secret key.
    It lies in `%USERPROFILE%\.friday-voice-release`. When it is lost, no installed copy can be updated any more; when somebody else has it, they can send a program to every user: then say so in public at once.
-   For people without Python also `venv\Scripts\python tools\installer.py <Python's small package>` from the same commit; try it as `friday-test` says, and publish its fingerprint with it.
+   For people without Python also `venv\Scripts\python tools\installer.py <Python's small package>` from the same commit; try it as `friday-test` says, and publish its fingerprint with it. GitHub can build it, too (Actions, "build installer", or a pushed `v` tag): it publishes and signs nothing.
 4. The user publishes the four files as the tool says, and the setup file beside them: not as a pre-release, and as the latest one. The repository has to be public. Then "Check for updates" in a copy that did not come from Git.
 
 Report what was updated in the guides, the skills and the app (or that nothing had to be), what was pushed and where, the number of tests, and what nobody has tried with a real microphone yet. If the assistant was off before, it is still off.

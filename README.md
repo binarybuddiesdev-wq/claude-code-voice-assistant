@@ -124,7 +124,6 @@ These parts in this folder were made by others and keep their own terms. The tex
 | End of a sentence: `turn.onnx` | [Smart Turn](https://huggingface.co/pipecat-ai/smart-turn-v3) | BSD-2 |
 | Voice without internet, English | [Piper voices](https://huggingface.co/rhasspy/piper-voices), ljspeech | Public domain |
 | Voice without internet, Telugu | Piper voices, padmavathi, from IndicVoices-R by AI4Bharat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Voice without internet, Hindi | Piper voices, priyamvada | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): **not for commercial use** |
 | The glass in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
 | The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
 | The console behind it: `conpty.dll`, `OpenConsole.exe` | [Windows Terminal](https://github.com/microsoft/terminal) 1.25, Microsoft | MIT, `licenses/Windows-Terminal-MIT.txt` |
@@ -137,4 +136,12 @@ These parts in this folder were made by others and keep their own terms. The tex
 The voices luna and leo load [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone when you first choose one. Its code is MIT, the model has the
 [OpenRAIL-M licence](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which forbids harmful uses.
 No sound of the online voices is in this folder: the app gets an example from Microsoft when you press play. Microsoft's and Sarvam's own terms hold for what their voices say.
-For commercial use take out the Hindi voice, and check the rest yourself.
+For commercial use, check all of these terms yourself.
+
+## Code signing policy
+
+**The setup file is not signed yet.** We plan to apply to [SignPath Foundation](https://signpath.org) for free code signing for open source. Until then Windows warns about it, and the fingerprint on the page of the release is the way to check your copy.
+
+- **What is built:** the workflow [build-installer.yml](.github/workflows/build-installer.yml) builds the setup file from this repository. The file of 27 December 2026 was built before that, on the author's computer.
+- **Who does what:** author, reviewer and approver of releases: [binarybuddiesdev-wq](https://github.com/binarybuddiesdev-wq). Changes from others are reviewed before they are taken in.
+- **Privacy:** what leaves your computer, and when, is in [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md).

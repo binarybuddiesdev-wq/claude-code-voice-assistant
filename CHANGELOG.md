@@ -2,7 +2,15 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: a browser in the app
+## After 0.9 beta: the Hindi voice without internet is gone
+
+**Changed**
+- **The voice without internet for Hindi is gone,** because its terms forbid commercial use. With internet Hindi is spoken as before. Without it, or with "Speak without internet" on, the assistant now stays silent in Hindi, with two low tones, as in Tamil and Kannada.
+
+**New**
+- **GitHub can build the setup file** from this repository (Actions, "build installer"). It is not signed yet.
+
+## After 0.9 beta: a browser in the app (`054e48b`)
 
 **New**
 - **One setup file for people without Python:** a double click, and Python and all libraries are there, only for your own Windows account. A newer one goes over it and keeps your voice, your names and open terminals. It is not signed yet, so Windows warns about it.
