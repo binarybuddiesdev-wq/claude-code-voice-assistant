@@ -2,7 +2,12 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: the Hindi voice without internet is gone
+## After 0.9 beta: the ring is no longer missing after a start
+
+**Better**
+- **The window no longer opens with a sky and no ring.** Drawing could begin before the whole page was loaded, fail, and never begin again. It happened by chance, on some starts.
+
+## After 0.9 beta: the Hindi voice without internet is gone (`6c3fbc4`)
 
 **Changed**
 - **The voice without internet for Hindi is gone,** because its terms forbid commercial use. With internet Hindi is spoken as before. Without it, or with "Speak without internet" on, the assistant now stays silent in Hindi, with two low tones, as in Tamil and Kannada.
