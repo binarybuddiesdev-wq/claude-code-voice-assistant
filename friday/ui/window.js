@@ -140,7 +140,9 @@ let away = false;   // the window is minimised
 const unseen = () => document.hidden || away;
 const RESTS = 6000;   // thousandths of a second without movement, then the engine gives its memory back
 function pause() { sky.running = false; clearTimeout(sky.later); sky.later = setTimeout(() => { if (!sky.running) engine.release(); }, unseen() ? 500 : RESTS); }
-function wake() { if (engine && !sky.running && !unseen()) { sky.running = true; requestAnimationFrame(loop); } }
+// Not before the whole page is there: the drawing uses `web` and `terms`, from later scripts, and a picture that fails is never followed by another.
+function wake() { if (engine && !sky.running && !unseen() && document.readyState != 'loading') { sky.running = true; requestAnimationFrame(loop); } }
+addEventListener('DOMContentLoaded', wake);
 // A computer that is slow for a while gets a ring that rests, so that everything else stays quick. Later it is tried again, each time after a longer while.
 const TOO_SLOW = 45, LOOKS = 4000, PATIENCE = 3;   // thousandths of a second for one picture, how long one look takes, and how many slow looks follow one another
 const pressed = {last: 0, sum: 0, count: 0, slow: 0, minutes: 2};

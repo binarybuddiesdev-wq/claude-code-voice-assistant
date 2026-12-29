@@ -171,13 +171,13 @@ class SmallTalk(unittest.TestCase):
 
     def test_with_somebody_near_you_a_joke_is_still_answered_but_nothing_personal_comes_up_or_is_kept(self):
         memory.note('likes trains')
-        say('my exam is on Monday', 'TALK\n🔊 Good luck!')
+        say('my chemistry exam is soon', 'TALK\n🔊 Good luck!')
         reminders.add('60', 'call the bank')
         sorting.learned('the trains need water', 'talk', from_you=True)
         kept = {file: file.read_bytes() for file in (sorting.FILE, memory.FACTS, *memory._files())}
         self.assertIn('block', self.beside('tell me a joke about trains', 'TALK\n🔊 Choo!\n📝 remember: likes planes\n📝 do: forget talk exam\n📝 do: language hindi\n📝 do: off'))
         self.assertEqual(queued()[-1], {'text': 'Choo!'})
-        for private in ('likes trains', 'Monday', 'call the bank', 'need water'):
+        for private in ('likes trains', 'chemistry', 'call the bank', 'need water'):
             self.assertNotIn(private, say.asked[0][1])
         self.assertEqual({file: file.read_bytes() for file in kept}, kept)
         self.assertNotIn('joke', small_talk.RECENT.read_text(encoding='utf-8'))

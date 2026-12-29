@@ -184,7 +184,7 @@ In any new terminal, or ask Claude to do it for you.
 | `friday browser-search google` | With whom the browser of the app looks for words: `google`, `bing` or `duckduckgo` |
 | `friday browser-keep on` / `off` | Whether websites in the browser of the app know you again after it was closed |
 | `friday private on` / `off` | Your voice never leaves this computer (downloads 290 MB once) |
-| `friday local-voice on` / `off` | Speak only with a voice on this computer (luna or leo in English once you have chosen one of them, otherwise a plainer one); nothing the assistant says goes online. Only Telugu, English and Hindi: in Tamil and Kannada the assistant then stays silent, with two low tones |
+| `friday local-voice on` / `off` | Speak only with a voice on this computer (luna or leo in English once you have chosen one of them, otherwise a plainer one); nothing the assistant says goes online. Only Telugu and English: in Hindi, Tamil and Kannada the assistant then stays silent, with two low tones |
 | `friday movement calm` / `text-size large` / `corner left` | How the window and the widget look. The three looks of before (`friday material`) are gone: the colour now shows what the assistant does |
 | `friday protect` | Let no other account on this computer change the assistant's program files, administrators excepted (done by the installer) |
 | `friday terminal size 16` | A setting of the terminals in the app. Also `font Consolas`, `gap 1.5`, `cursor bar`, `blink off`, `shell cmd` (or `powershell`, `bash`, `vs-cmd`, `vs-powershell`), `split 200` (the height of the list above the agents, 0 = by itself), `where same` (a new one opens in the folder you are in), `copy on`, `warn off`, `rest off` |

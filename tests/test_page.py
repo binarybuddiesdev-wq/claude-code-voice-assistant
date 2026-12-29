@@ -139,6 +139,23 @@ class NothingBecomesAPartOfThePage(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node.js is not here; the assistant itself does not need it')
+class TheRingStartsWhenThePageIsWhole(unittest.TestCase):
+    """The drawing uses parts from scripts that come after window.js. A picture asked for before they were there stopped it for good: the sky without a ring."""
+    def test_no_picture_is_asked_for_while_scripts_are_still_coming(self):
+        browser = BROWSER.replace('const document = any,', "const document = new Proxy({}, {get: (_, name) => name == 'readyState' ? STATE : name == 'hidden' ? false : any}),")
+        browser = browser.replace('addEventListener = () => 0,', 'addEventListener = (what, then) => what == "DOMContentLoaded" && WHOLE.push(then),')
+        script = "let STATE = 'loading', frames = 0; const WHOLE = [], requestAnimationFrame = () => frames++; class Engine {}\n" + browser
+        script += '\n'.join((UI / file).read_text(encoding='utf-8') for file in ('icons.js', 'scene.js', 'pages.js', 'window.js'))
+        script += "\nwake(); const early = frames; STATE = 'interactive'; WHOLE.forEach(then => then()); console.log(JSON.stringify([early, frames]));"
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, 'page.js')
+            file.write_text(script, encoding='utf-8')
+            done = subprocess.run([shutil.which('node'), str(file)], capture_output=True, encoding='utf-8', timeout=30, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        self.assertEqual(json.loads(done.stdout), [0, 1])
+
+
+@unittest.skipUnless(shutil.which('node'), 'Node.js is not here; the assistant itself does not need it')
 class TheEngine(unittest.TestCase):
     """What it decides, without drawing: a real picture needs a graphics chip."""
     def asked(self, script):

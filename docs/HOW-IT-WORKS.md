@@ -99,6 +99,9 @@ The file `wanted` in `%USERPROFILE%\.friday-voice` exists while you want the ass
 The small Python gets `venv` and `ensurepip` from the full one of the same number, because an update with newer libraries needs them. Nothing in it may name the computer it was built on: the tool looks through every file and refuses. `tools/setup/assistant.iss` tells Inno Setup what to do on the other computer:
 all of the version before is moved aside, and comes back when anything goes wrong; the Python of a terminal that is open stays where it is; the place of Python is written into `venv\pyvenv.cfg`.
 
+`.github/workflows/build-installer.yml` does the same on a fresh computer of GitHub, when it is started by hand (Actions, "build installer") or a tag beginning with `v` is pushed. It gets Python's package and Inno Setup from their makers, checks both by their fingerprints and keeps the setup file with the run. It publishes and signs nothing.
+The libraries were built on GitHub's computers and name their account, so the workflow gives the build an empty home folder of its own; otherwise the search for names would refuse them.
+
 ## Four layers
 
 ```mermaid
@@ -251,4 +254,4 @@ These hold, too:
 - `xterm.js`, `xterm-fit.js`, `xterm-webgl.js` and `xterm.css` are the files of the npm packages `@xterm/xterm` 6.0.0, `@xterm/addon-fit` 0.11.0 and `@xterm/addon-webgl` 0.19.0, without the last line that names a source map. Exchange them only for a newer version as a whole.
 - `conpty.dll` and `OpenConsole.exe` in `friday/conpty` are Microsoft's console 1.25.260303002 of Windows Terminal and VS Code, signed by Microsoft. `console.py` loads them only with the right fingerprint (`FILES`), otherwise the console inside Windows is used. That one gives each vowel sign of Telugu, Hindi and others a place of its own, Claude Code does not, and so
   letters were lost and old lines stayed. `letters.js` counts in the page as the console in use does.
-- A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones, also of its own tools for the tests (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.
+- A new or changed library needs its version and SHA-256 fingerprints in `requirements.txt`. Once a month GitHub suggests newer ones, also of its own tools in the workflows (`.github/dependabot.yml`); the skill `friday-upgrade` says what to look at.

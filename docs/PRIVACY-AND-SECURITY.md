@@ -26,7 +26,7 @@ into each version that you save, and everybody can read them in a public reposit
 | Looking for a newer version, only when you press the button or switched on "Check once a day" | GitHub is asked for a file; it sees your internet address, as with every page you open | The same |
 | Listening for the name, voice check | On this computer | On this computer |
 
-`friday local-voice on` speaks with a voice on this computer, so that no spoken line goes online. There is none for Tamil and Kannada. With luna or leo as your voice, English lines stay here without it.
+`friday local-voice on` speaks with a voice on this computer, so that no spoken line goes online. There is none for Hindi, Tamil and Kannada. With luna or leo as your voice, English lines stay here without it.
 
 Private mode was tried in daily use and switched off again: plain Telugu was right, but English words were misspelled, and Claude Code's REC sign is not there.
 
@@ -42,7 +42,7 @@ Private mode was tried in daily use and switched off again: plain Telugu was rig
   the folder `examples` of your data. `friday local-voice on` stops all of it. Claude is asked to keep private things out of it. As a second net
   the assistant removes addresses, folders, keys and long numbers, and in a line about a password, PIN or OTP every number. A password that is an ordinary word cannot be recognised.
   `edge-tts` is an unofficial client for that service, so it can stop working. Then, or without internet, a plainer voice on
-  this computer speaks (Telugu, English and Hindi).
+  this computer speaks (Telugu and English).
 
 - Paused and off both mean that the microphone is really closed, not only ignored. Both also end a recording that Claude Code had just begun for the assistant.
   Your pause stays until you end it: also when a program crashes and starts again, when you sign in to Windows, and when a recording of a name or a voice is over.
