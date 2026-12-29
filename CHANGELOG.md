@@ -2,7 +2,12 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: the ring is no longer missing after a start
+## After 0.9 beta: the design, to click through
+
+**New**
+- **The design that the app was built from** is in [docs/design](docs/design/README.md). Download it and open it in a browser; its guide says how. The app itself is unchanged.
+
+## After 0.9 beta: the ring is no longer missing after a start (`bc56c72`)
 
 **Better**
 - **The window no longer opens with a sky and no ring.** Drawing could begin before the whole page was loaded, fail, and never begin again. It happened by chance, on some starts.

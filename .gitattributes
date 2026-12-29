@@ -4,6 +4,7 @@ friday/ui/*.js text eol=lf
 friday/ui/src/*.js text eol=lf
 friday/ui/*.css text eol=lf
 friday/ui/*.html text eol=lf
+docs/design/* text eol=lf
 *.mp3 binary
 *.ico binary
 *.dll binary

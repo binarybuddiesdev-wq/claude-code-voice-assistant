@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Voice engine app design</title><meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300..700&family=Funnel+Sans:wght@300..700&family=Anek+Telugu:wght@300..700&display=swap">
+<style>
+:root{--ink:#fff;--soft:#ffffffd1;--rule:#ffffff2e;--accent:#fff;--deep:#0b1a3a}
+*{box-sizing:border-box;margin:0;min-width:0}
+body{height:100dvh;overflow:hidden;background:#0d1b36;color:var(--ink);font:400 16px/1.5 'Funnel Sans','Anek Telugu','Nirmala UI',sans-serif}
+button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer}:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--deep) 0,transparent 62%);opacity:.38;transition:opacity .9s}[data-page]:not([data-page=now]) .shade{opacity:.82}
+header{position:fixed;inset:0 0 auto;display:flex;align-items:center;padding:26px 40px;z-index:3}
+header b{font:500 19px 'Funnel Display','Anek Telugu'}nav{margin-inline-start:auto;display:flex;gap:30px}
+nav button{padding:8px 0;color:var(--soft);position:relative;transition:color .3s}nav button:hover,nav [aria-current]{color:#fff}nav button::after{content:'';position:absolute;inset:auto 0 2px;height:1.5px;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.16,1,.3,1)}nav [aria-current]::after{transform:none}
+#now{position:fixed;left:40px;bottom:88px;z-index:2;max-width:min(620px,88vw);transition:opacity .5s,transform .8s cubic-bezier(.16,1,.3,1)}
+[data-page]:not([data-page=now]) #now{opacity:0;transform:translateY(24px);pointer-events:none;visibility:hidden}
+h1{font:300 clamp(52px,7.2vw,104px)/.94 'Funnel Display','Anek Telugu';letter-spacing:-.045em}h1 span{display:inline-block;white-space:pre;animation:up .8s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes up{from{opacity:0;transform:translateY(.45em);filter:blur(10px)}}
+#sub{font-size:20px;color:var(--soft);margin-top:18px;min-height:30px}
+.acts{display:flex;gap:10px;margin-top:24px}.acts button{height:48px;padding:0 24px;border-radius:14px;background:#ffffff1f;backdrop-filter:blur(18px);font-weight:500;transition:background .25s}.acts button:hover{background:#ffffff3d}.acts button:first-child{background:#fff;color:var(--deep)}
+#page{position:fixed;z-index:2;inset:92px auto 72px 40px;width:min(520px,calc(100vw - 80px));overflow:auto;scrollbar-width:none;padding-bottom:30px;mask:linear-gradient(#000 88%,transparent)}
+#page>*{animation:up .7s cubic-bezier(.16,1,.3,1) backwards}[data-page=now] #page{display:none}
+h2{font:300 56px/1 'Funnel Display';letter-spacing:-.035em;margin:14px 0 26px}h3{font:500 17px 'Funnel Display';margin:30px 0 6px}
+.row{display:flex;gap:18px;align-items:center;padding:15px 0;border-top:1px solid var(--rule)}.row div{flex:1}.row b{font-weight:500;display:block}.row small{color:var(--soft);font-size:14.5px}.row time{width:58px;color:var(--soft);font-variant-numeric:tabular-nums}
+.btn{height:38px;padding:0 16px;border-radius:11px;background:#ffffff24;font-weight:500;white-space:nowrap}.btn:hover{background:#ffffff40}
+.sw{width:58px;height:32px;border-radius:16px;position:relative;flex:none;background:#0004;box-shadow:inset 0 1px 4px #0007,inset 0 0 0 1px #ffffff2e;overflow:hidden;transition:box-shadow .4s}
+/* the light that fills it, and the ring of the app as its button: hollow when off, lit when on */
+.sw::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--lamp),var(--deep) 45%),var(--lamp));opacity:0;transform:translateX(-45%);transition:opacity .35s,transform .5s cubic-bezier(.16,1,.3,1)}
+.sw::after,.sw::before{box-sizing:border-box}.sw::after{content:'';position:absolute;top:5px;left:5px;width:22px;height:22px;border-radius:50%;border:3px solid #ffffffa6;background:transparent;transition:left .42s cubic-bezier(.3,1.35,.5,1),width .2s,border .3s,background .3s,box-shadow .4s}
+.sw:hover::after{border-color:#fff}.sw:active::after{width:28px}.sw[aria-checked=true]:active::after{left:25px}
+.sw[aria-checked=true]{box-shadow:inset 0 0 0 1px #ffffff52,0 0 18px -4px var(--lamp)}.sw[aria-checked=true]::before{opacity:1;transform:none}.sw[aria-checked=true]::after{left:31px;border:6px solid #fff;background:var(--lamp);box-shadow:0 2px 7px #0006,0 0 12px var(--glow)}
+.seg{display:flex;gap:4px}.seg button{height:36px;padding:0 13px;border-radius:10px;color:var(--soft)}.seg [aria-pressed=true]{background:#fff;color:var(--deep);font-weight:500}
+footer{position:fixed;inset:auto 40px 24px;z-index:3;display:flex;gap:18px;align-items:center;font-size:14.5px;color:var(--soft)}footer button{padding:6px 0}footer [aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:5px}footer .play{margin-inline-start:auto;color:#fff;font-weight:500}
+@media(max-width:720px){header,footer{padding-inline:0;inset-inline:20px;gap:12px;flex-wrap:wrap}nav{gap:16px}#now,#page{left:20px}}
+</style>
+<link rel="stylesheet" href="xterm.css"><link rel="stylesheet" href="terminal.css"><script src="xterm.js"></script><script src="fit.js"></script><script src="walls.js"></script><link rel="stylesheet" href="pages.css"><link rel="stylesheet" href="browser.css"><script src="browser.js"></script><script src="terminal.js"></script><script src="pages.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head>
+<body data-page="now"><canvas id="c" aria-hidden="true"></canvas><div class="shade"></div>
+<header><b>Nova</b><nav id="nav" aria-label="Places"></nav><button class="ic" id="seek" aria-label="Search everything" title="Go anywhere (Ctrl+K)"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3 17 17"/></svg></button><button class="ic" id="helpme" aria-label="Help" title="Help"><svg viewBox="0 0 20 20"><path d="M7.300 7.400a2.800 2.800 0 1 1 4.100 2.500c-.9.500-1.400 1-1.400 2M10 14.900h.01"/></svg></button></header>
+<section id="now"><h1 id="head"></h1><p id="sub" role="status"></p><div class="acts" id="acts"></div></section>
+<main id="page"></main><section id="browse" aria-label="Browser"></section>
+<section id="claude" aria-label="Terminals"><aside><div class="top"><h3>Terminals</h3><button class="ic" data-act="bg" aria-label="Background of this terminal" title="Background of this terminal"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><circle cx="7" cy="8" r="1.4"/><path d="m3 14.5 4.2-3.7 2.8 2.4 3.2-3.4 4.3 4.2"/></svg></button><button class="ic" data-act="set" aria-label="Terminal settings" title="Terminal settings (Ctrl+,)"><svg viewBox="0 0 20 20"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg></button><button class="ic" id="whole" data-act="full"></button><button class="ic" id="fold" aria-label="Fold the sidebar" title="Fold the sidebar" aria-expanded="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13M13.5 8l-2 2 2 2"/></svg></button></div><div id="list"></div><button class="btn" id="more" title="New terminal"><i>+</i><span>New terminal</span></button><div id="cut" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Height of Terminals and Agents" title="Drag to change the height. Double-click to reset"></div><div id="agents"><div class="top"><h3>Agents</h3><button id="order"></button></div><div id="crew"></div></div><div id="room"></div></aside><div id="panes"><div id="grip" title="Pull to change the sizes"></div></div><div id="bar"></div></section>
+<input type="file" id="picture" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" hidden><dialog id="sheet"></dialog><div id="chooser" hidden></div><section id="flock" aria-label="Your agents"><div id="away"></div><div id="herd" tabindex="-1"></div></section><div id="asks" role="dialog" aria-label="What Claude asks" hidden></div><dialog id="jump" aria-label="Go anywhere"><input id="jumpto" role="combobox" aria-expanded="true" aria-controls="jumps" placeholder="A project, a page or a setting" autocomplete="off" spellcheck="false"><div id="jumps" role="listbox"></div></dialog><div id="guide" hidden></div><div id="tip" role="tooltip" hidden></div><div id="rowmenu" role="menu" aria-label="This terminal" hidden></div><div id="say" role="status"></div><div id="desk"><div><h2>The app is closed</h2><p id="news"></p><button class="btn" id="open">Open the app again</button></div></div>
+<footer><button id="whatsnew">What is new</button><button id="nextnew">Next</button><button id="tryit" aria-expanded="false" aria-controls="demo">Try a state</button></footer><div id="demo" hidden><small>Only in this design</small><span id="states"></span><span><button id="play">Play a talk</button><button id="speak">Speak</button><button id="lots">20 agents</button><button id="shut">Close app</button></span></div>
+<script type="module">
+import * as T from 'three'
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js'
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js'
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js'
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js'
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
+const $=i=>document.getElementById(i),shot=location.hash.includes('shot'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+/* ---- state: light and air change with what happens ---- */
+const S={ // top of the air, its horizon, light one, light two, glow
+ waiting:{air:['#081b45','#5f8bd0'],lamps:['#ffffff','#8fb8ff'],glow:'#dbe9ff',name:'Waiting',head:'Say “Nova”',sub:'or press Ctrl+Alt+T',acts:['Pause','Repeat last reply','Turn off']},
+ listening:{air:['#4a0a2c','#f0744a'],lamps:['#ffd9b0','#ff4f86'],glow:'#ffb27a',name:'Listening',head:'I’m listening',sub:'Just stop talking when you’re done',acts:['Send now','Cancel']},
+ working:{air:['#101c58','#8f74ec'],lamps:['#c9e2ff','#7d6bff'],glow:'#a9c0ff',name:'Working',head:'Claude is on it',sub:'Running the tests in shop, 40 seconds so far',acts:['How far?','Pause']},
+ asking:{air:['#3f1f06','#d0a032'],lamps:['#fff0c4','#ffb347'],glow:'#ffd98a',name:'Asking',head:'May I run the tests?',sub:'Say “yes, allow it” or “no, stop there”',acts:['Yes','No']},
+ speaking:{air:['#04323c','#3fc9a6'],lamps:['#f2ffe9','#2fd6c4'],glow:'#b9ffe4',name:'Speaking',head:'All tests pass',sub:'And the login page is ready.',acts:['Stop','Say it again']},
+ paused:{air:['#12203c','#4d6385'],lamps:['#b9c8dd','#6d84a8'],glow:'#5b6c88',name:'Paused',head:'I’m paused',sub:'The microphone is closed until you resume',acts:['Resume','Turn off']},
+ off:{air:['#16181d','#4a4f59'],lamps:['#8b93a1','#5a616e'],glow:'#3a3f48',name:'Off',head:'I’m off',sub:'The microphone is closed',acts:['Turn on']}}
+let state='waiting',page='now',N=168,last='now',flip=1
+/* ---- stage ---- */
+const R=new T.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:shot})
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05
+const scene=new T.Scene,cam=new T.PerspectiveCamera(30,1,.1,80),C=h=>new T.Color(h)
+const mix={a:C(S.waiting.air[0]),b:C(S.waiting.air[1]),l1:C(S.waiting.lamps[0]),l2:C(S.waiting.lamps[1]),g:C(S.waiting.glow)}
+const AIR=`uniform vec3 a,b,g;uniform float t,e;vec3 sky(vec3 p){float w=.05*sin(p.x*3.+t*.12)+.035*sin(p.x*7.-t*.09+p.z*4.);float h=smoothstep(.34,-.3,p.y+w);vec3 c=mix(a,b,pow(h,1.6));float d=distance(p,normalize(vec3(.16,-.02,-1.)));return c+g*(.32+.35*e)*exp(-d*d*16.);}`
+const airs={a:{value:mix.a},b:{value:mix.b},g:{value:mix.g},t:{value:0},e:{value:0}}
+const air=new T.Mesh(new T.SphereGeometry(40,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:airs,
+ vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 p;'+AIR+'void main(){gl_FragColor=vec4(sky(normalize(p)),1.);}'}))
+scene.add(air)
+/* ---- one glass blade, twisted like that of a turbine ---- */
+const form=new T.Shape,w=.3,h=.03;form.moveTo(-w,0);form.quadraticCurveTo(-w,h,-w*.6,h);form.quadraticCurveTo(w*.3,h*1.25,w,0);form.quadraticCurveTo(w*.3,-h*.5,-w*.6,-h);form.quadraticCurveTo(-w,-h,-w,0)
+let geo=new T.ExtrudeGeometry(form,{depth:1,steps:12,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:2,curveSegments:6})
+geo.rotateX(-Math.PI/2);{const p=geo.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),a=y*.75,x=p.getX(i)*(1-.35*y*y),z=p.getZ(i);p.setXYZ(i,x*Math.cos(a)-z*Math.sin(a),y,x*Math.sin(a)+z*Math.cos(a))}}
+geo=toCreasedNormals(geo,.7)
+/* Glass without drawing the scene twice: the way of the light is worked out for red, green and blue alone, through the blade into the air and into the lamps of a photo studio. */
+const glow=new T.InstancedBufferAttribute(new Float32Array(N),1);geo.setAttribute('amp',glow)
+const glass=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...airs,l1:{value:mix.l1},l2:{value:mix.l2},on:{value:1}},
+ vertexShader:`attribute float amp;varying vec3 n,v;varying float y,m;void main(){mat4 k=modelMatrix*instanceMatrix;vec4 w=k*vec4(position,1.);mat3 q=mat3(instanceMatrix);n=mat3(modelMatrix)*(q*(normal/vec3(dot(q[0],q[0]),dot(q[1],q[1]),dot(q[2],q[2]))));v=w.xyz-cameraPosition;y=position.y;m=amp;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:AIR+`uniform vec3 l1,l2;uniform float on;varying vec3 n,v;varying float y,m;
+ float box(vec3 d,vec3 at,vec3 up,vec2 s,float soft){vec3 z=normalize(at),x=normalize(cross(up,z)),q=vec3(dot(d,x),dot(d,cross(z,x)),dot(d,z));vec2 p=abs(q.xy/max(q.z,.05))-s;return q.z>0.?smoothstep(soft,-soft,max(p.x,p.y)):0.;}
+ vec3 studio(vec3 d){float c=cos(t*.1),s=sin(t*.1);d.xz=mat2(c,s,-s,c)*d.xz;return l1*(3.4*box(d,vec3(-.8,.5,.5),vec3(0,1,0),vec2(.16,1.1),.05)+2.4*box(d,vec3(.1,1.,.25),vec3(0,0,1),vec2(.9,.16),.05)+1.7*box(d,vec3(.3,.2,-1.),vec3(0,1,0),vec2(.05,1.3),.03))+l2*(2.6*box(d,vec3(.9,-.1,.4),vec3(0,1,0),vec2(.22,.8),.12)+1.2*box(d,vec3(-.3,-1.,.3),vec3(0,0,1),vec2(1.2,.2),.1));}
+ void main(){vec3 V=normalize(v),K=normalize(n);if(dot(K,V)>0.)K=-K;float c=-dot(K,V),f=.04+.96*pow(1.-c,5.);vec3 o;
+ for(int i=0;i<3;i++){float ior=1.34+.075*float(i);vec3 q=refract(V,K,1./ior);q=normalize(q-K*.34*(1.-c));vec3 x=sky(q);x=pow(x,vec3(1.45))*1.12+studio(q)*.6;o[i]=x[i];}
+ vec3 film=.5+.5*cos(6.2832*(vec3(0.,.33,.67)+c*1.5+y*.35));o*=mix(vec3(1.),.5+1.05*film,.5*(1.-c));o*=1.-.42*pow(1.-c,2.);
+ o+=(sky(reflect(V,K))*.8+studio(reflect(V,K)))*f*on+studio(reflect(V,K))*.2*on;o+=g*m*(1.5*exp(-y*3.4)+.12)*on;gl_FragColor=vec4(o,1.);}`})
+const blades=new T.InstancedMesh(geo,glass,N),cores=new T.InstancedMesh(new T.CapsuleGeometry(.011,1,3,8).translate(0,.5,0),new T.MeshBasicMaterial({color:'#fff',transparent:true,blending:T.AdditiveBlending,depthWrite:false}),N)
+blades.frustumCulled=cores.frustumCulled=false;const rig=new T.Group;rig.add(blades,cores);scene.add(rig)
+/* ---- dust that the voice carries; it moves on the graphics card ---- */
+const M=6000,dg=new T.BufferGeometry,seed=new Float32Array(M*4);let r0=7;const rnd=()=>(r0=(r0*16807)%2147483647)/2147483647
+for(let i=0;i<M*4;i++)seed[i]=rnd();dg.setAttribute('position',new T.BufferAttribute(new Float32Array(M*3),3));dg.setAttribute('s',new T.BufferAttribute(seed,4))
+const dust=new T.Points(dg,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0},e:{value:0},c:{value:mix.g},px:{value:1},f:{value:1}},
+ vertexShader:`attribute vec4 s;uniform float t,e,px,f;varying float v;
+ vec3 n(vec3 p){return vec3(sin(p.y*1.7+t*.31)+cos(p.z*2.3-t*.23),sin(p.z*1.9-t*.27)+cos(p.x*2.1+t*.19),sin(p.x*1.6+t*.21)+cos(p.y*2.7-t*.33));}
+ void main(){float a=s.x*6.2832+t*(.05+.16*s.z)*(1.+e*.8),r=mix(1.1,4.8,pow(s.y,1.7));vec3 p=vec3(cos(a)*r,sin(a)*r,(s.w-.5)*(1.+r*.8));p+=n(p*.8)*.3*(1.+e*1.6);p+=n(p*2.1+4.)*.09;p*=1.+(1.-f)*1.4;
+ vec4 q=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;v=(.25+.75*s.z)*(.35+e*.9)*smoothstep(5.4,1.6,r);gl_PointSize=px*(8.+26.*pow(s.w,6.))/-q.z;}`,
+ fragmentShader:'uniform vec3 c;varying float v;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c,smoothstep(.5,.05,d)*v);}'}));dust.frustumCulled=false;rig.add(dust)
+/* ---- lens ---- */
+const rt=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4}),comp=new EffectComposer(R,rt);comp.addPass(new RenderPass(scene,cam))
+const bloom=new UnrealBloomPass(new T.Vector2(1,1),.3,.7,.95);comp.addPass(bloom);comp.addPass(new OutputPass)
+const lens=new ShaderPass({uniforms:{tDiffuse:{value:null},k:{value:0},t:{value:0}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`uniform sampler2D tDiffuse;uniform float k,t;varying vec2 u;void main(){vec2 d=u-.5;float r=dot(d,d);vec2 o=d*r*(.012+k*.04);vec3 c=vec3(texture2D(tDiffuse,u-o).r,texture2D(tDiffuse,u).g,texture2D(tDiffuse,u+o).b);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+mod(t*60.,64.)*5.588,vec2(.06711056,.00583715))));c+=(n-.5)*.022;c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.16);c*=1.-r*.5;gl_FragColor=vec4(c,1.);}`});comp.addPass(lens)
+/* ---- time is the fourth dimension: every blade shows another moment ---- */
+const H=new Float32Array(512);let soft=0,head=0,time=0,energy=0,sinceState=0
+const voice=()=>{const t=time,talk=Math.max(0,Math.sin(t*2.1)*.6+Math.sin(t*3.7+1)*.5+.25),syl=.55+.45*Math.sin(t*17+2*Math.sin(t*5))
+ return state==='listening'?talk*syl:state==='speaking'?(.35+.65*talk)*(.6+.4*Math.sin(t*12+Math.sin(t*4))):state==='asking'?.12+.08*Math.sin(t*3):state==='working'?.16+.1*Math.sin(t*2):state==='off'?0:.05+.035*Math.sin(t*.9)}
+const past=u=>H[(head-1-Math.floor(u*420)+1024)%512]
+const spin=[0,0],V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),noise=(x,y,z)=>Math.sin(x*3.1+1)*Math.cos(y*2.7+2)+.6*Math.sin(z*4.3+x*2)+.4*Math.cos(y*6.1-z*3)
+/* where a blade stands, which way it points, which way it faces, how long and wide it is */
+const F={
+ now(i,u,o){const odd=i%2,a=Math.PI/2+u*2*Math.PI+spin[odd],amp=past(1-Math.abs(2*((((a/2/Math.PI-.25)%1)+1)%1)-1)),open=state==='speaking'?.55:state==='working'?.12:.24,z=(odd?.17:-.17)*(state==='working'?1.9:1)
+  const c=Math.cos(a),s=Math.sin(a),r=.92+(odd?.1:0);o.p.set(c*r,s*r,z);o.y.set(c*Math.cos(open),s*Math.cos(open),Math.sin(open)*(odd?1:.35)).normalize();const p=state==='off'?1.35:.85-amp*.5;o.z.set(-s*Math.sin(p),c*Math.sin(p),Math.cos(p));o.l=.62+(odd?.1:.3)+amp*.62;o.w=1-amp*.25;o.e=amp},
+ today(i,u,o){const x=u*8.2-.55,day=Math.pow(Math.max(0,Math.sin(u*9.4+.2)*.5+Math.sin(u*23)*.24+Math.sin(u*51)*.12+.34),1.3),amp=past(u*.9);o.p.set(x,-1.25,1.3-u*7.5);o.y.set(0,1,0);o.z.set(.86,0,.5).normalize();o.l=.12+day*2.1+amp*.5;o.w=.95;o.e=day*.05+amp*.8},
+ people(i,u,o){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.39996+time*.08;o.y.set(Math.cos(a)*r,y,Math.sin(a)*r);const n=Math.abs(noise(o.y.x,o.y.y,o.y.z)),amp=past(.5-.5*y);o.p.copy(o.y).multiplyScalar(.62);o.z.set(-Math.sin(a),.4,Math.cos(a));o.l=.5+n*.42+amp*.45;o.w=.36;o.e=n*.12+amp},
+ settings(i,u,o){const a=u*Math.PI*7+time*.12,r=.7+u*.75,amp=past(u*.8);o.p.set(Math.cos(a)*r,Math.sin(a)*r,(u-.5)*6.4);o.y.set(Math.cos(a),Math.sin(a),-.5).normalize();o.z.set(-Math.sin(a)*.5,Math.cos(a)*.5,1);o.l=.55+amp*.7;o.w=1.05;o.e=.06+amp}}
+F.terminal=F.browser=F.now;F.help=F.settings
+const shots={terminal:[V(-1.4,.35,9),V(-1.16,-.06,0)],now:[V(-1.4,.35,9),V(-1.16,-.06,0)],today:[V(.35,.55,8.2),V(-.55,-.1,0)],people:[V(-1.4,.7,7.2),V(-1.25,0,0)],settings:[V(-4.6,1.9,7.2),V(-1.7,.1,0)]};shots.help=shots.settings;shots.browser=shots.now
+const slot=()=>({p:V(),y:V(),z:V(),l:1,w:1,e:0}),A=slot(),B=slot(),qa=new T.Quaternion,qb=new T.Quaternion,m4=new T.Matrix4,X=V(),sc=V(),pos=V(),tint=new T.Color,eye=shots.now[0].clone(),aim=shots.now[1].clone(),mouse=V(),look=V()
+const turn=(o,q)=>{X.crossVectors(o.y,o.z).normalize();o.z.crossVectors(X,o.y);q.setFromRotationMatrix(m4.makeBasis(X,o.y,o.z))}
+const ease=x=>x<0?0:x>1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2
+let born=0
+const step=dt=>{time+=dt;sinceState+=dt;flip=Math.min(1,flip+dt/1.9);born=Math.min(1,born+dt/2.6)
+ const v=soft+=(voice()-soft)*Math.min(1,dt*11);H[head]=v;head=(head+1)%512;energy+=(v-energy)*Math.min(1,dt*7);const sp={waiting:.05,listening:.09,working:.55,asking:.07,speaking:.14,off:0}[state];spin[0]+=dt*sp;spin[1]-=dt*sp*(state==='working'?1:.55)
+ const s=S[state],k=1-Math.exp(-dt*3.2);mix.a.lerp(tint.set(s.air[0]),k);mix.b.lerp(tint.set(s.air[1]),k);mix.l1.lerp(tint.set(s.lamps[0]),k);mix.l2.lerp(tint.set(s.lamps[1]),k);mix.g.lerp(tint.set(s.glow),k)
+ const [e,l]=shots[page],c=1-Math.exp(-dt*2.3);eye.lerp(e,c);aim.lerp(l,c)}
+const place=()=>{const go=flip<1,dim=state==='off'?.12:1
+ for(let i=0;i<N;i++){const u=i/N;F[page](i,u,B);turn(B,qb);let f=1
+  if(go){F[last](i,u,A);turn(A,qa);f=ease(flip*1.7-.7*((i*.618)%1));pos.lerpVectors(A.p,B.p,f);const arc=Math.sin(f*Math.PI);pos.addScaledVector(A.y,arc*1.1);pos.z+=arc*.8;qa.slerp(qb,f);B.l=A.l+(B.l-A.l)*f;B.w=A.w+(B.w-A.w)*f;B.e=A.e+(B.e-A.e)*f+arc*.25;qb.copy(qa)}else pos.copy(B.p)
+  if(born<1){const b=ease(born*1.8-.8*u);pos.addScaledVector(B.y,(1-b)*5);pos.z+=(1-b)*3*Math.sin(i*2.4);B.l*=b+.001;B.w*=b+.001}
+  sc.set(B.w,Math.max(.001,B.l),B.w);blades.setMatrixAt(i,m4.compose(pos,qb,sc));sc.set(1,Math.max(.001,B.l*.8),1);cores.setMatrixAt(i,m4.compose(pos,qb,sc));glow.array[i]=B.e;cores.setColorAt(i,tint.copy(mix.g).multiplyScalar((.05+B.e*1.1)*dim))}
+ glow.needsUpdate=blades.instanceMatrix.needsUpdate=cores.instanceMatrix.needsUpdate=cores.instanceColor.needsUpdate=true}
+const draw=()=>{place();const busy=Math.sin(Math.min(1,flip)*Math.PI);glass.uniforms.on.value+=((state==='off'?.12:1)-glass.uniforms.on.value)*.06
+ airs.t.value=dust.material.uniforms.t.value=lens.uniforms.t.value=time;airs.e.value=dust.material.uniforms.e.value=energy;dust.material.uniforms.f.value=ease(born);dust.visible=state!=='off';lens.uniforms.k.value=busy+(1-ease(born))*.6
+ look.lerp(mouse,.05);rig.rotation.set(-.06+look.y*.13,(page==='now'||page==='terminal'?-.34:-.1)+look.x*.2,0);cam.position.copy(eye);cam.position.x+=look.x*.25;cam.lookAt(aim);side();comp.render();if(window.onDrawn)onDrawn(R.domElement,at)}
+/* on the page with the terminal the ring stands small under the list */
+let aside=0,at=null
+/* the ring stands to the right of all words: how far right, how far down and how large, for each page */
+const STAND={now:[.735,.54,.8],terminal:[.64,.52,1],today:[.83,.56,.9],people:[.755,.52,.88],settings:[.79,.52,.86]};STAND.help=STAND.settings;STAND.browser=STAND.now;let stand=null
+const side=()=>{const W=innerWidth,Q=innerHeight,wide=Math.min(1,Math.max(0,(W-760)/400)),want=STAND[page].map((v,i)=>[.64,.52,1][i]+(v-[.64,.52,1][i])*wide);if(!stand)stand=[...want];want.forEach((v,i)=>stand[i]+=(v-stand[i])*(shot?1:.05))
+ aside+=((page==='terminal'?1:0)-aside)*(shot?1:.055);const e=aside<.002?0:aside*aside*(3-2*aside),to=(page==='terminal'&&window.terms?.ring())||[158,Q*.665,Q*.3];if(!e)at=null;else{if(!at)at=[...to];to.forEach((v,i)=>at[i]+=(v-at[i])*(shot?1:.07))}
+ const x=W*.64,y=Q*.52,X0=page==='now'||page==='terminal'?Math.max(stand[0]*W,Math.min(W*.84,550+.45*Q*stand[2])*wide):stand[0]*W,Y0=stand[1]*Q,k=stand[2]+((e?at[2]/(Q*.79):1)-stand[2])*e,X=X0+((e?at[0]:0)-X0)*e,Y=Y0+((e?at[1]:0)-Y0)*e;cam.setViewOffset(W,Q,x-X/k,y-Y/k,W/k,Q/k)}
+let ratio=Math.min(devicePixelRatio||1,1.6);const size=()=>{const W=innerWidth,Hh=innerHeight;R.setPixelRatio(ratio);R.setSize(W,Hh,false);comp.setPixelRatio(ratio);comp.setSize(W,Hh);bloom.setSize(W*ratio*.5,Hh*ratio*.5);cam.aspect=W/Hh;cam.fov=W/Hh<1?44:30;cam.updateProjectionMatrix();dust.material.uniforms.px.value=ratio*Hh/760}
+addEventListener('resize',size);addEventListener('pointermove',e=>mouse.set(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1,0))
+/* a slow computer gets fewer dots, and then no light splitting, before it gets a slow picture */
+let saving=false;window.save=on=>{saving=on};window.savingNow=()=>saving;let typed=-9e9,rest=0,skip=0,slow=0,level=0,before=0;const govern=ms=>{slow=ms>27?slow+1:Math.max(0,slow-2);if(slow>45&&level<3){slow=0;window.level=++level;if(level===1)ratio=1;if(level===2){bloom.enabled=false;dg.setDrawRange(0,2500)}if(level===3){ratio=.75;saving=true;window.terms?.tell('I move less now, so that your computer stays quick')}size()}}
+const loop=n=>{requestAnimationFrame(loop);if(document.hidden){before=n;return}const ms=n-before;if(state==='off'&&flip===1&&sinceState>3&&ms<200)return;before=n;const dt=Math.min(.05,ms/1000);rest+=((page==='terminal'&&n-typed<1400?1:0)-rest)*.08;step((calm?dt*.25:dt)*(1-.88*rest)*(saving?.45:1)*(page==='now'||page==='terminal'?1:.6));if(rest>.6?++skip%3:saving&&++skip%2)return;draw();window.drawn=(window.drawn||0)+1;if(ms<200)govern(ms)}
+/* ---- words ---- */
+const P={now:'',terminal:'',browser:'',today:'',people:'',settings:'',help:''},CALLED={people:'People & memory'};let pages=null;const count=()=>{const n=pages?.waiting()??0,b=document.querySelector('#nav [data-p=today]');if(b)b.innerHTML='Today'+(n?`<i class="num_" title="Was that you?">${n}</i>`:'')};window.count=count
+const words=()=>{const s=S[state];for(const [k,v] of [['--deep',s.air[0]],['--lamp',s.lamps[1]],['--glow',s.glow]])document.documentElement.style.setProperty(k,v);let n=0;$('head').innerHTML=s.head.split(' ').map(x=>`<span style="animation-delay:${n++*.07}s">${x}</span>`).join(' ');$('sub').textContent=s.sub;$('acts').innerHTML=s.acts.map(x=>`<button>${x}</button>`).join('');$('states').innerHTML=Object.entries(S).map(([k,v])=>`<button data-s="${k}" aria-pressed="${k===state}">${v.name}</button>`).join('')}
+const go=s=>{state=s;sinceState=0;words()},show=p=>{if(p!==page){last=page;flip=0}page=p;document.body.dataset.page=p;$('nav').innerHTML=Object.keys(P).filter(k=>k!=='help').map(k=>`<button data-p="${k}" ${k===p?'aria-current="page"':''}>${CALLED[k]??k[0].toUpperCase()+k.slice(1)}</button>`).join('');count();$('helpme').toggleAttribute('aria-current',p==='help');$('page').innerHTML=pages?.html(p)??'';$('page').classList.remove('still');window.terms?.side();[...$('page').children].forEach((x,i)=>x.style.animationDelay=.25+i*.05+'s');$('page').scrollTop=0;if(p==='browser')terms.web.large();if(p==='terminal')terms.shown()}
+let timers=[];const stop=()=>{timers.forEach(clearTimeout);timers=[]}
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset
+ if(d.s){stop();go(d.s)}else if(d.p)show(d.p);else if(b.id==='helpme')show('help');else if(b.id==='tryit'){const x=$('demo');x.hidden=!x.hidden;b.ariaExpanded=String(!x.hidden)}else if(b.id==='play'){stop();show('now');go('listening');[['working',5200],['speaking',10500],['waiting',16500]].forEach(([s,t])=>timers.push(setTimeout(()=>go(s),t)))}
+ else if(b.closest('#acts')){stop();go({'Pause':'paused','Resume':'waiting','Turn off':'off','Turn on':'waiting','Send now':'working','Repeat last reply':'speaking','Say it again':'speaking','How far?':'speaking','Yes':'working','No':'waiting'}[b.textContent]||'waiting')}})
+const terms=makeTerminal({mood:s=>{if(s!==state)go(s)},page:p=>{if(page!==p)show(p);else terms.shown()},level:()=>soft,typing:()=>typed=performance.now()});window.terms=terms;window.pages=show;pages=makePages({terms,show,go:s=>{stop();go(s)},tell:terms.tell,badge:terms.badge});window.made=pages;const q=location.hash.slice(1).split('-');if(S[q[0]])state=q[0];size();words();show('now');if(P[q[1]]!==undefined)show(q[1]);else if(!location.hash){show('terminal');document.getElementById('guide').hidden=false}
+if(shot){const n=q[3]?+q[3]:420;if(q[3])born=1;for(let i=0;i<n;i++)step(1/60);const [e,l]=shots[page];if(!q[3]){eye.copy(e);aim.copy(l)}draw();document.title='done'}else requestAnimationFrame(n=>{before=n;loop(n)})
+</script></body></html>

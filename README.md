@@ -95,6 +95,7 @@ It has six places: **Now** (above), **Terminal**, **Browser**, **Today**, **Peop
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | It beeps, does not wake up, writes the wrong words, does not start |
 | [docs/PRIVACY-AND-SECURITY.md](docs/PRIVACY-AND-SECURITY.md) | What goes online, where your voice data is, what must never be uploaded |
 | [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) | The parts, the files, one message from start to end |
+| [docs/design](docs/design/README.md) | The design that the app was built from, to click through in your browser |
 | [docs/HISTORY.md](docs/HISTORY.md) | What was built, in which order, what was tried and dropped, and why |
 | [CHANGELOG.md](CHANGELOG.md) | Every change, the newest first |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report something or take part |
@@ -125,7 +126,7 @@ These parts in this folder were made by others and keep their own terms. The tex
 | Voice without internet, English | [Piper voices](https://huggingface.co/rhasspy/piper-voices), ljspeech | Public domain |
 | Voice without internet, Telugu | Piper voices, padmavathi, from IndicVoices-R by AI4Bharat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | The glass in the app | [three.js](https://threejs.org) | MIT, `friday/ui/THREE-LICENSE.txt` |
-| The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
+| The terminal in the app: `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css`, and three of them again in `docs/design` | [xterm.js](https://xtermjs.org) 6.0.0 | MIT, `licenses/xterm-MIT.txt` |
 | The console behind it: `conpty.dll`, `OpenConsole.exe` | [Windows Terminal](https://github.com/microsoft/terminal) 1.25, Microsoft | MIT, `licenses/Windows-Terminal-MIT.txt` |
 | Only in the setup file: [Python](https://www.python.org) 3.14 | Python Software Foundation | PSF licence, in the file `LICENSE.txt` beside it |
 | Only in the setup file: `msvcp140.dll`, `vcruntime140.dll` and their seconds | Microsoft Visual C++ runtime | Microsoft's terms for its redistributable files |

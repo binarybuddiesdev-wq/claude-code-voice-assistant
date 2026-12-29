@@ -1,0 +1,128 @@
+
+/* ---- the pages beside the terminal ---- */
+:root{--soft:#ffffffe8;--more:1}
+[data-page]:not([data-page=now]) .shade{opacity:.9}[data-page=terminal] .shade{opacity:.62!important}
+header{gap:22px}#seek{margin:0 -8px 0 -4px}
+nav .calls::before{content:'';position:absolute;top:6px;right:-11px;width:8px;height:8px;border-radius:50%;background:#ffd36b;box-shadow:0 0 10px #ffd36b}
+#page{width:min(560px,calc(100vw - 80px))}#page>*{zoom:var(--more)}#page.still>*{animation:none}
+#page h2{margin-bottom:10px}#page h3{margin:26px 0 8px}
+.parts{display:flex;gap:22px;margin:4px 0 14px;font-size:17px}.parts button{padding:8px 0}
+.head_{display:flex;align-items:center;justify-content:space-between;margin-top:22px}#page .head_ h3{margin:0}.head_ .btn{height:34px}
+#page .row{padding:12px 0}.row.slim_{padding:8px 0!important}.row small{display:block}.row>small{flex:none}
+.row .ch_{margin-inline-end:-6px}
+.row.go{width:100%;text-align:left;transition:padding .3s cubic-bezier(.16,1,.3,1),background .2s;border-radius:0}.row.go:hover{background:#ffffff1c;border-radius:12px;padding-inline:12px!important;border-color:transparent}.to{font-style:normal;font-weight:500;opacity:0;transition:.2s}.go:hover .to,.go:focus-visible .to{opacity:1}
+.why{width:20px;height:20px;margin-inline-start:8px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff80;font-size:13px;line-height:1;vertical-align:1px}.why:hover,.why[aria-expanded=true]{background:#fff;color:var(--deep)}
+.told{font-size:15px;line-height:1.45;color:var(--soft);margin-top:6px;max-width:44ch}
+.hint_{color:var(--soft);font-size:15px;margin:2px 0 8px}
+.mini{display:flex;gap:8px;padding:12px;margin:8px 0;border-radius:14px;background:#0003}.mini input,.look{height:40px;padding:0 13px;border-radius:10px;background:#ffffff1c;color-scheme:dark}.mini input:first-child{flex:1}.look{width:100%;margin-top:10px}.mini input::placeholder,.look::placeholder,#jumpto::placeholder{color:#ffffffb8}
+.btn.main{background:#fff;color:var(--deep)}.btn.main:hover{background:#ffffffde}
+.rest{border-top:1px solid var(--rule);margin-top:4px}.rest summary{list-style:none;padding:14px 0;font-weight:500;font-size:16px;display:flex;align-items:center;gap:8px}.rest summary::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translate(-2px,-2px);transition:.25s}.rest[open] summary::after{transform:rotate(225deg) translate(-3px,-3px)}#page details.rest{background:none;border-radius:0;margin-bottom:0}
+.two_{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;border-top:1px solid var(--rule)}.two_ p{padding:3px 0}#page .two_ h3{margin-top:16px}
+.pull{display:flex;align-items:center;gap:12px;flex:none}.pull input{width:150px;accent-color:#fff}.pull output{min-width:46px;text-align:right}
+.play_{width:40px;height:40px;border-radius:50%;background:#ffffff24;display:grid;place-items:center;flex:none}.play_:hover{background:#ffffff40}.play_ svg{width:20px;fill:#fff}
+.good{font-style:normal;color:#a5f3cb;font-weight:500}.found_{border-radius:12px;animation:found 2.2s!important}@keyframes found{0%,60%{background:#ffffff33;box-shadow:0 0 0 10px #ffffff33}}
+/* the letter of a project, the same everywhere */
+.ch_{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:6px;font:600 12px/1 'Funnel Sans','Anek Telugu';text-shadow:none;color:#fff;background:linear-gradient(150deg,oklch(.72 .13 var(--h,250)),oklch(.48 .13 var(--h,250)));box-shadow:inset 0 1px 0 #ffffff73,0 2px 6px #0005}
+.cc{font-style:normal;color:#ffab87;font-size:14px;line-height:1;margin-inline-start:-3px;flex:none}.slim .cc{display:none}
+.a>.sign{margin-inline-start:5px;margin-inline-end:-3px}.a.aimed{background:#ffd9b03d!important;box-shadow:inset 0 0 0 1.5px #ffd9b0,0 0 26px -6px #ffb27a}
+/* tabs, as a browser has them: a darker bar at the very top, and the open one grows out of the terminal */
+.glass:not(.changes)>.top{position:relative;gap:2px;justify-content:flex-start;align-items:flex-end;min-height:46px;margin:-8px -10px 10px -18px;padding:7px 10px 0 10px;background:#0000004d;box-shadow:inset 0 -1px 0 #ffffff26}
+.strip{display:flex;align-items:flex-end;flex:0 1 auto;overflow-x:auto;scrollbar-width:none;height:39px}
+.leaf{position:relative;display:flex;align-items:center;flex:0 1 190px;width:190px;min-width:140px;height:39px;border-radius:11px 11px 0 0;color:var(--soft);transition:background .2s}
+.leaf::after{content:'';position:absolute;right:0;top:12px;height:16px;width:1px;background:#ffffff40}.leaf.here::after,.leaf:has(+.here)::after,.leaf:hover::after{opacity:0}
+.leaf:hover{background:#ffffff14}.leaf.here{color:#fff;background:linear-gradient(#ffffff42,#ffffff24);box-shadow:inset 0 1.5px 0 #ffffff8c}
+.leaf>button:first-child{display:flex;align-items:center;gap:9px;flex:1;min-width:0;height:100%;padding:0 6px 0 13px;font-size:15px;font-weight:500;text-align:left}
+.leaf span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.leaf .cc{margin:0;font-size:15px}.leaf .sign{flex:none;margin-inline-start:auto}
+.pr{flex:none;font:700 13px/1 'Cascadia Mono',Consolas,monospace;opacity:.75}
+.end_{display:grid;place-items:center;width:22px;height:22px;margin-inline-end:9px;border-radius:50%;font-size:17px;line-height:1;flex:none}.leaf:not(:hover):not(.here):not(:focus-within) .end_{display:none}.end_:hover{background:#ffffff40}
+.leaf .name{width:100%;margin:0 8px;height:27px;padding:0 9px;border-radius:7px;font-size:15px}
+.plus_{flex:none;width:32px!important;height:32px!important;margin:0 0 4px 5px;border-radius:50%!important}.gap_{flex:1}.glass:not(.changes)>.top .tools{flex:none;align-self:center;margin-top:-6px}
+.before_::before,.after_::before{content:'';position:absolute;inset:6px auto 6px -2px;width:3px;border-radius:2px;background:#fff;z-index:1}.after_::before{inset:6px -2px 6px auto}
+.two .leaf{min-width:140px}.two .glass:not(.on) .leaf.here{background:#ffffff1f;box-shadow:none}
+.many_{margin-inline-start:auto;min-width:20px;padding:0 6px;border-radius:7px;background:#ffffff24;font-size:13px;line-height:20px;text-align:center}.t small+.many_{margin-inline-start:6px}.t:hover .many_,.slim .many_,.alt .many_{display:none}
+/* the first page */
+#rowmenu hr:first-child,#rowmenu [role=separator]:first-child{display:none}[data-page=now] .shade{opacity:.72;background:linear-gradient(90deg,var(--deep) 0,color-mix(in srgb,var(--deep),transparent 35%) 38%,transparent 58%)}
+#flock{position:fixed;z-index:2;left:33px;top:98px;width:min(500px,calc(100vw - 66px));max-height:calc(100dvh - 480px);display:flex;flex-direction:column;text-shadow:0 0 14px var(--deep);transition:opacity .5s,transform .8s cubic-bezier(.16,1,.3,1)}[data-page]:not([data-page=now]) #flock{opacity:0;visibility:hidden;transform:translateY(-16px);pointer-events:none}
+#flock .a{height:40px;border-radius:11px;gap:6px}#flock .a>button:first-child{font-size:16px;gap:12px}#flock .who b{max-width:150px}#flock .who em{font-size:15px}#flock .btn{height:30px;padding:0 13px;border-radius:9px;font-size:15px;text-shadow:none}#flock .a:hover time{display:block}
+#flock .cmd{display:block;margin:-3px 0 6px 39px;font:13.500px 'Cascadia Mono',Consolas,monospace;color:var(--soft)}
+.left{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;padding:0 0 0 7px;font:400 21px 'Funnel Display','Anek Telugu';animation:up .8s cubic-bezier(.16,1,.3,1)}
+#herd{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:6px;scrollbar-width:thin;scrollbar-color:#ffffff80 transparent}#herd.cut{mask:linear-gradient(#000 calc(100% - 44px),#0003)}#away{flex:none}
+/* its question, below the row */
+#asks{position:fixed;z-index:5;padding:12px;border-radius:13px;background:color-mix(in srgb,var(--deep),#000 22%);box-shadow:inset 0 0 0 1.5px #ffd36b8c,0 18px 46px #000b;animation:drop_ .16s ease-out}#asks b{display:block;font-weight:500;line-height:1.35}#asks code{display:block;margin:8px 0;padding:8px 10px;border-radius:8px;background:#0006;font:14px/1.45 'Cascadia Mono',Consolas,monospace;overflow-wrap:anywhere}#asks small{display:block;font-size:14px;line-height:1.4;color:var(--soft);margin-bottom:10px}#asks span{display:flex;gap:8px}#asks .btn{height:34px;flex:1}
+/* nothing open */
+#empty{padding:34px 40px;overflow:auto;scrollbar-width:none}#empty h2{font-size:40px;margin:0 0 18px}#empty>div{display:grid;gap:4px;margin:0 -12px 18px;max-width:640px}#empty>div>button{display:flex;align-items:center;gap:16px;text-align:left;padding:10px 12px;border-radius:12px}#empty>div>button:hover{background:#ffffff1f}#empty span:not(.ch_){flex:1}#empty b{display:block;font-weight:500}#empty small,#empty time{color:var(--soft);font-size:14.500px}#empty .ch_{width:34px;height:34px;border-radius:10px;font-size:17px}#empty>.btn{align-self:flex-start;flex:none}
+/* go anywhere */
+#jump{position:fixed;inset:14vh 0 auto;margin:0 auto;width:min(580px,calc(100vw - 32px));padding:10px;border:0;border-radius:20px;color:#fff;background:color-mix(in srgb,color-mix(in srgb,var(--deep),#000 35%),transparent 10%);backdrop-filter:blur(40px);box-shadow:inset 0 0 0 1px #ffffff33,0 50px 120px -20px #000d}#jump[open]{animation:drop_ .22s cubic-bezier(.16,1,.3,1)}#jump::backdrop{background:#0005}
+#jumpto{width:100%;height:52px;padding:0 14px;font-size:20px;outline:0}#jumps{border-top:1px solid var(--rule);padding-top:8px;margin-top:4px}#jumps button{display:flex;width:100%;align-items:center;gap:13px;height:44px;padding:0 12px;border-radius:11px;text-align:left}#jumps b{flex:1;font-weight:500}#jumps small{color:var(--soft);font-size:14.500px}#jumps button:hover{background:#ffffff14}#jumps [aria-selected=true]{background:#ffffff2e!important}#jumps .hint_{padding:12px}#jumps .ch_:not([style]){background:#ffffff24;box-shadow:none}
+/* the note stays between the name and the menu, and the words stand on something dark */
+#say{left:110px!important;right:470px;translate:0 -12px!important;width:max-content;max-width:calc(100vw - 580px)!important;margin-inline:auto;padding:9px 16px!important;top:24px!important;line-height:1.35;text-wrap:balance}#say.on{translate:0 0!important}#sheet #say{left:0!important;right:0;max-width:80%!important}
+footer{white-space:nowrap}
+.shade{background:linear-gradient(#0000 0 0),linear-gradient(90deg,var(--deep) 0,transparent 62%)}[data-page]:not([data-page=now]):not([data-page=terminal]) .shade{background:linear-gradient(color-mix(in srgb,var(--deep),transparent 15%),transparent 110px),linear-gradient(90deg,var(--deep) 0,color-mix(in srgb,var(--deep),transparent 22%) 36%,color-mix(in srgb,var(--deep),transparent 45%) 47%,transparent 68%)}
+@media(max-width:860px){#say{left:20px!important;right:20px;max-width:calc(100vw - 40px)!important;top:84px!important}footer{white-space:normal}}
+/* the list of what is new */
+#guide{max-height:calc(100dvh - 150px);overflow:auto;width:360px;scrollbar-width:thin}#guide h4{margin:14px 8px 2px;font:500 14px 'Funnel Sans';opacity:.7}#guide ol{margin:0}#guide li button{padding:5px 8px;gap:8px;align-items:baseline}#guide li button::before{display:none}#guide li i{font-style:normal;width:20px;opacity:.6;flex:none}#guide li button span{flex:1}#guide .tick{width:18px;height:18px;flex:none;align-self:center;fill:none;stroke:#0a7d4b;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#guide .did i{color:#0a7d4b;opacity:1;font-weight:700}
+@media(max-width:860px){#flock{top:130px}}
+@media(max-height:700px){h1{font-size:64px}#flock{max-height:calc(100dvh - 400px)}}
+
+/* 1. the line between Terminals and Agents can be dragged */
+#claude aside #cut{position:relative;height:17px;margin:3px 0 0;cursor:row-resize;touch-action:none;outline:0}
+#cut::before{content:'';position:absolute;inset:8px 0 auto;height:1px;background:#ffffff2e;transition:.15s}#cut::after{content:'';position:absolute;left:50%;top:6.5px;width:30px;height:4px;margin-left:-15px;border-radius:2px;background:#ffffff70;transition:.15s}
+/* at the limit the mouse sign stays on the line: the real one is hidden and the same sign is drawn there */
+#claude aside #cut.atlimit{cursor:none}#cut>i{display:none;position:absolute;z-index:3;width:11px;height:23px;transform:translate(-50%,-50%);pointer-events:none}#cut.atlimit>i{display:block}#cut>i svg{display:block}
+#cut:hover::before,#cut.held::before,#cut:focus-visible::before{background:#fff;height:2px}#cut:hover::after,#cut.held::after,#cut:focus-visible::after{background:#fff;width:44px;margin-left:-22px}
+#claude aside #agents,.slim #claude aside #agents{margin-top:0;padding-top:2px;border-top:0}
+#claude aside.split #list{flex:0 1 var(--cut);min-height:68px;max-height:none}#claude aside.split #agents{flex:1 1 0;min-height:90px}#claude aside.split #room{flex:0 0 auto}
+@media(max-width:860px){#claude aside #cut{display:none}#claude aside.split #list{flex:none;min-height:0}}
+/* 2. the open one is bright with a white bar; the one you point at only gets a breath of light */
+.t,.a{position:relative}.t:not(.on):not(.held):hover,.a:not(.on):not(.held):not(.wants):hover{background:#ffffff0f}
+.t.on,.a.on,.t.on:hover,.a.on:hover{background:linear-gradient(90deg,#ffffff57,#ffffff2e)}.t.on b,.a.on .who b{font-weight:650}
+.t.on::before,.a.on::before{content:'';position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:#fff;box-shadow:0 0 8px #ffffffb0}
+/* 3. folded away: smaller letters, a narrower strip */
+@media(min-width:861px){.slim #claude{grid-template-columns:40px minmax(0,1fr);gap:12px 14px}.slim .t,.slim .t>button:first-child{height:32px}.slim .t>button:first-child,.slim .a>button:first-child{width:40px}
+.slim .t .ch{width:22px;height:22px;border-radius:7px;font-size:12px}.slim #claude aside #list{gap:3px}.slim #claude aside #more{height:32px}.slim .a{height:30px}.slim .a>button:first-child{gap:4px}.slim .a .ch{width:16px;height:16px;border-radius:5px;font-size:10px}.slim .a .sign{width:14px;height:14px;font-size:11px}.slim .t.on::before,.slim .a.on::before{left:-3px}}
+/* 4. the tabs as Windows Terminal has them: a dark bar, and the open tab is a piece of the terminal itself. The dark is the shadow round the open tab, so the terminal shows through it */
+.glass:not(.changes)>.top{--bar:#0000008c;isolation:isolate;gap:0;align-items:stretch;min-height:44px;height:44px;margin-bottom:8px;padding:0;background:none;box-shadow:none;overflow:hidden}
+.strip{height:44px;padding:7px 0 0 9px;margin:0;gap:0;align-items:stretch}.add_,.gap_,.glass:not(.changes)>.top .tools{align-self:stretch;margin:0;background:var(--bar)}.glass:not(.changes)>.top .tools{padding-inline-end:8px}
+.leaf{height:37px;flex:0 1 200px;width:200px;min-width:168px;border:0;border-radius:8px 8px 0 0;transition:none}.leaf:hover{background:none}.leaf:not(.here)>*{position:relative}
+.leaf:not(.here):not(.before_):not(.after_)::before{content:'';position:absolute;inset:0 2px 4px;border-radius:7px;transition:background .15s}.leaf:not(.here):not(.before_):not(.after_):hover::before{background:#ffffff1c}.leaf:not(.here):hover{color:#fff}
+.leaf::after{right:0;top:10px;height:15px;background:#ffffff38}
+.leaf{z-index:1}.leaf.here{z-index:0;background:none;box-shadow:0 0 0 4000px var(--bar)}.leaf.here span{font-weight:600}
+.leaf>button:first-child{padding:0 6px 0 12px;gap:9px;font-size:14.500px}.leaf .cc,.leaf .sign{display:grid;place-items:center;width:18px;height:18px;margin:0;flex:none}.leaf .sign.wants{font-size:12px;border-radius:5px}
+.sh_{width:18px;height:18px;flex:none;fill:none;stroke-linecap:round;stroke-linejoin:round}.sh_ .a1{fill:#2f74d0}.sh_ .a2{stroke:#fff;stroke-width:1.700}.sh_ .b1{fill:#0c0c0c;stroke:#ffffff8c}.sh_ .b2{stroke:#fff;stroke-width:1.600}.sh_ .c1{fill:#3a2418;stroke:#ff9a62}.sh_ .c2{stroke:#ffb185;stroke-width:1.600}.sh_.line_{stroke:currentColor;stroke-width:1.500}
+.leaf .end_,.leaf:not(:hover):not(.here):not(:focus-within) .end_{display:grid;margin-inline-end:8px;border-radius:6px;color:inherit}.leaf:not(.here):not(:hover) .end_{opacity:.6}
+.add_{display:flex;align-items:center;flex:none;padding:3px 6px 0}.add_ button{display:grid;place-items:center;height:30px!important;margin:0!important;border-radius:0!important;color:#fff}.add_ .plus_{width:34px!important;border-radius:7px 0 0 7px!important}.add_ .more_{width:26px!important;border-radius:0 7px 7px 0!important}.add_ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}.add_:hover button,.add_.held button{background:#ffffff14}.add_ button:hover,.add_.held .more_{background:#ffffff33!important}
+.pick_{display:flex;align-items:center;gap:11px}.pick_ small{opacity:.65;font-size:13px}#rowmenu.shells_ button{height:36px}
+.two .leaf{min-width:150px}.two .glass:not(.on) .leaf.here{background:none;box-shadow:0 0 0 4000px var(--bar)}.two .glass:not(.on) .leaf.here span{opacity:.75}
+.sh_ .z1{fill:#2b8be0;stroke:#a9d6ff}.sh_ .u1{fill:#e95420}.sh_ .u2{stroke:#fff;stroke-width:1.600}.sh_ .u3{stroke:#fff;stroke-width:3}.sh_ .v1{fill:#7a3fc4}.sh_ .v2{stroke:#fff;stroke-width:1.600}.sh_ .l1{fill:#15171c;stroke:#ffffff73;stroke-width:.8}.sh_ .l2{fill:#f4f4f4}.sh_ .l3{fill:#ffb72b}
+#rowmenu.shells_{max-height:calc(100dvh - 160px);overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}.pick_>span{white-space:nowrap}#rowmenu.shells_ kbd{white-space:nowrap}
+[aria-labelledby=g-shell]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}[aria-labelledby=g-shell] button{flex-direction:row;gap:10px;padding:10px 12px;text-align:left}[aria-labelledby=g-shell] small{white-space:normal;line-height:1.25}@media(max-width:700px){[aria-labelledby=g-shell]{grid-template-columns:1fr 1fr}}
+/* + and its arrow stand on one line with the tabs; the menu lights up only what you point at, the usual shell is bold */
+.add_{padding:7px 6px 0 7px}.glass:not(.changes)>.top .tools{padding-top:7px}#rowmenu.shells_{outline:0}#rowmenu.shells_ kbd{opacity:.6;font-weight:400}#rowmenu.shells_ button:hover kbd,#rowmenu.shells_ button:focus kbd{opacity:.9}#rowmenu.shells_ button{font-weight:400}.usual_{font-weight:650}
+@media(min-width:861px){.slim #claude aside #more{width:40px;min-width:0;align-self:center}}
+
+/* ---- finer look ---- */
+:root{--glass:linear-gradient(180deg,#ffffff24,#ffffff0f);--edge:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff1f;--rule:#ffffff24}
+header{padding:20px 40px;gap:10px}header b{font:500 21px 'Funnel Display','Anek Telugu';letter-spacing:-.02em}
+nav{gap:2px;padding:4px;border-radius:16px;background:var(--glass),color-mix(in srgb,var(--deep),transparent 45%);backdrop-filter:blur(26px) saturate(1.3);box-shadow:var(--edge),0 14px 40px -18px #000a}
+nav button{height:36px;padding:0 15px;border-radius:12px;font-weight:450;font-size:15.500px;transition:color .25s,background .25s}nav button::after{display:none}nav button:hover{background:#ffffff17}nav [aria-current]{background:#fff;color:var(--deep)!important;font-weight:550;box-shadow:0 0 26px -6px var(--glow),0 4px 14px -4px #0008}
+nav .calls::before{top:5px;right:5px}
+header>.ic{display:grid;place-items:center;width:44px;height:44px;margin:0!important;border-radius:15px;background:var(--glass),color-mix(in srgb,var(--deep),transparent 45%);backdrop-filter:blur(26px) saturate(1.3);box-shadow:var(--edge)}header>.ic:hover{background:#ffffff33}header>.ic[aria-current]{background:#fff;color:var(--deep)}header>.ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}
+.num_{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:7px;padding:0 5px;border-radius:7px;background:#ffd36b;color:#2a1c00;font:650 12.500px/1 'Funnel Sans';vertical-align:1.500px}
+#page{inset:98px auto 60px 40px;width:min(580px,calc(100vw - 80px))}#page h2{font-size:clamp(52px,5.400vw,76px);font-weight:300;letter-spacing:-.045em;margin:8px 0 20px}#page h3{font-size:18.500px;letter-spacing:-.01em;margin:30px 0 8px}
+.row b{font-weight:500;font-size:16.500px;letter-spacing:-.003em}#page .row{padding:13px 0;border-image:linear-gradient(90deg,#ffffff3d,#ffffff0d) 1}.row time{font-size:15px}
+.parts{gap:4px;margin:2px 0 18px}.parts button{height:38px;padding:0 15px;border-radius:12px;color:var(--soft);transition:.2s}.parts button::after{display:none!important}.parts button:hover{background:#ffffff17}.parts [aria-current]{background:#ffffff2b;color:#fff;font-weight:550;box-shadow:var(--edge)}
+.parts{padding:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;width:max-content}.parts [aria-current]{color:#fff!important}
+.btn,.acts button{background:var(--glass);box-shadow:var(--edge);transition:background .2s,transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s}.btn:hover,.acts button:hover{background:#ffffff38}.btn:active,.acts button:active{transform:scale(.97)}.btn.main,.acts button:first-child{background:linear-gradient(#fff,#e6edfb);color:var(--deep);box-shadow:inset 0 1px 0 #fff,0 8px 30px -10px var(--glow)}.btn.main:hover,.acts button:first-child:hover{background:#fff}
+.seg{padding:3px;border-radius:13px;background:#0003;box-shadow:inset 0 0 0 1px #ffffff17}.seg button{height:33px}
+dl.keys_{gap:0;font-size:15px}dl.keys_>div{height:auto;border-bottom:0}
+.ask_{margin:0 0 8px;padding:16px 18px 6px;border-radius:20px;background:var(--glass),color-mix(in srgb,var(--deep),transparent 55%);backdrop-filter:blur(26px);box-shadow:var(--edge),0 24px 60px -30px #000c}#page .ask_ h3{margin:0 0 2px;display:flex;align-items:center}.ask_ .row{gap:10px}.ask_ .row b{font-weight:450;line-height:1.35}
+.name_ b{font:400 34px/1.1 'Funnel Display','Anek Telugu'!important;letter-spacing:-.03em!important}.saved_{margin:0 0 8px;padding:0 16px;border-radius:16px;background:#0000002b;animation:up .4s cubic-bezier(.16,1,.3,1)}.saved_ .row:first-child{border:0}
+#flock{left:40px;top:92px;width:min(480px,calc(100vw - 80px));padding:8px;border-radius:20px;background:var(--glass),color-mix(in srgb,var(--deep),transparent 50%);backdrop-filter:blur(28px) saturate(1.250);box-shadow:var(--edge),0 30px 70px -34px #000c}#flock:not(:has(.a)){display:none}#flock .a{height:42px}
+h1{letter-spacing:-.05em}#sub{font-size:21px}.acts button{height:50px;border-radius:16px}
+.keys_{display:grid;margin:4px 0 12px}.keys_>div{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #ffffff17}.keys_ dd{display:flex;gap:5px}.keys_ kbd{min-width:28px;padding:4px 8px;border-radius:8px;background:var(--glass);box-shadow:var(--edge);font:500 13px/1.200 'Funnel Sans';text-align:center}
+footer{inset:auto 40px 20px auto;gap:4px}footer button{height:32px;padding:0 12px!important;border-radius:10px;color:var(--soft);font-size:14px}footer button:hover{background:#ffffff1f;color:#fff}
+#demo{position:fixed;z-index:6;right:40px;bottom:60px;display:grid;gap:8px;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--deep),#000 25%);box-shadow:var(--edge),0 30px 80px -20px #000d;font-size:15px}#demo small{color:var(--soft)}#demo span{display:flex;gap:4px}#demo button{height:32px;padding:0 11px;border-radius:9px}#demo button:hover{background:#ffffff24}#demo [aria-pressed=true]{background:#fff;color:var(--deep)}
+#say{right:680px!important;max-width:calc(100vw - 800px)!important}@media(max-width:1120px){#say{top:82px!important;left:20px!important;right:20px!important;max-width:calc(100vw - 40px)!important}}
+@media(max-width:860px){nav{margin-inline-start:0;overflow-x:auto;max-width:100%}nav button{padding:0 11px;white-space:nowrap}header{gap:8px}}
+#claude aside #more{box-shadow:none}#page details.rest{margin-top:16px}#page .row+details.rest{margin-top:0}
+#panel .hint{margin:0 0 24px}#panel .hint+.group{margin-top:0}
