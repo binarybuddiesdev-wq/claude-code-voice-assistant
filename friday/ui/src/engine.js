@@ -5,6 +5,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {FXAAShader} from 'three/addons/shaders/FXAAShader.js';
 import {Pass, FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -50,7 +51,7 @@ const FLAT = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.
 const FEWER = 'uniform sampler2D from;uniform vec2 step;varying vec2 u;void main(){vec3 c=vec3(0.);for(int x=0;x<4;x++)for(int y=0;y<4;y++)c+=texture2D(from,u+(vec2(x,y)*2.-3.)*step).rgb;gl_FragColor=vec4(c/16.,1.);}';
 const BLUR = 'uniform sampler2D from;uniform vec2 step;uniform float wide;varying vec2 u;void main(){vec3 c=vec3(0.);float all=0.;for(int i=-12;i<=12;i++){float w=exp(-float(i*i)/(2.*wide*wide));c+=texture2D(from,clamp(u+float(i)*step,0.,1.)).rgb*w;all+=w;}gl_FragColor=vec4(c/all,1.);}';
 
-/** Draws the scene with smooth edges. That needs room for each point four times, over 100 MB for a large window, so it is done in strips, one after the other in the same small room. The picture is the same to the last point. */
+/** Draws the scene with smooth edges. That needs room for each point four times, over 100 MB for a large window, so it is done in strips, one after the other in the same small room. The picture is the same to the last point. The blades are worked out again for each strip, though: `light` draws all at once, and the edges are smoothed afterwards. */
 const STRIPS = 4;
 class Smooth extends Pass {
   constructor(scene, camera) {
@@ -58,7 +59,8 @@ class Smooth extends Pass {
     this.strip = new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: 4, minFilter: T.NearestFilter, magFilter: T.NearestFilter});
     this.quad = new FullScreenQuad(new T.ShaderMaterial({uniforms: {from: {value: this.strip.texture}}, vertexShader: FLAT, fragmentShader: 'uniform sampler2D from;varying vec2 u;void main(){gl_FragColor=texture2D(from,u);}', depthTest: false, depthWrite: false}));
   }
-  setSize(wide, high) { this.wide = Math.floor(wide); this.high = Math.floor(high); this.strip.setSize(Math.ceil(this.wide / STRIPS), this.high); }
+  setSize(wide, high) { this.wide = Math.floor(wide); this.high = Math.floor(high); this.strip.setSize(Math.ceil(this.wide / (this.light ? 1 : STRIPS)), this.high); }
+  as(light) { if (light != this.light) { this.light = light; this.strip.samples = light ? 0 : 4; this.strip.dispose(); } }
   render(renderer, _, whole) {
     const {strip, wide, high} = this, each = strip.width, own = renderer.autoClear;
     for (let left = 0; left < wide; left += each) {
@@ -87,10 +89,10 @@ class Frost extends Pass {
   }
 }
 
-function blade() {   // twisted like that of a turbine
+function blade(fine) {   // twisted like that of a turbine
   const outline = new T.Shape, w = .3, h = .03;
   outline.moveTo(-w, 0); outline.quadraticCurveTo(-w, h, -w * .6, h); outline.quadraticCurveTo(w * .3, h * 1.25, w, 0); outline.quadraticCurveTo(w * .3, -h * .5, -w * .6, -h); outline.quadraticCurveTo(-w, -h, -w, 0);
-  const shape = new T.ExtrudeGeometry(outline, {depth: 1, steps: 12, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 2, curveSegments: 6});
+  const shape = new T.ExtrudeGeometry(outline, {depth: 1, steps: fine ? 12 : 6, bevelEnabled: fine, bevelSize: .012, bevelThickness: .012, bevelSegments: 2, curveSegments: fine ? 6 : 3});
   shape.rotateX(-Math.PI / 2);
   const p = shape.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -133,14 +135,64 @@ EYES.terminal = EYES.now;
 const MIDDLE = [.64, .52, .79];   // where the rings stand by themselves in a window: across, down, and how high they are
 const slot = () => ({at: vector(), up: vector(), face: vector(), long: 1, wide: 1, glow: 0});
 
+// How it is drawn, from the full picture to the lightest one. First goes what nobody misses: four times smooth edges in four strips become one pass whose edges are smoothed afterwards, and the blades get simpler shapes.
+// Only then the picture gets less sharp; glow and frosted glass cost little then, and stay almost to the end. `cost` is measured, on an Intel chip at 1920 x 1080, see docs/RING-PERFORMANCE.md.
+const STEPS = [{sharp: 1, cost: 1}, ...[[1, .54], [.8, .34], [.64, .23], [.5, .17, 2500], [.4, .13, 2500]].map(([sharp, cost, dust = Infinity], i) => ({sharp, cost, dust, light: true, glow: i < 4}))];
+const LAST = STEPS.length - 1, LOOK = 500, TRY = 30000, LONGEST = 600000;   // thousandths of a second: one look, and how long until a sharper picture is tried
+/** Finds by itself how much this computer can draw. It looks only at when the pictures really came, so it is right for every graphics chip, also for one that is busy or hot for a while. Nobody has to choose anything. */
+class Quality {
+  static STEPS = STEPS;
+  constructor() { Object.assign(this, {step: 0, beat: 1000 / 60, late: 0, first: 0, wait: TRY, due: 0, tried: -Infinity, trying: false, vain: 0}); this.forget(); }
+  /** What came before says nothing about what comes now. */
+  forget() { this.gaps = []; this.sum = 0; this.skip = 3; }
+  /** Where to begin, so that a weak laptop is smooth from the first moment. Only a beginning: what is wrong here is put right within seconds. */
+  know(name) { if (/SwiftShader|Basic Render|llvmpipe/i.test(name)) this.step = LAST; else if (/\bU?HD Graphics \d/i.test(name)) this.step = Math.max(this.step, 3); }
+  /** One more picture, `gap` after the last one. Says whether it has to be drawn in another way from now on. */
+  add(gap, pace, ms, busy) {
+    if (gap > 1000) this.forget();   // the window was away
+    if (this.skip-- > 0) return false;
+    const usual = Math.ceil((1000 / pace - 6) / this.beat - .01) * this.beat;   // a screen shows a picture only at its own beat
+    this.gaps.push({gap, over: gap - usual * 1.15}); this.sum += gap;
+    if (this.sum < LOOK || this.gaps.length < 6 && this.sum < 3 * LOOK) return false;
+    const seen = this.gaps.sort((a, b) => a.over - b.over).slice(0, -Math.ceil(this.gaps.length / 10)), mean = part => seen.reduce((sum, one) => sum + one[part], 0) / seen.length;   // a single jerk does not count
+    this.gaps = []; this.sum = 0;
+    return mean('over') > 5 ? this.down(mean('gap'), ms) : this.up(mean('gap'), pace, ms, busy);
+  }
+  to(step, ms) { this.step = step; this.due = ms + this.wait; this.late = 0; this.forget(); return true; }
+  down(gap, ms) {
+    if (this.trying) { this.trying = false; this.wait = Math.min(LONGEST, this.wait * 2); return this.to(this.step + 1, ms); }   // too much for it: back at once, and tried again later than the last time
+    this.late += gap > 150 ? 2 : 1;   // so slow that nobody waits for a second look
+    if (this.late < 2 || ms < this.vain) return false;
+    if (ms - this.tried < 60000) this.wait = Math.min(LONGEST, this.wait * 2);
+    if (this.step < 2) this.first ||= gap;   // compared only with a nearly full picture: between two light ones the difference is too small to say anything
+    if (this.step < LAST) { const fits = STEPS.findIndex((each, i) => i > this.step && gap * each.cost / STEPS[this.step].cost <= 19); return this.to(fits < 0 ? LAST : fits, ms); }
+    if (Math.abs(gap - 1000 / 30) < 2) this.beat = 1000 / 30;   // the screen shows only thirty in a second, or this chip can do only that: steady, and good enough
+    if (!this.first || gap < this.first * .85) return false;   // it did help, and there is no more to take away
+    this.vain = ms + this.wait; this.first = 0;   // it is not the drawing that is slow, so nothing is taken away for it
+    return this.to(0, ms);
+  }
+  up(gap, pace, ms, busy) {
+    this.late = this.first = this.vain = 0; this.due ||= ms + 8000;
+    if (pace == 60 && gap < this.beat * .75) this.beat = 1000 / 60;
+    if (this.trying) { this.trying = false; this.due = ms + 5000; }   // it can do that; perhaps more, too
+    if (!this.step) { if (ms - this.tried > 60000) this.wait = TRY; return false; }
+    if (busy || ms < this.due) return false;
+    this.trying = true; this.tried = ms; this.step--; this.forget();
+    return true;
+  }
+}
+
 class Engine {
+  static Quality = Quality;
   constructor(canvas, {count = 168, dust = 6000, small = false, sharpest = 1.6} = {}) {
-    Object.assign(this, {count, small, sharpest, state: 'off', place: 'now', before: 'now', flip: 1, born: 0, time: 0, level: 0, energy: 0, soft: 0, since: 0, turned: [0, 0], heard: new Float32Array(PAST), head: 0, rest: 0, calm: false, covered: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, lit: .12, still: 0, typing: false, stands: null, wanted: null, moved: 0, onDrawn: null});
+    Object.assign(this, {count, small, sharpest, state: 'off', place: 'now', before: 'now', flip: 1, born: 0, time: 0, level: 0, energy: 0, soft: 0, since: 0, turned: [0, 0], heard: new Float32Array(PAST), head: 0, rest: 0, calm: false, covered: false, quality: new Quality, lit: .12, still: 0, typing: false, stands: null, wanted: null, moved: 0, onDrawn: null});
     this.lean = vector(); this.leaning = vector();
     const [air, lamps, glow] = STATES.off;
     this.mix = {a: color(air[0]), b: color(air[1]), l1: color(lamps[0]), l2: color(lamps[1]), g: color(glow)};
     this.renderer = new T.WebGLRenderer({canvas, antialias: false, depth: false, stencil: false, powerPreference: small ? 'low-power' : 'high-performance'});
     this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
+    const chip = this.renderer.getContext(), named = chip.getExtension('WEBGL_debug_renderer_info');
+    this.quality.know(named ? String(chip.getParameter(named.UNMASKED_RENDERER_WEBGL)) : '');
     this.scene = new T.Scene; this.camera = new T.PerspectiveCamera(30, 1, .1, 80);
     this.eye = (this.small ? EYES.small : EYES.now)[0].clone(); this.aim = (this.small ? EYES.small : EYES.now)[1].clone();
     this.build(dust); this.lenses();
@@ -150,7 +202,7 @@ class Engine {
     const {mix, count} = this, air = this.air = {a: {value: mix.a}, b: {value: mix.b}, g: {value: mix.g}, t: {value: 0}, e: {value: 0}};
     this.scene.add(new T.Mesh(new T.SphereGeometry(40, 48, 32), new T.ShaderMaterial({side: T.BackSide, depthWrite: false, uniforms: air,
       vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 p;${SKY}void main(){gl_FragColor=vec4(sky(normalize(p)),1.);}`})));
-    const shape = blade(); this.glow = new T.InstancedBufferAttribute(new Float32Array(count), 1); shape.setAttribute('amp', this.glow);
+    const [shape, simple] = this.shapes = [blade(true), blade(false)]; this.glow = new T.InstancedBufferAttribute(new Float32Array(count), 1); for (const one of [shape, simple]) one.setAttribute('amp', this.glow);
     this.glass = new T.ShaderMaterial({side: T.DoubleSide, uniforms: {...air, l1: {value: mix.l1}, l2: {value: mix.l2}, on: {value: .12}}, vertexShader: GLASS_POINT, fragmentShader: GLASS_LIGHT});
     this.blades = new T.InstancedMesh(shape, this.glass, count);
     this.cores = new T.InstancedMesh(new T.CapsuleGeometry(.011, 1, 3, 8).translate(0, .5, 0), new T.MeshBasicMaterial({color: '#fff', transparent: true, blending: T.AdditiveBlending, depthWrite: false}), count);
@@ -168,7 +220,8 @@ class Engine {
     this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), .3, .7, .95); this.frost = new Frost;
     const empty = () => Array.from({length: PANES}, () => new T.Vector4);
     this.lens = new ShaderPass(new T.ShaderMaterial({uniforms: {tDiffuse: {value: null}, soft: {value: this.frost.one.texture}, k: {value: 0}, t: {value: 0}, size: {value: new T.Vector2(1, 1)}, panes: {value: empty()}, looks: {value: empty()}}, vertexShader: FLAT, fragmentShader: LENS}));
-    for (const pass of [new Smooth(this.scene, this.camera), this.bloom, new OutputPass, this.frost, this.lens]) this.picture.addPass(pass);
+    this.smooth = new Smooth(this.scene, this.camera); this.edges = new ShaderPass(FXAAShader);
+    for (const pass of [this.smooth, this.bloom, new OutputPass, this.edges, this.frost, this.lens]) this.picture.addPass(pass);
     this.frosted([]);
   }
 
@@ -194,16 +247,18 @@ class Engine {
   release() { if (this.wide && !this.released) { this.released = true; this.room(1, 1, 1); } }
   room(wide, high, ratio) { this.picture.setPixelRatio(ratio); this.picture.setSize(wide, high); this.bloom.setSize(wide * ratio / 2, high * ratio / 2); }
   look(x, y) { if (this.covered) return; this.leaning.set(x, y, 0); this.rest = 0; }
-  /** For a computer with little memory: as many points as the page has, not more. The ring, its glass and its movement stay the same. */
-  spare() { this.sharpest = 1; this.shape = -1; this.rest = 0; }
+  /** For a computer with little memory: as many points as the page has, not more, and it begins with a lighter picture. */
+  spare() { this.sharpest = 1; this.shape = -1; this.rest = 0; this.quality.step = Math.max(this.quality.step, 2); }
   /** Something lies over the ring, or it is seen again. */
   cover(on) { if (on != this.covered) { this.covered = on; this.rest = 0; } }
   size(wide, high) {
-    if (wide == this.wide && high == this.high && this.shape == this.slower) return;
-    [this.wide, this.high, this.shape, this.rest] = [wide, high, this.slower, 0];
-    const ratio = Math.min(devicePixelRatio || 1, this.sharpest) * [1, .8, .64, .5][this.slower];
+    if (wide == this.wide && high == this.high && this.shape == this.quality.step) return;
+    if (wide != this.wide || high != this.high) this.quality.forget();
+    [this.wide, this.high, this.shape, this.rest] = [wide, high, this.quality.step, 0];
+    const {sharp, light = false, glow = true, dust = Infinity} = STEPS[this.shape], ratio = Math.min(devicePixelRatio || 1, this.sharpest) * sharp;
+    this.smooth.as(light); this.edges.enabled = light; this.edges.uniforms.resolution.value.set(1 / (wide * ratio), 1 / (high * ratio)); this.blades.geometry = this.shapes[light ? 1 : 0];
     this.renderer.setPixelRatio(ratio); this.renderer.setSize(wide, high, false); this.ratio = ratio; this.released = false; this.room(wide, high, ratio); this.frost.sigma = SOFT * ratio; this.lens.uniforms.size.value.set(wide, high);
-    this.bloom.enabled = this.slower < 3; this.points.setDrawRange(0, this.slower < 3 ? Infinity : 2500);
+    this.bloom.enabled = glow; this.points.setDrawRange(0, dust);
     this.camera.aspect = wide / high; this.camera.fov = this.small ? 28 : wide < high ? 44 : 30; this.camera.updateProjectionMatrix();
     this.dust.material.uniforms.px.value = ratio * high / 760;
   }
@@ -218,6 +273,7 @@ class Engine {
     if (this.covered) return this.rest > 1.5 ? 0 : 60;   // a website lies over the ring
     if (this.flip < 1 || this.born < 1 || this.since < 3 || this.level > .02 || ['listening', 'speaking'].includes(this.state)) return 60;
     if (RESTING.includes(this.state) || this.calm) return this.rest > 1.5 ? 0 : 60;
+    if (this.quality.trying) return 60;   // whether a sharper picture is possible shows only at full speed
     if (this.still > .6) return 20;
     return this.state == 'thinking' ? 40 : this.rest < 4 ? 60 : 24;
   }
@@ -276,26 +332,15 @@ class Engine {
     this.rig.rotation.set(-.06 + lean.y * .13, (this.small ? -.2 : ['now', 'terminal'].includes(this.place) ? -.34 : -.1) + lean.x * .2, 0);
     camera.position.copy(this.eye); camera.position.x += lean.x * .25; camera.lookAt(this.aim); this.frameRings(); this.picture.render(); this.onDrawn?.(this.renderer.domElement, this.stands);
   }
-  /** A slow computer gets a softer picture, not a jerky one: one step at a time, and the last one is taken back when it did not help (a screen may simply show only 30 pictures a second). */
-  tune(passed) {
-    this.mean += (passed - this.mean) * .04; this.checked += passed;
-    if (this.tuned || this.checked < 2500) return;
-    this.checked = 0;
-    const helped = !this.earlier || this.mean < this.earlier * .93;
-    if (helped && this.mean < 19) { this.earlier = 0; return; }
-    if (helped && this.slower == 3) this.tuned = true;
-    else if (helped) { this.earlier = this.mean; this.slower++; }
-    else { this.tuned = true; this.slower--; }
-    this.size(this.wide, this.high);
-  }
+  /** Nothing more can be taken away, and it is still too slow. */
+  get spent() { return this.quality.step == LAST || this.quality.vain > 0; }
   /** Called for every picture of the screen; draws when it is time for one. Returns whether it goes on moving. */
   frame(ms) {
-    const passed = ms - (this.looked ?? ms), pace = this.pace;
-    this.looked = ms;
-    if (!pace) { this.drawn = ms; return false; }
-    if (pace < 60 && ms - (this.drawn ?? 0) < 1000 / pace - 6) return true;
-    if (pace == 60 && passed < 200) this.tune(passed);
-    this.step(Math.min(.05, (ms - (this.drawn ?? ms - 16)) / 1000)); this.drawn = ms; this.draw();
+    const pace = this.pace, gap = ms - (this.drawn ?? ms - 50);
+    if (!pace) { this.drawn = ms; this.quality.forget(); return false; }
+    if (pace < 60 && gap < 1000 / pace - 6) return true;
+    if (!this.covered && this.quality.add(gap, pace, ms, this.still > .6)) this.size(this.wide, this.high);
+    this.step(Math.min(.1, gap / 1000)); this.drawn = ms; this.draw();
     return true;
   }
 }

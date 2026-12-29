@@ -1,52 +1,50 @@
-# The ring lags on weaker graphics: what we know and what to do next
+# The ring on weaker graphics: how it stays smooth
 
-Written 28 December 2026. **Not fixed yet.** This is the note to start from.
+Written 28 December 2026 as a note on a fault, and rewritten on 29 December, when it was repaired.
 
 ## Goal
 
-The 3D ring moves smoothly (at least 30 frames per second, about 33 ms per frame) on the developer's 32 GB laptop, on 16 GB laptops and on 8 GB laptops. It stays a live 3D ring.
+The 3D ring moves smoothly on every laptop, also on one with 8 GB and built-in graphics: at least 30 pictures a second while something happens. It stays a live 3D ring, strong computers keep the full look, and nobody has to choose anything.
 
-## What was seen
+## What was wrong
 
-On a laptop with 16 GB and Intel UHD 620 graphics (i5-8365U, 1920x1080) the window lagged, and the ring looked like a still picture or was missing.
+On a laptop with 16 GB and Intel UHD 620 graphics (i5-8365U, 1920x1080) one picture took about 90 ms. The ring jerked and then stood still.
 
-| Cause | State |
+| Cause | Repair |
 |---|---|
-| Windows "Animation effects" was off: the app then treats it as "less motion" and stops drawing at rest (`calm()` in `friday/ui/scene.js`) | A Windows setting, turned on. Works as designed |
-| Drawing could start before all scripts were loaded, fail once and never start again: sky without ring | Fixed in `bc56c72`. A public download has it only after a new release |
-| The ring itself is too slow on this graphics chip | **Open** |
+| The old mechanism looked only while the ring moved at full speed, not while it waited or Claude worked | It looks at every picture, and knows how often one should come in each state |
+| Its average began at a made-up 16 ms and was still rising at the second look. So it believed that lowering had not helped, went back to the full picture and gave up for good | It counts only the pictures since the last change, needs two slow looks, and goes on trying |
+| It lowered only the sharpness. But the 168 blades were worked out four times for each picture, once for each strip of the smooth edges, so even the last step was too slow | The first step takes away the strips and makes the blades simpler |
+| `strain()` in `friday/ui/window.js` stopped the ring after 12 slow seconds, while nothing had been lowered yet | Only when nothing is left to take away |
+| Windows' "Animation effects" was off, which the app takes as "less motion" | Works as designed |
+| Drawing could start before all scripts were loaded | Repaired in `bc56c72` |
 
-## What was measured
+## The steps
 
-A test browser with sample data, not the app itself. The CPU was at 100% from other programs, and timings swung widely, so **use these to compare, not as exact numbers**. Time to draw one frame:
+`STEPS` in `friday/ui/src/engine.js`. Measured on 29 December with the graphics chip's own clock, on an i7-13620H with Intel UHD graphics, 1894 x 940 points, in a test browser with sample data:
 
-| Setting | ms |
-|---|---|
-| As now | 90 |
-| Resolution about 60% of now | 56 |
-| Resolution 40% of now | 36 |
-| No edge smoothing and one pass, resolution as now or slightly lower | 43 |
-| Resolution about 60%, and no smoothing, glow or frosted glass, one pass | 26 |
+| Step | What is drawn | ms for a picture |
+|---|---|---|
+| 0 | Everything: edges four times smooth in strips, fine blades | 12.0 |
+| 1 | As sharp, edges smoothed in one pass, simpler blades | 6.3 |
+| 2 | 80 % as sharp | 4.0 |
+| 3 | 64 % | 2.7 |
+| 4 | 50 %, fewer points of dust | 1.8 |
+| 5 | 40 %, without the glow | 1.1 |
 
-- Switching off a single effect (glow, smoothing, strips, frosted glass, dust) made no clear difference.
-- The page's own work for the frosted glass is small (0.2 ms).
-- Before and after `67c3d5a` ("needs less memory") the speed was about the same (10 to 13 frames per second), so **undoing that commit does not help**.
-- RAM does not look like the limit; the graphics chip does. No 8 GB laptop was tried.
+Glow and frosted glass cost only 0.3 ms at step 3, so they stay. Words and buttons are drawn by the browser and are always sharp.
 
-## Why the app does not help itself today
+## How it finds the right step
 
-- `tune()` in `friday/ui/src/engine.js` can lower the resolution in steps (1, .8, .64, .5). It gives up when a step does not help enough, which noisy timings can cause.
-- `strain()` in `friday/ui/window.js` freezes the ring when pictures stay slower than 45 ms for about 12 seconds. In a test it froze the ring while `tune()` had not lowered anything (`slower` was 0).
+- Two looks of half a second in which pictures come late, and it jumps at once to the step that fits by these numbers. It does not go down one by one.
+- After 30 calm seconds it tries the next sharper step for a moment. When that is too much, it goes back within a second and waits twice as long before the next try, up to ten minutes.
+- When even the lightest step changes nothing, it is not the drawing: a screen that shows only 30 pictures a second, or a busy processor. Then everything is given back.
+- A chip with a known weak name (UHD Graphics 620, HD Graphics 4400), or a computer with little memory, begins with a lighter step. That is only a beginning; it rises when it can.
 
-## Options
+## What was tried
 
-1. **Automatic quality (recommended).** Time the frames and lower resolution, then edge smoothing and the four strips, until 30 frames per second are reached. Freeze only as the last resort. Strong laptops keep the full look.
-2. **A setting "Ring quality": Full, Light, Still.** Simple and predictable, but everyone has to choose. Can be added to option 1.
-3. **A recorded or flat ring on weak laptops.** Cheapest, but the live 3D feel is lost.
+- In `tests/test_page.py` (`TheEngine`) imitated laptops that need 5 to 900 ms for the full picture run through `frame()`: they become smooth in every state, stay calm, and a strong one never changes.
+- The real page with each picture drawn eight times, which takes as long as on that laptop. Before: 10 pictures a second, still after 12 seconds. Now: 30 while Claude works, about 44 while it speaks, from the third second on.
+- The real window on the computer with 32 GB: it stays at step 0.
 
-## Next steps
-
-1. Decide: is a slightly softer ring on weaker laptops acceptable, as long as it moves?
-2. Measure again with other programs closed, in the app itself.
-3. Build option 1: write the test first (`tests/test_page.py`, class `TheEngine`), change `friday/ui/src/engine.js`, build `engine.js` again (see [HOW-IT-WORKS.md](HOW-IT-WORKS.md)), and check `strain()` against it.
-4. Try it on the 32 GB laptop, a 16 GB one and an 8 GB one with built-in graphics.
+**Not tried:** the real laptops with 16 GB and 8 GB. `engine.quality.step` says in which step it is.

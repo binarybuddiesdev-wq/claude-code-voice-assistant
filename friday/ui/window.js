@@ -143,13 +143,14 @@ function pause() { sky.running = false; clearTimeout(sky.later); sky.later = set
 // Not before the whole page is there: the drawing uses `web` and `terms`, from later scripts, and a picture that fails is never followed by another.
 function wake() { if (engine && !sky.running && !unseen() && document.readyState != 'loading') { sky.running = true; requestAnimationFrame(loop); } }
 addEventListener('DOMContentLoaded', wake);
-// A computer that is slow for a while gets a ring that rests, so that everything else stays quick. Later it is tried again, each time after a longer while.
+// Where even the lightest picture is too slow the ring rests for a while, so that everything else stays quick. Later it is tried again, each time after a longer while.
 const TOO_SLOW = 45, LOOKS = 4000, PATIENCE = 3;   // thousandths of a second for one picture, how long one look takes, and how many slow looks follow one another
 const pressed = {last: 0, sum: 0, count: 0, slow: 0, minutes: 2};
 function strain(ms) {
   const gone = ms - pressed.last;
   pressed.last = ms;
   if (strained || gone > 1000 || gone <= 0) return;   // the first picture after a rest says nothing
+  if (engine && !engine.spent) return void (pressed.sum = pressed.count = pressed.slow = 0);   // first the engine draws a lighter picture, see Quality in src/engine.js
   pressed.sum += gone; pressed.count++;
   if (pressed.sum < LOOKS) return;
   pressed.slow = pressed.sum / pressed.count > TOO_SLOW ? pressed.slow + 1 : 0;

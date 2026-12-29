@@ -2,7 +2,14 @@
 
 The newest first. The reasons behind the larger ones are in [docs/HISTORY.md](docs/HISTORY.md), every detail is in `git log`.
 
-## After 0.9 beta: the design, to click through
+## After 0.9 beta: the ring runs smoothly on weaker laptops
+
+**Better**
+- **The ring fits itself to your computer.** The app sees how quickly pictures really appear and draws the ring as finely as the computer can manage, on any graphics chip. A weak laptop gets a lighter ring that moves, where it had a jerky one that then stood still; a strong one keeps the full look. There is nothing to choose.
+- When another program keeps the computer busy, the ring becomes lighter for a while and full again afterwards. It rests only when even the lightest picture is too slow.
+- **On the Terminal page the ring has its room again.** With a picture or Plain behind the terminal it moves to the sidebar. After the line between Terminals and Agents had been pulled once, it shrank to a dot there, below an empty list.
+
+## After 0.9 beta: the design, to click through (`2cb8596`)
 
 **New**
 - **The design that the app was built from** is in [docs/design](docs/design/README.md). Download it and open it in a browser; its guide says how. The app itself is unchanged.

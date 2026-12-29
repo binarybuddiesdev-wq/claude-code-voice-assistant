@@ -152,7 +152,7 @@ These hold, too:
 | `xterm.js`, `xterm-fit.js`, `xterm-webgl.js`, `xterm.css` | Draws a terminal, with the graphics card; made by others, see below |
 | `letters.js` | How many places a letter takes there, and Indian scripts drawn as whole words |
 | `browser.js`, `browser.css` | The browser: its tabs, address box and menu, large or beside a terminal, and what Claude asks there. The websites are no part of the page: the program draws them over the place that is left free for them |
-| `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is; without it the page works as well |
+| `scene.js`, `engine.js` | What both share: the words and the colour of each state, and the glass. The engine knows only a state, a place and how loud it is, and finds out by itself how finely this computer can draw it; without it the page works as well |
 | `ring.jpg`, `friday.ico` | A picture of the glass ring, into which `outside/identity.py` draws the first letter of your name for it; the icon without a letter, for the day on which that does not work |
 | `cli.py`, `terminal.py` | The `friday` command: its words and how its answers look; the first setup, and everything that is typed unseen |
 
@@ -244,9 +244,11 @@ These hold, too:
 - **After every push** somebody looks how the run "tests" on GitHub ended, and notes it with `--green <address of the run>` or, for its repair, `--red "what failed"`. The same lock refuses the next push until then, also one of guides, a new branch or a version. It believes the note; it cannot look at GitHub itself.
 - `.claude/claude-security-guidance.md` tells Anthropic's plugin `security-guidance`, which looks at each commit, what matters in this project.
 - Restart after a change: `friday off`, then `friday on`.
-- **Memory of the picture.** What costs most is drawing, not the terminals, so four rules hold. Edges are smoothed in four strips through one small buffer (`Smooth` in `src/engine.js`), not in one for the whole window. Frosted glass is drawn by the engine (`Frost`; which parts are made of it stands in `FROSTED` in `window.js`):
+- **Memory of the picture.** What costs most is drawing, not the terminals, so four rules hold. Edges are smoothed in four strips through one small buffer (`Smooth` in `src/engine.js`), not in one for the whole window; the lighter steps below do it in one pass. Frosted glass is drawn by the engine (`Frost`; which parts are made of it stands in `FROSTED` in `window.js`):
   for a single `backdrop-filter` the browser copies the whole window for each picture, so only what opens for a moment may use it, and a test looks. Nothing is drawn, and the buffers are given back, when the ring rests, the window is minimised or a website covers it (`release`, `cover`).
   And the text of a terminal that you have not looked at for ten minutes is let go, except of the last six, and read again from its keeper.
+- **How finely the ring is drawn** is found out by `Quality` in `src/engine.js`, from nothing but the moments at which pictures really came. `STEPS` go from the full picture to one that costs about a tenth. Two slow looks of half a second, and it jumps to the step that fits by the measured `cost`; after a calm while it tries the next sharper one for a moment, and each failed try doubles the wait, up to ten minutes.
+  When lowering changes nothing (a screen with 30 pictures a second, a busy processor), all is given back. The name of the graphics chip only says where to begin. `strain` in `window.js` lets the ring rest only when `engine.spent` says that nothing is left to take away. [RING-PERFORMANCE.md](RING-PERFORMANCE.md) has the numbers.
 - `friday/ui/engine.js` is built from `friday/ui/src/engine.js` with three.js (revision 180) and esbuild. Only for changes to the glass, in a folder outside this one with Node.js:
   `npm install --ignore-scripts three@0.180.0 esbuild@0.28.2`, copy `src/engine.js` there as `src.js`, then in Git Bash
   `npx esbuild src.js --bundle --minify --format=iife --outfile=out.js --legal-comments=inline --banner:js="/* built from src/engine.js, sha256 $(sha256sum src.js | cut -d' ' -f1), see docs/HOW-IT-WORKS.md */"`, and copy `out.js` over `friday/ui/engine.js`.

@@ -162,8 +162,20 @@ class TheEngine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder, 'engine.js')
             file.write_text('const window = globalThis, self = globalThis;\n' + (UI / 'engine.js').read_text(encoding='utf-8') + '''
-const one = more => Object.assign(Object.create(Engine.prototype), {state: 'waiting', place: 'now', flip: 1, born: 1, since: 99, rest: 99, level: 0, calm: false, small: false, slower: 0, mean: 16, checked: 0, earlier: 0, tuned: false, size() {}}, more);
-const after = (engine, seconds, passed) => { for (let gone = 0; gone < seconds * 1000; gone += passed(engine)) engine.tune(passed(engine)); return engine.slower; };
+const one = more => Object.assign(Object.create(Engine.prototype), {state: 'waiting', place: 'now', flip: 1, born: 1, since: 99, rest: 99, level: 0, calm: false, small: false, still: 0, sizes: 0, quality: new Engine.Quality, step() {}, draw() {}, size() { this.sizes++; }}, more);
+const COST = Engine.Quality.STEPS.map(each => each.cost), LAST = COST.length - 1;
+/** A laptop that needs so many thousandths of a second for a picture, on a screen that shows one every `beat`. Says how long the pictures took to come, over the last quarter. */
+const laptop = (engine, seconds, cost, beat = 1000 / 60) => {
+  const from = engine.now ?? 0; let ms = from, free = from, last = from, gaps = [];
+  while (ms < from + seconds * 1000) {
+    const drawn = engine.drawn; engine.frame(ms);
+    if (engine.drawn != drawn) { free = Math.max(free, ms) + cost(engine.quality.step, ms - from); if (ms > from + seconds * 750) gaps.push(ms - last); last = ms; }
+    ms = Math.max(ms + beat, Math.ceil(free / beat - .001) * beat);
+  }
+  engine.now = ms;
+  return Math.round(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length);
+};
+const drawn = (ms, floor = 0) => step => floor + ms * COST[step];
 console.log(JSON.stringify(''' + script + '));', encoding='utf-8')
             done = subprocess.run([shutil.which('node'), str(file)], capture_output=True, encoding='utf-8', timeout=30, check=False)
         self.assertEqual(done.returncode, 0, done.stderr[-600:])
@@ -176,8 +188,48 @@ console.log(JSON.stringify(''' + script + '));', encoding='utf-8')
         self.assertLess(paces[4], 60)
         self.assertEqual(paces[5:], [60] * 5)
 
-    def test_a_slow_computer_gets_a_softer_picture_only_when_that_helps(self):
-        self.assertEqual(self.asked('''[after(one({}), 30, () => 16), after(one({}), 30, each => [30, 22, 16, 16][each.slower]), after(one({}), 60, each => [60, 45, 33, 25][each.slower]), after(one({}), 60, () => 33)]'''), [0, 2, 3, 0])
+    def test_a_weak_laptop_gets_a_ring_that_moves_smoothly_in_every_state(self):
+        """90 ms is what a 16 GB laptop with Intel UHD 620 needed for one picture as it was: 11 in a second, and the ring was then frozen. An 8 GB one may need 130."""
+        for need in (40, 90, 130):
+            made = self.asked(f"""['waiting', 'thinking', 'listening', 'speaking'].map(state => {{ const e = one({{state}}), gap = laptop(e, 8, drawn({need})); return [gap, laptop(Object.assign(e, {{state: 'speaking'}}), 4, drawn({need}))]; }})""")
+            smooth = 34 if need == 130 else 24   # at least thirty pictures in a second on the weakest one
+            for usual, (gap, speaking) in zip((50, 34, smooth, smooth), made, strict=True):
+                self.assertLessEqual(gap, usual + 2, f'{need}: {made}')
+                self.assertLessEqual(speaking, smooth, f'when it then speaks, {need}: {made}')
+
+    def test_it_is_smooth_after_the_first_two_seconds(self):
+        self.assertLessEqual(self.asked('''laptop(one({state: 'speaking'}), 2.4, drawn(90))'''), 24)
+
+    def test_a_strong_computer_keeps_the_full_picture(self):
+        self.assertEqual(self.asked('''[4, 11, 15].map(ms => { const e = one({state: 'speaking'}); laptop(e, 120, drawn(ms)); return [e.quality.step, e.sizes]; })'''), [[0, 0]] * 3)
+
+    def test_another_program_that_was_busy_lowers_it_only_for_a_while(self):
+        """One jerk changes nothing. When the graphics chip is really busy it becomes lighter, and full again afterwards."""
+        self.assertEqual(self.asked('''[(() => { const e = one({state: 'speaking'}); laptop(e, 30, (step, ms) => ms % 5000 < 20 ? 300 : 8); return e.sizes; })(),
+            (() => { const e = one({state: 'waiting'}); laptop(e, 20, drawn(80)); const then = e.quality.step; laptop(e, 240, drawn(9)); return [then > 0, e.quality.step]; })()]'''), [0, [True, 0]])
+
+    def test_it_does_not_go_up_and_down_all_the_time(self):
+        """On a weak laptop a sharper picture is tried again more and more rarely, and taken back within a second."""
+        changes, slow = self.asked('''(() => { const e = one({}); laptop(e, 20, drawn(90)); e.sizes = 0; let slow = 0, last = 0, draw = e.draw; const cost = drawn(90); laptop(e, 3600, step => { if (cost(step) > 24) slow++; return cost(step); }); return [e.sizes, slow]; })()''')
+        self.assertLess(changes, 30, 'in an hour')
+        self.assertLess(slow, 400, 'pictures that came late in an hour, of about 80,000')
+
+    def test_nothing_is_taken_away_when_that_does_not_help(self):
+        """A screen that shows 30 pictures a second, and a computer whose processor is the slow part."""
+        self.assertEqual(self.asked('''[(() => { const e = one({state: 'speaking'}); laptop(e, 60, () => 5, 1000 / 30); return e.quality.step; })(), (() => { const e = one({state: 'speaking'}); laptop(e, 8, () => 70); return [e.quality.step, e.spent]; })()]'''), [0, [0, True]])
+
+    def test_only_when_the_lightest_picture_is_too_slow_the_ring_may_rest(self):
+        """The window freezes the ring after some slow looks. It did so while there was still much to take away."""
+        self.assertEqual(self.asked('''[90, 900].map(ms => { const e = one({state: 'speaking'}); laptop(e, 12, drawn(ms)); return [e.quality.step == LAST, e.spent]; })'''), [[False, False], [True, True]])
+        self.assertIn('!engine.spent)', (UI / 'window.js').read_text(encoding='utf-8'))
+
+    def test_a_chip_that_is_known_to_be_weak_begins_light_and_may_rise(self):
+        names = ['ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00003EA0) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) HD Graphics 4400 (0x0A16) Direct3D11)', 'ANGLE (Google, SwiftShader Device)',
+                 'ANGLE (Intel, Intel(R) UHD Graphics (0x0000A7A8) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x9A49) Direct3D11)', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4050 Laptop GPU Direct3D11)', '']
+        light = self.asked(f'''{json.dumps(names)}.map(name => {{ const q = new Engine.Quality; q.know(name); return q.step; }})''')
+        self.assertTrue(all(light[:3]), light)
+        self.assertEqual(light[3:], [0] * 4)
+        self.assertEqual(self.asked('''(() => { const e = one({state: 'waiting'}); e.quality.know('Intel(R) UHD Graphics 770'); laptop(e, 90, drawn(10)); return e.quality.step; })()'''), 0)
 
     def test_it_knows_every_state_of_the_assistant(self):
         source = (UI / 'src' / 'engine.js').read_text(encoding='utf-8')
@@ -236,6 +288,14 @@ class TheRingIsSeen(unittest.TestCase):
         across = float(re.search(r'STAND = .*?browser: \[([\d.]+)', Path(UI, 'window.js').read_text(encoding='utf-8'))[1])
         self.assertGreater(across, .7, 'beside the words, not behind them')
 
+
+
+class TheRingInTheSidebar(unittest.TestCase):
+    def test_it_gets_the_room_that_is_left_also_after_the_line_was_dragged(self):
+        """With a picture or nothing behind the terminal the ring goes to the sidebar. After the line between Terminals and Agents had been pulled once, the empty list of agents kept all the room, and the ring shrank to a dot."""
+        style = Path(UI, 'sidebar.css').read_text(encoding='utf-8')
+        self.assertIn('body:not(.away) #terminals aside.split #agents{flex:0 1 auto}', style)
+        self.assertIn('body:not(.away) #terminals aside.split #room{flex:1 1 0}', style)
 
 
 class LittleMemory(unittest.TestCase):

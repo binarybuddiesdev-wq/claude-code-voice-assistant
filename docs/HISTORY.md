@@ -135,6 +135,9 @@
 47. **A setup file.** To use the assistant one had to install Python and let `install.cmd` load the libraries. Now one file brings all of it. Installed over itself with a terminal open, the first try stopped half way and left a broken copy: one file of Python has no number, so it was to be replaced while it ran. So the old version is moved aside as a whole and comes back after a fault.
     It would also have failed on a new Windows, which lacks a runtime of Microsoft that is on every computer of a programmer; found by reading what each library asks for, not by a trial here. Not taken: one single `.exe` that unpacks itself at each start (slow, and virus scanners dislike it), and an MSI, which nobody here needs.
 48. **Voices without a ban on commercial use, and the way to a signature.** SignPath Foundation signs open source for free. The Hindi voice without internet forbade commercial use, so it was taken out. GitHub can now build the setup file, so that anyone can see where it comes from.
+49. **A ring for every graphics chip.** On a laptop with 16 GB and an Intel UHD 620 the ring made 11 pictures a second and then stood still. The app had a way to help itself, but it looked only while something moved quickly, began with a wrong average and gave up after one try. And it lowered only the sharpness, which hardly helped:
+    the blades were worked out four times for each picture, once for each strip. Now six steps take away first what nobody misses, and a measured jump goes to the right one within two seconds, see [RING-PERFORMANCE.md](RING-PERFORMANCE.md). Not taken: a list of graphics chips alone (wrong for new ones, and for a laptop that is hot or busy), and a switch (nobody should have to know what their chip can do).
+    The other fault, a ring that shrank in the sidebar, was never seen with sample data: it needed the line between the two lists to have been pulled once.
 
 ## Tried and dropped
 

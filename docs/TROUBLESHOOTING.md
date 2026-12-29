@@ -78,7 +78,8 @@ The whole log is `%USERPROFILE%\.friday-voice\friday.log`. It holds no words tha
 | `the browser did not start` | Is Microsoft Edge WebView2 there (Windows settings, Apps)? Close the app and open it again |
 | `what websites kept could not be taken away` | A program still held the files. It is tried again when the app opens a page the next time |
 | A Claude is missing in the list of agents | It shows those that run in the terminals of the app, not in other windows, and not the helpers that a Claude starts itself |
-| The ring stands still for a while | The computer was slow for a while. The ring moves again by itself after some minutes |
+| The ring looks softer than before | The computer was busy, or its graphics chip cannot draw more. The ring becomes sharper again by itself, within some minutes |
+| The ring stands still for a while | Even the lightest ring was too slow for the computer at that moment. It moves again by itself after some minutes. Always so? Close programs that need the graphics chip, and look whether Windows' "Animation effects" is on (Settings, Accessibility, Visual effects) |
 | The ring makes the text hard to read | Background: make it darker, or choose Plain |
 
 ## Microphone
